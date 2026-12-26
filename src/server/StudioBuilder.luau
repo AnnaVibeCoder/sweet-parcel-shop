@@ -9,8 +9,7 @@ local Helpers = require(ReplicatedStorage.Shared.Config.Helpers)
 local ItemModels = require(script.Parent.ItemModels)
 local HouseBuilder = require(script.Parent.HouseBuilder)
 local Parts = require(script.Parent.Parts)
-local PetModels = require(script.Parent.PetModels)
-local Pets = require(ReplicatedStorage.Shared.Config.Pets)
+local PerchBuilder = require(script.Parent.PerchBuilder)
 local Sweets = require(ReplicatedStorage.Shared.Config.Sweets)
 local Tags = require(ReplicatedStorage.Shared.Tags)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -39,7 +38,7 @@ export type Studio = {
 	contents: Folder,
 	helpers: Folder,
 	petPrompt: ProximityPrompt,
-	petHome: CFrame, -- where the pet stands in its bed, looking out of the shop
+	petHome: CFrame, -- where the pet sits
 	pet: Folder,
 }
 
@@ -181,25 +180,6 @@ local function buildParcel(model: Model, origin: CFrame): (ClickDetector, Model,
 		group("Contents", "Folder", model)
 end
 
-local function buildPetBed(model: Model, origin: CFrame): (ProximityPrompt, CFrame)
-	local bed = group("PetBed", "Model", model)
-	local base = origin * CFrame.new(11, 0, 6)
-	local function disc(name: string, width: number, height: number, y: number, color: Color3): Part
-		local part = Parts.disc(bed, name, width, height, base * CFrame.new(0, y, 0), color)
-		part.CanCollide = false
-		return part
-	end
-	local rim = disc("Rim", 5.4, 0.6, 0.3, PINK)
-	disc("Cushion", 4.4, 0.1, 0.62, CREAM)
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ObjectText = "Pet bed"
-	prompt.KeyboardKeyCode = Enum.KeyCode.E
-	prompt.MaxActivationDistance = 9
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = rim
-	return prompt, base * CFrame.new(0, 0.67, 0) * CFrame.Angles(0, math.rad(180), 0)
-end
-
 function StudioBuilder.build(
 	origin: CFrame,
 	ownerName: string,
@@ -213,7 +193,7 @@ function StudioBuilder.build(
 	local jarClick, tray = buildJar(model, origin)
 	local parcelClick, parcel, contents = buildParcel(model, origin)
 
-	local petPrompt, petHome = buildPetBed(model, origin)
+	local petPrompt, petHome = PerchBuilder.build(model, origin)
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
@@ -277,17 +257,8 @@ function StudioBuilder.showHelpers(studio: Studio, owned: { [string]: boolean })
 	end
 end
 
--- Puts this pet in the shop in place of any other.
-function StudioBuilder.showPet(studio: Studio, pet: Pets.Pet?, ownerId: number)
-	if pet and studio.pet:FindFirstChild(pet.key) then
-		return
-	end
-	studio.pet:ClearAllChildren()
-	if pet then
-		local model = PetModels.build(pet, studio.petHome, studio.pet)
-		model:SetAttribute("OwnerId", ownerId)
-		model:AddTag(Tags.Pet)
-	end
+function StudioBuilder.showPet(studio: Studio, look: string, name: string, orders: number)
+	PerchBuilder.showPet(studio.pet, studio.petHome, look, name, orders)
 end
 
 function StudioBuilder.showShelves(studio: Studio, owned: { [string]: boolean })

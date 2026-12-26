@@ -12,9 +12,12 @@ export type Profile = {
 	equipped: { [string]: string }, -- style kind to style key
 	helpers: { [string]: boolean },
 	helpersPaidAt: number, -- server time up to which helpers have been paid
-	pets: { [string]: boolean },
-	activePet: string, -- "" for none
+	petLook: string, -- "" for none
+	petName: string,
+	petRecent: { string },
 	petRolls: number,
+	petOrders: number,
+	petFinds: { [string]: boolean },
 	lastClaim: number, -- calendar day of the last daily bonus, 0 for never
 	lastBonusDay: number, -- which of the 7 it was
 	recentOrders: { string }, -- already paid, so a retried save cannot pay twice
@@ -40,18 +43,25 @@ local function ownedSet(raw: any): { [string]: boolean }
 	return set
 end
 
+local function textList(raw: any): { string }
+	local list = {}
+	for _, text in if type(raw) == "table" then raw else {} do
+		if type(text) == "string" then
+			table.insert(list, text)
+		end
+	end
+	return list
+end
+
 -- Makes a safe copy of whatever the save contained, filling in anything missing.
 function Profile.read(raw: any): Profile
 	local data = if type(raw) == "table" then raw else {}
-	local levels, equipped, recentOrders = {}, {}, {}
+	local levels, equipped = {}, {}
 	for key, level in if type(data.levels) == "table" then data.levels else {} do
 		levels[key] = count(level)
 	end
 	for kind, key in if type(data.equipped) == "table" then data.equipped else {} do
 		equipped[kind] = if type(key) == "string" then key else nil
-	end
-	for _, id in if type(data.recentOrders) == "table" then data.recentOrders else {} do
-		table.insert(recentOrders, id)
 	end
 	return {
 		revision = count(data.revision),
@@ -63,12 +73,15 @@ function Profile.read(raw: any): Profile
 		equipped = equipped,
 		helpers = ownedSet(data.helpers),
 		helpersPaidAt = count(data.helpersPaidAt),
-		pets = ownedSet(data.pets),
-		activePet = if type(data.activePet) == "string" then data.activePet else "",
+		petLook = if type(data.petLook) == "string" then data.petLook else "",
+		petName = if type(data.petName) == "string" then data.petName else "",
+		petRecent = textList(data.petRecent),
 		petRolls = count(data.petRolls),
+		petOrders = count(data.petOrders),
+		petFinds = ownedSet(data.petFinds),
 		lastClaim = count(data.lastClaim),
 		lastBonusDay = count(data.lastBonusDay),
-		recentOrders = recentOrders,
+		recentOrders = textList(data.recentOrders),
 	}
 end
 
@@ -82,6 +95,9 @@ function Profile.addReward(profile: Profile, orderId: string, coins: number): bo
 	end
 	profile.coins += coins
 	profile.shipped += 1
+	if profile.petLook ~= "" then
+		profile.petOrders += 1
+	end
 	return true
 end
 
@@ -144,23 +160,50 @@ function Profile.payHelpers(profile: Profile, earned: EarnedRule): number
 	return coins
 end
 
--- fromRolls stops a retried save from paying for two rolls. The new pet comes out at once.
-function Profile.rollPet(profile: Profile, key: string, fromRolls: number, price: number): boolean
-	if profile.petRolls ~= fromRolls or profile.coins < price then
+local function rememberLook(profile: Profile, look: string, limit: number)
+	table.insert(profile.petRecent, 1, look)
+	while #profile.petRecent > limit do
+		table.remove(profile.petRecent)
+	end
+end
+
+export type PetRoll = {
+	look: string,
+	name: string, -- only used for the first pet
+	finds: { string }, -- keys of the traits to remember in the collection
+	fromRolls: number, -- stops a retried save from paying for two rolls
+	price: number,
+	keep: number, -- how many looks to remember
+}
+
+-- The first pet moves in at once; later looks wait until the player chooses them.
+function Profile.rollPet(profile: Profile, roll: PetRoll): boolean
+	if profile.petRolls ~= roll.fromRolls or profile.coins < roll.price then
 		return false
 	end
-	profile.coins -= price
+	profile.coins -= roll.price
 	profile.petRolls += 1
-	profile.pets[key] = true
-	profile.activePet = key
+	for _, key in roll.finds do
+		profile.petFinds[key] = true
+	end
+	if profile.petLook == "" then
+		profile.petLook = roll.look
+		profile.petName = roll.name
+	else
+		rememberLook(profile, roll.look, roll.keep)
+	end
 	return true
 end
 
-function Profile.choosePet(profile: Profile, key: string): boolean
-	if not profile.pets[key] or profile.activePet == key then
+-- Swaps the pet's look with one rolled lately.
+function Profile.choosePet(profile: Profile, look: string): boolean
+	local index = table.find(profile.petRecent, look)
+	if not index then
 		return false
 	end
-	profile.activePet = key
+	table.remove(profile.petRecent, index)
+	rememberLook(profile, profile.petLook, #profile.petRecent + 1)
+	profile.petLook = look
 	return true
 end
 

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CoinIcon = require(ReplicatedStorage.Shared.CoinIcon)
 local Format = require(ReplicatedStorage.Shared.Format)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
+local Pets = require(ReplicatedStorage.Shared.Config.Pets)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
 local Widgets = require(script.Parent.Widgets)
@@ -233,10 +234,10 @@ function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 		badges[setup.item] = buildItem(setup, menu, onOpen)
 	end
 
-	local paper, streak = 0, 0
+	local steadyBonus, streak = 0, 0 -- steady: from paper and the pet
 	local function showBonus()
 		local streakBonus = math.min(streak * GameConfig.StreakBonus, GameConfig.MaxStreakBonus)
-		local percent = math.floor((paper + streakBonus) * 100 + 0.5)
+		local percent = math.floor((steadyBonus + streakBonus) * 100 + 0.5)
 		bonus.Text = `+{percent}%`
 		bonus.Visible = percent > 0
 	end
@@ -246,7 +247,8 @@ function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 		update = function(profile: Types.ProfileView)
 			coins.Text = Format.short(profile.coins)
 			showGain(profile.coins)
-			paper = Upgrades.value("Paper", profile.levels)
+			steadyBonus = Upgrades.value("Paper", profile.levels)
+				+ Pets.bonus(profile.petLook, profile.petOrders)
 			showBonus()
 		end,
 		setStreak = function(count: number)

@@ -104,7 +104,7 @@ function Net.parseRoll(payload: unknown): number?
 	return asPrice(payload)
 end
 
--- The key of the pet to bring out.
+-- The pet look to use.
 function Net.parsePet(payload: unknown): string?
 	return asText(payload)
 end

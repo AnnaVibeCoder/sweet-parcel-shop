@@ -110,12 +110,12 @@ end)
 test("pay adds treats, wishes, gold, streak and paper", function()
 	local order = scooped({}) -- three Lemon Tarts, which the customer also loves
 	equal(order.wish, "Tart")
-	equal(OrderLogic.payout(order, 0, {}), 64) -- 10 + 3 * 12 * 1.5
-	equal(OrderLogic.payout(order, 2, {}), 70) -- +10%
-	equal(OrderLogic.payout(order, 99, { Paper = 5 }), 112) -- +25% +50%
+	equal(OrderLogic.payout(order, 0, {}, 0), 64) -- 10 + 3 * 12 * 1.5
+	equal(OrderLogic.payout(order, 2, {}, 0), 70) -- +10%
+	equal(OrderLogic.payout(order, 99, { Paper = 5 }, 0), 112) -- +25% +50%
 	order.wish = "Macaron"
 	order.candies[1].golden = true
-	equal(OrderLogic.payout(order, 0, {}), 70) -- 10 + 36 + 12 + 12
+	equal(OrderLogic.payout(order, 0, {}, 0), 70) -- 10 + 36 + 12 + 12
 end)
 
 test("golden candy appears on low rolls only", function()
@@ -238,7 +238,7 @@ test("the board gives rare orders sometimes, and they pay more", function()
 	local order = scooped({})
 	equal(order.rarity, "Common")
 	order.rarity = "Legendary"
-	equal(OrderLogic.payout(order, 0, {}), 320) -- 5 x 64
+	equal(OrderLogic.payout(order, 0, {}, 0), 320) -- 5 x 64
 end)
 
 test("taking an order uses today's upgrades and works once", function()
@@ -293,44 +293,83 @@ test("helpers earn by the minute, less while away, and never twice", function()
 	equal(pay(Profile.read(profile), 1720 + 7 * 86400, true), 0)
 end)
 
-test("the die has 4 sections, fair odds, and a free first roll", function()
-	equal(#Pets.Traits, 4)
-	equal(#Pets.List, 8)
-	local counts = { 0, 0, 0, 0 }
-	for number = 1, 100 do
-		for species = 1, 2 do
-			local pet = Pets.roll(function(_, high)
-				return if high == 100 then number else species
-			end)
-			counts[pet.trait] += 1
-			equal(pet.species, if species == 1 then "Cat" else "Dog")
+test("pets have four traits with fair odds, and the first roll is free", function()
+	equal(#Pets.Slots, 4)
+	for _, slot in Pets.Slots do
+		local total, keys = 0, {}
+		for _, trait in Pets.Traits[slot] do
+			total += trait.chance
+			assert(not keys[trait.key], `{trait.key} is listed twice`)
+			keys[trait.key] = true
 		end
+		equal(total, 100)
 	end
-	for side, trait in Pets.Traits do
-		equal(counts[side], trait.chance * 2)
+	equal(Pets.roll(lowest), "Cat:Vanilla:Button:Chatty:Calm")
+	equal(Pets.roll(highest), "Dog:Stardust:Starry:Heroic:Lucky")
+	local counts = {}
+	for number = 1, 100 do
+		local pet = Pets.read(Pets.roll(function(_, high)
+			return if high == 100 then number else 1
+		end)) :: any
+		counts[pet.Eyes.key] = (counts[pet.Eyes.key] or 0) + 1
 	end
-	for _, pet in Pets.List do
-		equal(pet.eyes ~= nil, pet.trait == 2 or pet.trait == 4)
-		equal(pet.spots ~= nil, pet.trait == 3 or pet.trait == 4)
+	for _, eyes in Pets.Eyes do
+		equal(counts[eyes.key], eyes.chance)
 	end
-
-	local profile = Profile.read({ coins = 300 })
-	equal(Pets.rollPrice(profile.petRolls), 0)
-	equal(Profile.rollPet(profile, "CatEyes", 0, 0), true)
-	equal(Profile.rollPet(profile, "CatEyes", 0, 0), false) -- a retried save
-	equal(Pets.rollPrice(profile.petRolls), 250)
-	equal(Profile.choosePet(profile, "DogEyes"), false)
-	equal(Profile.rollPet(profile, "DogEyes", 1, 250), true)
-	equal(Profile.rollPet(profile, "DogEyes", 2, 250), false) -- cannot afford it
-	equal(Profile.choosePet(profile, "CatEyes"), true)
-	local saved = Profile.read(profile)
-	equal(saved.activePet, "CatEyes")
-	equal(saved.pets.DogEyes, true)
-	equal(saved.petRolls, 2)
-	equal(saved.coins, 50)
+	for _, bad in { "", "Cat", "Fox:Vanilla:Button:Chatty:Calm", "Cat:Vanilla:Button:Chatty:Nope" } do
+		equal(Pets.read(bad), nil)
+	end
+	equal(#Pets.roll(highest) <= 64, true) -- Net refuses longer texts
 	for _, bad in { "0", -1, 0 / 0, {} } :: { any } do
 		equal(Net.parseRoll(bad), nil)
 	end
+end)
+
+test("rolled looks wait to be chosen, and pets grow with orders", function()
+	local function rolled(look: string, fromRolls: number, price: number): any
+		return {
+			look = look,
+			name = "Waffles",
+			finds = { look },
+			fromRolls = fromRolls,
+			price = price,
+			keep = 3,
+		}
+	end
+	local profile = Profile.read({ coins = 1100 })
+	Profile.addReward(profile, "before", 0)
+	equal(profile.petOrders, 0) -- nobody to grow yet
+	equal(Pets.rollPrice(profile.petRolls), 0)
+	equal(Profile.rollPet(profile, rolled("A", 0, 0)), true)
+	equal(Profile.rollPet(profile, rolled("A", 0, 0)), false) -- a retried save
+	equal(profile.petLook, "A") -- the first one moves right in
+	equal(profile.petName, "Waffles")
+	equal(Pets.rollPrice(profile.petRolls), 250)
+	for index, look in { "B", "C", "D", "E" } do
+		equal(Profile.rollPet(profile, rolled(look, index, 250)), true)
+	end
+	equal(Profile.rollPet(profile, rolled("F", 5, 250)), false) -- cannot afford it
+	equal(profile.petLook, "A")
+	equal(table.concat(profile.petRecent, " "), "E D C")
+	equal(Profile.choosePet(profile, "B"), false) -- too long ago
+	equal(Profile.choosePet(profile, "D"), true)
+	Profile.addReward(profile, "after", 0)
+
+	local saved = Profile.read(profile)
+	equal(saved.petLook, "D")
+	equal(table.concat(saved.petRecent, " "), "A E C")
+	equal(saved.petFinds.B, true)
+	equal(saved.petRolls, 5)
+	equal(saved.petOrders, 1)
+	equal(saved.coins, 100)
+
+	local level, nextLevel = Pets.level(8)
+	equal(level.name, "Junior")
+	equal((nextLevel :: any).name, "Teen")
+	equal(select(2, Pets.level(1000)), nil)
+	equal(Pets.bonus("", 1000), 0)
+	equal(Pets.bonus("Cat:Vanilla:Button:Chatty:Calm", 8), 0.1)
+	equal(OrderLogic.payout(scooped({}), 0, {}, 0.1), 70)
 end)
 
 -- A moment when none of these keys are on the Fresh shelf.
@@ -506,7 +545,7 @@ test("the server runs a whole order and refuses other players", function()
 	equal(wasAway, false)
 	equal(sent.ProfileUpdate.coins, beforeHire + 610)
 
-	-- The bed opens with E, only up close, and only for its owner.
+	-- The perch opens with E, only up close, and only for its owner.
 	local pets = load("src/server/PetService")
 	local petsOpened = 0
 	local getRemote = net.getRemote
@@ -514,41 +553,52 @@ test("the server runs a whole order and refuses other players", function()
 		petsOpened += if name == "PetOpen" then 1 else 0
 		return getRemote(name)
 	end
+	local function petLook(): string?
+		local model = studio.pet:FindFirstChild("Pet")
+		return if model then model:GetAttribute("Look") else nil
+	end
 	pets.addPlayer(player, studio)
 	equal(studio.petPrompt.ActionText, "Free pet roll!")
-	equal(#studio.pet:GetChildren(), 0)
+	equal(petLook(), nil)
 	studio.petPrompt.Triggered:Fire(other)
 	equal(petsOpened, 0)
 	equal(sent.Notice.text, "This is Tester's pet bed!")
-	position = inShop(-12, 7)
+	position = inShop(12, 7)
 	pets.requestRoll(player, 0)
 	equal(sent.ProfileUpdate.petRolls, 0)
-	position = inShop(8, 7)
+	position = inShop(-11, 4)
 	studio.petPrompt.Triggered:Fire(player)
 	equal(petsOpened, 1)
 	local beforeRoll = sent.ProfileUpdate.coins
 	pets.requestRoll(player, 0)
+	local firstLook = sent.ProfileUpdate.petLook
 	equal(sent.ProfileUpdate.coins, beforeRoll)
 	equal(sent.ProfileUpdate.petRolls, 1)
-	equal(#studio.pet:GetChildren(), 1)
-	equal(studio.pet:GetChildren()[1].Name, sent.ProfileUpdate.activePet)
-	equal(studio.pet:GetChildren()[1]:GetAttribute("OwnerId"), 1)
+	equal(petLook(), firstLook)
+	equal(studio.petPrompt.ObjectText, sent.ProfileUpdate.petName)
 	task.wait(1)
 	pets.requestRoll(player, 0) -- only the first is free
 	equal(sent.ProfileUpdate.petRolls, 1)
 	pets.requestRoll(player, 250)
 	equal(sent.ProfileUpdate.petRolls, 2)
 	equal(sent.ProfileUpdate.coins, beforeRoll - 250)
-	equal(#studio.pet:GetChildren(), 1)
-	profiles.get(player).pets.DogStardust = true
-	profiles.get(player).activePet = "CatEyes"
+	equal(petLook(), firstLook) -- until the new look is chosen
 	task.wait(1)
-	pets.requestChoose(player, "DogStardust")
-	equal(studio.pet:GetChildren()[1].Name, "DogStardust")
+	pets.requestChoose(player, "Cat:Stardust:Starry:Heroic:Lucky") -- never rolled
+	equal(petLook(), firstLook)
+	local secondLook = sent.ProfileUpdate.petRecent[1]
+	pets.requestChoose(player, secondLook)
+	equal(petLook(), secondLook)
+	equal(sent.ProfileUpdate.petRecent[1], firstLook)
 	local builder = load("src/server/StudioBuilder")
-	for _, pet in Pets.List do
-		builder.showPet(studio, pet, 1)
-		equal(studio.pet:GetChildren()[1].Name, pet.key)
+	for _, species in { "Cat", "Dog" } do
+		for _, coat in Pets.Coats do
+			for _, eyes in Pets.Eyes do
+				local look = `{species}:{coat.key}:{eyes.key}:Chatty:Calm`
+				builder.showPet(studio, look, "Waffles", 24)
+				equal(petLook(), look)
+			end
+		end
 	end
 	profiles.get(player).coins += 250
 
@@ -674,14 +724,14 @@ test("the screens show orders and send the right requests", function()
 		sweets = {},
 		styles = { GoldBox = true },
 		helpers = { Coco = true },
-		pets = { CatEyes = true },
-		activePet = "CatEyes",
-		petRolls = 1,
+		petLook = "Cat:Vanilla:Button:Chatty:Calm",
+		petOrders = 8,
+		petFinds = { Vanilla = true, Button = true },
 	}
 	menu.update(menuProfile)
 	menu.setStreak(2)
 	equal(find("Coins").Text, "2.23M")
-	equal(find("Bonus").Text, "+30%")
+	equal(find("Menu"):FindFirstChild("Bonus", true).Text, "+40%")
 	equal(find("Gain").Visible, false)
 	menuProfile.coins += 35
 	menu.update(menuProfile)
@@ -693,39 +743,73 @@ test("the screens show orders and send the right requests", function()
 
 	local collection = load("src/client/CollectionView").new(parent)
 	collection.update(menuProfile)
-	equal(find("CollectionPanel"):FindFirstChild("Title").Text, "Collection: 10 of 33")
+	equal(find("CollectionPanel"):FindFirstChild("Title").Text, "Collection: 11 of 40")
 
-	local rolledFor, chosen
+	local rolledFor, used
 	local petView = load("src/client/PetView").new(parent, function(price)
 		rolledFor = price
-	end, function(key)
-		chosen = key
+	end, function(look)
+		used = look
 	end)
-	local function pets(owned: { [string]: boolean }, out: string, rolls: number): any
-		return { coins = 100, pets = owned, activePet = out, petRolls = rolls }
+	local function pets(look: string, recent: { string }, rolls: number, coins: number?): any
+		return {
+			coins = coins or 100,
+			petLook = look,
+			petName = "Waffles",
+			petRecent = recent,
+			petRolls = rolls,
+			petOrders = 12,
+		}
 	end
+	local function runTimers()
+		while #delayed > 0 do
+			table.remove(delayed, 1)()
+		end
+	end
+	local first = "Cat:Vanilla:Button:Chatty:Calm"
+	local second = "Dog:Stardust:Dozy:Shy:Lucky"
 	petView.setOpen(true)
-	petView.update(pets({}, "", 0))
+	petView.update(pets("", {}, 0))
 	equal(find("Roll").Text, "Roll for free")
-	equal(find("Section4"):FindFirstChild("Trait").Text, "4. Stardust")
+	equal(find("Use").Active, false)
 	table.clear(delayed)
 	find("Roll").Activated:Fire()
 	find("Roll").Activated:Fire() -- already rolling
 	equal(rolledFor, 0)
 	equal(#delayed, 1)
-	petView.update(pets({ DogPattern = true }, "DogPattern", 1))
-	equal(find("Message").Text, "Rolling...") -- no peeking
-	while #delayed > 0 do
-		table.remove(delayed, 1)()
-	end
-	equal(find("Message").Text, "You rolled 3: Patchwork Dog!")
+	petView.update(pets(first, {}, 1))
+	equal(find("CoatCard"):FindFirstChild("Icon").Text, "?") -- no peeking
+	runTimers()
+	equal(find("PetPanel"):FindFirstChild("Title").Text, "Waffles")
+	equal(find("CoatCard"):FindFirstChild("Name").Text, "Vanilla")
+	equal(find("CoatCard"):FindFirstChild("Rarity").Text, "Common")
+	equal(find("Bonus").Text ~= "", true)
+	equal(find("Count").Text, "12 / 24")
+	equal(find("Use").Text, "Your look")
 	equal(find("Roll").Text, "Roll: 250")
 	equal(find("Roll").Active, false) -- cannot afford it
-	petView.update(pets({ DogPattern = true, CatEyes = true }, "DogPattern", 1))
-	find("DogPattern").Activated:Fire() -- already out
-	equal(chosen, nil)
-	find("CatEyes").Activated:Fire()
-	equal(chosen, "CatEyes")
+
+	petView.update(pets(first, {}, 1, 900))
+	find("Roll").Activated:Fire()
+	equal(rolledFor, 250)
+	for _ = 1, 3 do -- the server is slow
+		table.remove(delayed, 1)()
+	end
+	petView.update(pets(first, { second }, 2, 650))
+	runTimers()
+	equal(find("CoatCard"):FindFirstChild("Name").Text, "Stardust")
+	equal(find("StarCard"):FindFirstChild("Rarity").Text, "Legendary")
+	equal(find("Look2"):FindFirstChild("Tag").Text, "New")
+	find("Look1").Activated:Fire()
+	equal(find("CoatCard"):FindFirstChild("Name").Text, "Vanilla")
+	equal(find("Use").Active, false)
+	find("Look3").Activated:Fire() -- empty
+	equal(find("CoatCard"):FindFirstChild("Name").Text, "Vanilla")
+	find("Look2").Activated:Fire()
+	find("Use").Activated:Fire()
+	equal(used, second)
+	petView.update(pets(second, { first }, 2, 650))
+	equal(find("Use").Text, "Your look")
 
 	orderView.update({ order = nil, board = {}, streak = 0 })
 	equal(find("Candy1").Visible, false)

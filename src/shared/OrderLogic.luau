@@ -181,8 +181,13 @@ function OrderLogic.label(order: Types.Order, address: string): Result
 	return "Ok"
 end
 
--- streak counts perfect parcels in a row, including this one.
-function OrderLogic.payout(order: Types.Order, streak: number, levels: { [string]: number }): number
+-- streak counts perfect parcels in a row, including this one. petBonus is a share, like 0.1.
+function OrderLogic.payout(
+	order: Types.Order,
+	streak: number,
+	levels: { [string]: number },
+	petBonus: number
+): number
 	local total = GameConfig.BasePay
 	for _, candy in order.candies do
 		local sweet = Sweets.find(candy.key)
@@ -198,7 +203,7 @@ function OrderLogic.payout(order: Types.Order, streak: number, levels: { [string
 		end
 	end
 	local streakBonus = math.min(streak * GameConfig.StreakBonus, GameConfig.MaxStreakBonus)
-	local multiplier = 1 + streakBonus + Upgrades.value("Paper", levels)
+	local multiplier = 1 + streakBonus + Upgrades.value("Paper", levels) + petBonus
 	return math.floor(total * multiplier * GameConfig.OrderPay[order.rarity] + 0.5)
 end
 

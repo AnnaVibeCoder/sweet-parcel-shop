@@ -51,9 +51,12 @@ local function send(userId: number)
 			styles = profile.styles,
 			equipped = profile.equipped,
 			helpers = profile.helpers,
-			pets = profile.pets,
-			activePet = profile.activePet,
+			petLook = profile.petLook,
+			petName = profile.petName,
+			petRecent = profile.petRecent,
 			petRolls = profile.petRolls,
+			petOrders = profile.petOrders,
+			petFinds = profile.petFinds,
 			lastClaim = profile.lastClaim,
 			lastBonusDay = profile.lastBonusDay,
 		}
@@ -299,27 +302,37 @@ function ProfileService.claimDaily(player: Player, now: number): (number?, numbe
 	return nil, nil
 end
 
--- Yields. Whether the roll was made, and whether the pet is new to the player.
-function ProfileService.rollPet(player: Player, key: string, shownPrice: number): (boolean, boolean)
-	local isNew = false
-	local rolled = change(player, function(profile)
+-- Yields. True if the roll was made. name is for the first pet only.
+function ProfileService.rollPet(
+	player: Player,
+	look: string,
+	name: string,
+	shownPrice: number
+): boolean
+	local pet = Pets.read(look)
+	return change(player, function(profile)
 		local rolls = profile.petRolls
 		local price = Pets.rollPrice(rolls)
-		isNew = not profile.pets[key]
-		return if price <= shownPrice
+		return if pet and price <= shownPrice
 			then function(current)
-				return Profile.rollPet(current, key, rolls, price)
+				return Profile.rollPet(current, {
+					look = look,
+					name = name,
+					finds = { pet.Coat.key, pet.Eyes.key },
+					fromRolls = rolls,
+					price = price,
+					keep = GameConfig.PetRecent,
+				})
 			end
 			else nil
 	end)
-	return rolled, isNew
 end
 
--- Yields. True if another pet came out.
-function ProfileService.choosePet(player: Player, key: string): boolean
+-- Yields. True if the pet changed its look.
+function ProfileService.choosePet(player: Player, look: string): boolean
 	return change(player, function()
 		return function(current)
-			return Profile.choosePet(current, key)
+			return Profile.choosePet(current, look)
 		end
 	end)
 end

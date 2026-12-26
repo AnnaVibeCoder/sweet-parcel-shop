@@ -30,9 +30,12 @@ export type ProfileView = {
 	styles: { [string]: boolean },
 	equipped: { [string]: string }, -- StyleKind to style key
 	helpers: { [string]: boolean },
-	pets: { [string]: boolean }, -- every pet ever rolled
-	activePet: string, -- the one that is out, "" before the first roll
+	petLook: string, -- the pet in the shop (see Pets.read), "" before the first roll
+	petName: string,
+	petRecent: { string }, -- other looks rolled lately, newest first
 	petRolls: number,
+	petOrders: number, -- shipped since the player has a pet, which makes it grow
+	petFinds: { [string]: boolean }, -- every coat and eyes ever rolled, by trait key
 	lastClaim: number, -- see Daily
 	lastBonusDay: number,
 }

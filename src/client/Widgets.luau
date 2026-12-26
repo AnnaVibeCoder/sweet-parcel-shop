@@ -16,6 +16,7 @@ Widgets.Colors = {
 
 Widgets.RarityColors = {
 	Common = Color3.fromRGB(110, 125, 135),
+	Uncommon = Color3.fromRGB(60, 150, 85),
 	Rare = Color3.fromRGB(70, 115, 205),
 	Legendary = Color3.fromRGB(195, 120, 20),
 }

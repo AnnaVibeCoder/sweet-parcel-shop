@@ -9,10 +9,12 @@ local Shared = ReplicatedStorage.Shared
 local GameConfig = require(Shared.Config.GameConfig)
 local Net = require(Shared.Net)
 local OrderLogic = require(Shared.OrderLogic)
+local Pets = require(Shared.Config.Pets)
 local Styles = require(Shared.Config.Styles)
 local Sweets = require(Shared.Config.Sweets)
 local Types = require(Shared.Types)
 
+local PetService = require(script.Parent.PetService)
 local ProfileService = require(script.Parent.ProfileService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local StudioBuilder = require(script.Parent.StudioBuilder)
@@ -146,10 +148,13 @@ local function ship(
 )
 	local isPerfect = order.mistakes == 0
 	session.streak = if isPerfect then session.streak + 1 else 0
-	local coins = OrderLogic.payout(order, session.streak, levels)
+	local profile = ProfileService.get(player)
+	local petBonus = if profile then Pets.bonus(profile.petLook, profile.petOrders) else 0
+	local coins = OrderLogic.payout(order, session.streak, levels, petBonus)
 	show(player, session)
 	if ProfileService.rewardOrder(player, order.id, coins) then
 		notify(player, "Shipped", if isPerfect then "Perfect parcel!" else "Shipped!", coins)
+		PetService.refresh(player) -- it may have grown
 	else
 		notify(player, "Mistake", "Your coins couldn't be saved. Please try again later.")
 	end

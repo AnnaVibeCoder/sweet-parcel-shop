@@ -1,5 +1,5 @@
 --!strict
--- The pet bed: opening it with E, rolling the die, and choosing which pet is out.
+-- The pet perch: opening it with E, rolling a look, and choosing which look to keep.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -38,12 +38,14 @@ local function canUseBed(player: Player): boolean
 	return true
 end
 
--- Does nothing once the player has left.
-local function refresh(player: Player)
+-- Redraws the pet. Does nothing once the player has left.
+function PetService.refresh(player: Player)
 	local studio, profile = studios[player], ProfileService.get(player)
 	if studio and profile then
-		StudioBuilder.showPet(studio, Pets.find(profile.activePet), player.UserId)
-		studio.petPrompt.ActionText = if profile.petRolls == 0 then "Free pet roll!" else "Pets"
+		StudioBuilder.showPet(studio, profile.petLook, profile.petName, profile.petOrders)
+		local hasPet = profile.petLook ~= ""
+		studio.petPrompt.ActionText = if hasPet then "See your pet" else "Free pet roll!"
+		studio.petPrompt.ObjectText = if hasPet then profile.petName else "Pet perch"
 	end
 end
 
@@ -52,25 +54,21 @@ function PetService.requestRoll(player: Player, shownPrice: number)
 	if not canUseBed(player) then
 		return
 	end
-	local pet = Pets.roll(function(low: number, high: number): number
+	local look = Pets.roll(function(low: number, high: number): number
 		return random:NextInteger(low, high)
 	end)
-	local rolled, isNew = ProfileService.rollPet(player, pet.key, shownPrice)
-	if not rolled then
-		return
-	end
-	task.wait(GameConfig.PetRollSeconds) -- so the pet does not appear before the die stops
-	refresh(player)
-	if studios[player] then
-		local text = if isNew then `You got a {pet.name}!` else `Another {pet.name}!`
-		notify(player, "Shipped", text)
+	local name = Pets.Names[random:NextInteger(1, #Pets.Names)]
+	if ProfileService.rollPet(player, look, name, shownPrice) then
+		task.wait(GameConfig.PetRollSeconds) -- so a first pet does not appear too early
+		PetService.refresh(player)
 	end
 end
 
 -- Yields.
-function PetService.requestChoose(player: Player, key: string)
-	if canUseBed(player) and ProfileService.choosePet(player, key) then
-		refresh(player)
+function PetService.requestChoose(player: Player, look: string)
+	if canUseBed(player) and ProfileService.choosePet(player, look) then
+		PetService.refresh(player)
+		notify(player, "Info", "What a lovely new look!")
 	end
 end
 
@@ -87,7 +85,7 @@ function PetService.addPlayer(player: Player, studio: StudioBuilder.Studio)
 			Net.getRemote("PetOpen"):FireClient(player)
 		end
 	end)
-	refresh(player)
+	PetService.refresh(player)
 end
 
 function PetService.removePlayer(player: Player)
