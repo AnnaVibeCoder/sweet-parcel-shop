@@ -4,7 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Houses = require(ReplicatedStorage.Shared.Config.Houses)
-local Types = require(ReplicatedStorage.Shared.Types)
+local HousePicture = require(script.Parent.HousePicture)
 local Widgets = require(script.Parent.Widgets)
 
 export type HouseView = {
@@ -12,67 +12,16 @@ export type HouseView = {
 	setOpen: (boolean) -> (),
 }
 
-local CARD_WIDTH, CARD_HEIGHT = 176, 236
+local CARD_WIDTH, CARD_HEIGHT = 240, 286
+local PICTURE_HEIGHT = 178
 local GAP = 12
-local WHITE = Color3.fromRGB(255, 252, 250)
-local WINDOW = Color3.fromRGB(255, 232, 190)
 
 local HouseView = {}
-
-local function rgb(color: Types.Color): Color3
-	return Color3.fromRGB(color[1], color[2], color[3])
-end
-
-local function box(
-	parent: Instance,
-	x: number,
-	y: number,
-	width: number,
-	height: number,
-	color: Color3
-): Frame
-	local frame = Instance.new("Frame")
-	frame.Position = UDim2.fromOffset(x, y)
-	frame.Size = UDim2.fromOffset(width, height)
-	frame.BackgroundColor3 = color
-	frame.BorderSizePixel = 0
-	frame.Parent = parent
-	return frame
-end
-
--- A little drawing of the house, 140 by 110 pixels.
-local function drawHouse(parent: Instance, house: Houses.House)
-	local roof, wall = rgb(house.roof), rgb(house.wall)
-	local picture = box(parent, 18, 14, 140, 110, WHITE)
-	picture.Name = "Drawing"
-	picture.BackgroundTransparency = 1
-	box(picture, 8, 52, 124, 56, wall)
-	box(picture, 0, 34, 140, 20, roof)
-	-- The gable: a square on its corner, with its lower half behind the wall.
-	for _, layer in { { size = 58, color = roof }, { size = 46, color = wall } } do
-		local gable = box(
-			picture,
-			70 - layer.size / 2,
-			50 - layer.size / 2,
-			layer.size,
-			layer.size,
-			layer.color
-		)
-		gable.Rotation = 45
-	end
-	box(picture, 38, 54, 64, 54, wall)
-	for _, x in { 16, 104 } do
-		box(picture, x, 64, 20, 24, WHITE)
-		box(picture, x + 3, 67, 14, 18, WINDOW)
-	end
-	box(picture, 56, 66, 28, 42, WHITE)
-	box(picture, 60, 70, 20, 38, WINDOW)
-	box(picture, 48, 54, 44, 8, roof)
-end
 
 function HouseView.new(
 	parent: Instance,
 	isFree: (slot: number) -> boolean,
+	findHouse: (slot: number) -> Instance?,
 	onChoose: (slot: number) -> ()
 ): HouseView
 	local panel = Widgets.panel(
@@ -95,25 +44,25 @@ function HouseView.new(
 	hint.Text = "You can paint the roof and walls later, in the shop."
 
 	local buttons: { TextButton } = {}
+	local pictures: { HousePicture.HousePicture } = {}
 	for slot, house in Houses do
-		local card = box(
-			panel,
-			20 + (slot - 1) * (CARD_WIDTH + GAP),
-			92,
-			CARD_WIDTH,
-			CARD_HEIGHT,
-			Widgets.Colors.Row
-		)
+		local card = Instance.new("Frame")
 		card.Name = `House{slot}`
+		card.Position = UDim2.fromOffset(20 + (slot - 1) * (CARD_WIDTH + GAP), 92)
+		card.Size = UDim2.fromOffset(CARD_WIDTH, CARD_HEIGHT)
+		card.BackgroundColor3 = Widgets.Colors.Row
+		card.BorderSizePixel = 0
+		card.Parent = panel
 		Widgets.round(card)
-		drawHouse(card, house)
+		pictures[slot] =
+			HousePicture.new(UDim2.fromOffset(10, 10), UDim2.new(1, -20, 0, PICTURE_HEIGHT), card)
 		local name =
-			Widgets.label("Name", UDim2.fromOffset(4, 134), UDim2.new(1, -8, 0, 40), card, 16)
+			Widgets.label("Name", UDim2.fromOffset(4, 194), UDim2.new(1, -8, 0, 30), card, 18)
 		name.Font = Enum.Font.GothamBold
 		name.TextXAlignment = Enum.TextXAlignment.Center
 		name.Text = house.name
 		local button =
-			Widgets.button("Choose", UDim2.fromOffset(18, 182), UDim2.new(1, -36, 0, 42), card, 17)
+			Widgets.button("Choose", UDim2.fromOffset(18, 232), UDim2.new(1, -36, 0, 42), card, 17)
 		button.Activated:Connect(function()
 			if button.Active then
 				Widgets.setEnabled(button, false) -- until the houses change or the next refresh
@@ -125,6 +74,7 @@ function HouseView.new(
 
 	local function refresh()
 		for slot, button in buttons do
+			pictures[slot].show(findHouse(slot))
 			local free = isFree(slot)
 			button.Text = if free then "Choose" else "Taken"
 			Widgets.setEnabled(button, free, Widgets.Colors.Buy)
@@ -135,6 +85,10 @@ function HouseView.new(
 		setOpen = function(open: boolean)
 			if open then
 				refresh()
+			else
+				for _, picture in pictures do
+					picture.clear() -- four whole houses are a lot to keep around
+				end
 			end
 			panel.Visible = open
 		end,

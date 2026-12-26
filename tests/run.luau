@@ -755,8 +755,18 @@ test("the screens show orders and send the right requests", function()
 
 	local taken2 = true
 	local chosenHouse
+	local realHouse = roblox.Instance.new("Model")
+	local white = roblox.Color3.new(1, 1, 1)
+	load("src/server/HouseBuilder").build(
+		realHouse,
+		roblox.CFrame.new(0, 0, -64),
+		"Strawberry Cottage",
+		{ roof = white, wall = white }
+	)
 	local houseView = load("src/client/HouseView").new(parent, function(slot)
 		return slot ~= 2 or not taken2
+	end, function(slot)
+		return if slot == 1 then realHouse else nil -- the others have not arrived yet
 	end, function(slot)
 		chosenHouse = slot
 	end)
@@ -768,7 +778,14 @@ test("the screens show orders and send the right requests", function()
 	houseView.refresh()
 	find("House2"):FindFirstChild("Choose").Activated:Fire()
 	equal(chosenHouse, 2)
+	local picture = find("House1"):FindFirstChild("Picture")
+	assert(picture:FindFirstChild("Shell"), "the house is not in its picture")
+	assert(realHouse:FindFirstChild("Shell"), "the real house was moved")
+	local before = picture:FindFirstChild("Shell")
+	houseView.refresh()
+	equal(picture:FindFirstChild("Shell"), before) -- not drawn again for nothing
 	houseView.setOpen(false)
+	equal(picture:FindFirstChild("Shell"), nil)
 
 	local claims = 0
 	local dailyTime = 20001 * 86400

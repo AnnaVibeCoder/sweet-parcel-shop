@@ -24,13 +24,18 @@ function Street.ownedBy(userId: number): Instance?
 	return nil
 end
 
-function Street.isFree(slot: number): boolean
+function Street.at(slot: number): Instance?
 	for _, house in Street.houses() do
 		if house:GetAttribute("Slot") == slot then
-			return house:GetAttribute("OwnerId") == nil
+			return house
 		end
 	end
-	return false
+	return nil
+end
+
+function Street.isFree(slot: number): boolean
+	local house = Street.at(slot)
+	return house ~= nil and house:GetAttribute("OwnerId") == nil
 end
 
 -- Only the owner sees the E button on a pet perch; guests cannot use it anyway.
