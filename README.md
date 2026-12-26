@@ -26,6 +26,8 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
 - Pay, streaks, customer names: `src/shared/Config/GameConfig.luau`
 - Coin picture: `art/coin.png`. To change it, upload a new one to Roblox and put its number in
   `src/shared/CoinIcon.luau`
+- Detailed models: the Blender scripts in `art/blender/`, one per model. How to run one is written at
+  its top. Not in the game yet: each model has to be uploaded to Roblox first
 - Sounds: `src/client/Sounds.luau`
 
 ## Check it
