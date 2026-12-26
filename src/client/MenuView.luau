@@ -8,6 +8,7 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
+local CoinIcon = require(script.Parent.CoinIcon)
 local Widgets = require(script.Parent.Widgets)
 
 export type Item = "Shop" | "Style" | "Upgrades" | "Collection" | "Rewards"
@@ -185,20 +186,8 @@ function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 	bar.BorderSizePixel = 0
 	bar.Parent = menu
 	Widgets.round(bar)
-	local coin = pill(
-		"Coin",
-		"★",
-		UDim2.fromOffset(10, 8),
-		UDim2.fromOffset(34, 34),
-		Color3.fromRGB(255, 190, 60),
-		bar
-	)
-	coin.TextSize = 22
-	local circle = coin:FindFirstChildOfClass("UICorner")
-	if circle then
-		circle.CornerRadius = UDim.new(1, 0)
-	end
-	local coins = Widgets.label("Coins", UDim2.fromOffset(52, 0), UDim2.new(1, -62, 1, 0), bar, 26)
+	CoinIcon.new(bar, UDim2.fromOffset(-5, -8), 66)
+	local coins = Widgets.label("Coins", UDim2.fromOffset(62, 0), UDim2.new(1, -72, 1, 0), bar, 26)
 	coins.Font = Enum.Font.GothamBlack
 	coins.TextXAlignment = Enum.TextXAlignment.Center
 	coins.Text = "..."

@@ -79,7 +79,11 @@ function PetService.addPlayer(player: Player, studio: StudioBuilder.Studio)
 	studios[player] = studio
 	-- Ends when the shop is destroyed.
 	studio.petPrompt.Triggered:Connect(function(visitor: Player)
-		if visitor == player and canUseBed(player) then
+		if visitor ~= player then
+			if limiter.allow(visitor, os.clock()) then
+				notify(visitor, "Info", `This is {player.DisplayName}'s pet bed!`)
+			end
+		elseif canUseBed(player) then
 			Net.getRemote("PetOpen"):FireClient(player)
 		end
 	end)
