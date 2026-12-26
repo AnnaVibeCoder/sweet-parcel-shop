@@ -4,7 +4,8 @@
 local Types = require("./Types")
 
 export type RemoteName =
-	"SwapRequest"
+	"HouseRequest"
+	| "SwapRequest"
 	| "LabelRequest"
 	| "BuyRequest"
 	| "EquipRequest"
@@ -19,6 +20,7 @@ export type RemoteName =
 	| "Notice"
 
 local REMOTE_NAMES: { RemoteName } = {
+	"HouseRequest",
 	"SwapRequest",
 	"LabelRequest",
 	"BuyRequest",
@@ -36,6 +38,7 @@ local REMOTE_NAMES: { RemoteName } = {
 local FOLDER_NAME = "Remotes"
 local MAX_TEXT_LENGTH = 64
 local MAX_CANDIES = 20
+local HOUSES = 4
 local MAX_PRICE = 1_000_000
 
 local Net = {}
@@ -64,17 +67,21 @@ local function asText(value: unknown): string?
 	return nil
 end
 
-function Net.parseSwap(payload: unknown): number?
+local function asIndex(value: unknown, highest: number): number?
 	-- NaN fails the % test.
-	if
-		type(payload) == "number"
-		and payload % 1 == 0
-		and payload >= 1
-		and payload <= MAX_CANDIES
-	then
-		return payload
+	if type(value) == "number" and value % 1 == 0 and value >= 1 and value <= highest then
+		return value
 	end
 	return nil
+end
+
+function Net.parseSwap(payload: unknown): number?
+	return asIndex(payload, MAX_CANDIES)
+end
+
+-- Which house to move into.
+function Net.parseHouse(payload: unknown): number?
+	return asIndex(payload, HOUSES)
 end
 
 -- The id of an order on the board.

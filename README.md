@@ -15,9 +15,10 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
 
 - Treats and their prices: `src/shared/Config/Sweets.luau` (shapes: `src/server/ItemModels.luau`)
 - Upgrades: `src/shared/Config/Upgrades.luau`
-- Boxes, tissue, tape and room lights: `src/shared/Config/Styles.luau`
+- Boxes, tissue, tape, room lights, roof and wall paint: `src/shared/Config/Styles.luau`
 - Helpers, their pay and prices: `src/shared/Config/Helpers.luau` (time away: `GameConfig.luau`)
-- Garden, houses and their colours: `src/server/GardenBuilder.luau`, `src/server/HouseBuilder.luau`
+- Garden and houses: `src/server/GardenBuilder.luau`, `src/server/HouseBuilder.luau` (names and
+  first colours: `src/shared/Config/Houses.luau`)
 - Pets, their traits, odds and growth: `src/shared/Config/Pets.luau` (shapes: `src/shared/PetModels.luau`,
   free-roll time: `GameConfig.luau`)
 - Fresh deals: the `Fresh` numbers in `GameConfig.luau`; rarity odds are in `src/shared/Stock.luau`

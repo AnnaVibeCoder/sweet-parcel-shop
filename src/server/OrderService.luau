@@ -247,6 +247,7 @@ function OrderService.refreshShop(player: Player)
 	local profile = ProfileService.get(player)
 	if session and profile then
 		StudioBuilder.showShelves(session.studio, profile.sweets)
+		StudioBuilder.paintHouse(session.studio, profile.equipped)
 		StudioBuilder.showHelpers(session.studio, profile.helpers)
 		show(player, session)
 	end

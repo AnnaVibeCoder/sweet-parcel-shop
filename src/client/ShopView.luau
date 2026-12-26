@@ -21,7 +21,7 @@ export type ShopView = {
 	currentTab: () -> Tab?, -- nil while closed
 }
 
-export type Tab = "Fresh" | "Treats" | "Packing" | "Room" | "Upgrades" | "Helpers"
+export type Tab = "Fresh" | "Treats" | "Packing" | "Room" | "House" | "Upgrades" | "Helpers"
 
 -- What one row shows. price nil means it is not for sale (any more).
 type Card = {
@@ -43,15 +43,24 @@ type Row = {
 	press: (() -> ())?,
 }
 
-local TABS: { Tab } = { "Fresh", "Treats", "Packing", "Room", "Upgrades", "Helpers" }
+local TABS: { Tab } = { "Fresh", "Treats", "Packing", "Room", "House", "Upgrades", "Helpers" }
 local INTROS: { [Tab]: string } = {
 	Fresh = "", -- replaced by the countdown
 	Treats = "New treats make every parcel worth more.",
 	Packing = "Collect boxes, tissue and tape, then pick your look.",
 	Room = "Choose a cozy light for your shop.",
+	House = "Paint your roof and walls. Everyone in the garden can see it!",
 	Upgrades = "Make your shop work better.",
 	Helpers = `They earn while you play, and {GameConfig.AwayRate * 100}% for up to `
 		.. `{GameConfig.AwayMinutes // 60} hours while you are away.`,
+}
+local TAB_OF_KIND: { [Types.StyleKind]: Tab } = {
+	Box = "Packing",
+	Tissue = "Packing",
+	Tape = "Packing",
+	Room = "Room",
+	Roof = "House",
+	Wall = "House",
 }
 local ROW_HEIGHT = 62
 local ROW_GAP = 8
@@ -282,7 +291,7 @@ function ShopView.new(
 			end
 		else
 			for _, style in Styles.List do
-				if (style.kind == "Room") == (tab == "Room") then
+				if TAB_OF_KIND[style.kind] == tab then
 					table.insert(cards, styleCard(style, own))
 				end
 			end
@@ -332,10 +341,10 @@ function ShopView.new(
 	for index, name in TABS do
 		local button = Widgets.button(
 			name,
-			UDim2.fromOffset(14 + (index - 1) * 89, 54),
-			UDim2.fromOffset(85, 36),
+			UDim2.fromOffset(14 + (index - 1) * 76, 54),
+			UDim2.fromOffset(73, 36),
 			panel,
-			15
+			13
 		)
 		tabButtons[name] = button
 		button.Activated:Connect(function()

@@ -46,7 +46,7 @@ export type NoticeKind = "Scoop" | "Pack" | "Wrap" | "Mistake" | "Shipped" | "In
 export type Notice = { kind: NoticeKind, text: string, coins: number? }
 
 export type Rarity = "Common" | "Rare" | "Legendary"
-export type StyleKind = "Box" | "Tissue" | "Tape" | "Room"
+export type StyleKind = "Box" | "Tissue" | "Tape" | "Room" | "Roof" | "Wall"
 
 export type BuyKind = "Upgrade" | "Sweet" | "Style" | "Helper"
 -- price is what the player was shown; the server never charges more than that.

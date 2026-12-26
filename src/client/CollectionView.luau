@@ -19,6 +19,7 @@ export type CollectionView = {
 type Entry = { name: string, color: Types.Color, owned: (Types.ProfileView) -> boolean }
 
 local COLUMNS = 8
+local VISIBLE_ROWS = 5 -- the rest scrolls
 local CELL_WIDTH, CELL_HEIGHT = 92, 90
 
 local entries: { Entry } = {}
@@ -75,7 +76,7 @@ function CollectionView.new(parent: Instance): CollectionView
 		"CollectionPanel",
 		Vector2.new(0.5, 0.5),
 		UDim2.fromScale(0.5, 0.5),
-		UDim2.fromOffset(COLUMNS * CELL_WIDTH + 24, rows * CELL_HEIGHT + 72),
+		UDim2.fromOffset(COLUMNS * CELL_WIDTH + 32, VISIBLE_ROWS * CELL_HEIGHT + 72),
 		parent
 	)
 	panel.Visible = false
@@ -84,16 +85,26 @@ function CollectionView.new(parent: Instance): CollectionView
 		Widgets.label("Title", UDim2.fromOffset(16, 10), UDim2.new(1, -80, 0, 40), panel, 24)
 	title.Font = Enum.Font.GothamBold
 	Widgets.closeButton(panel)
+	local list = Instance.new("ScrollingFrame")
+	list.Name = "List"
+	list.Position = UDim2.fromOffset(12, 60)
+	list.Size = UDim2.new(1, -20, 1, -68)
+	list.CanvasSize = UDim2.fromOffset(0, rows * CELL_HEIGHT)
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.ScrollBarThickness = 8
+	list.ScrollBarImageColor3 = Widgets.Colors.Button
+	list.Parent = panel
 
 	local cells: { { swatch: TextLabel, name: TextLabel } } = {}
 	for index in entries do
-		local x = 12 + (index - 1) % COLUMNS * CELL_WIDTH
-		local y = 60 + (index - 1) // COLUMNS * CELL_HEIGHT
+		local x = (index - 1) % COLUMNS * CELL_WIDTH
+		local y = (index - 1) // COLUMNS * CELL_HEIGHT
 		local swatch = Widgets.label(
 			`Item{index}`,
 			UDim2.fromOffset(x + 23, y),
 			UDim2.fromOffset(46, 46),
-			panel,
+			list,
 			24
 		)
 		swatch.BackgroundTransparency = 0
@@ -105,7 +116,7 @@ function CollectionView.new(parent: Instance): CollectionView
 			"Name",
 			UDim2.fromOffset(x + 2, y + 48),
 			UDim2.fromOffset(CELL_WIDTH - 4, 34),
-			panel,
+			list,
 			13
 		)
 		name.TextXAlignment = Enum.TextXAlignment.Center

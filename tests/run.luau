@@ -11,6 +11,7 @@ local FakeRoblox = require("./FakeRoblox")
 local Format = require("../src/shared/Format")
 local GameConfig = require("../src/shared/Config/GameConfig")
 local Helpers = require("../src/shared/Config/Helpers")
+local Houses = require("../src/shared/Config/Houses")
 local Net = require("../src/shared/Net")
 local OrderLogic = require("../src/shared/OrderLogic")
 local Pets = require("../src/shared/Config/Pets")
@@ -164,8 +165,11 @@ end)
 test("bad remote payloads are refused", function()
 	for _, bad in { 0, 1.5, 0 / 0, math.huge, "1", {}, true } :: { any } do
 		equal(Net.parseSwap(bad), nil)
+		equal(Net.parseHouse(bad), nil)
 	end
 	equal(Net.parseSwap(2), 2)
+	equal(Net.parseHouse(#Houses), #Houses)
+	equal(Net.parseHouse(#Houses + 1), nil)
 	equal(Net.parseLabel(string.rep("a", 65)), nil)
 	equal(Net.parseBuy("Luck"), nil)
 	equal(Net.parseBuy({ kind = "Free", key = "Luck", price = 5 }), nil)
@@ -176,7 +180,7 @@ test("bad remote payloads are refused", function()
 end)
 
 test("every kind of style has exactly one free look", function()
-	for _, kind in { "Box", "Tissue", "Tape", "Room" } :: { any } do
+	for _, kind in { "Box", "Tissue", "Tape", "Room", "Roof", "Wall" } :: { any } do
 		local free = 0
 		for _, style in Styles.List do
 			if style.kind == kind then
@@ -453,14 +457,23 @@ test("the server runs a whole order and refuses other players", function()
 
 	studios.start()
 	equal(#workspace:GetChildren(), 5) -- the garden and four empty houses
-	local studio = studios.addPlayer(player)
+	equal(studios.has(player), false)
+	equal(studios.choose(player, 5), nil)
+	local studio = studios.choose(player, 2)
+	equal(studios.has(player), true)
+	equal(studios.choose(player, 3), nil) -- one house each
+	equal(studios.choose(other, 2), nil) -- taken
+	equal(studio.model:GetAttribute("Slot"), 2)
 	-- A spot in the shop, however the house is turned.
 	local function inShop(x: number, z: number): any
 		return studio.origin * roblox.CFrame.new(x, 3, z)
 	end
 	-- Spawns in the garden, 12 studs from the middle, too far away to work.
-	equal(math.round(studio.spawn.CFrame.Position.Magnitude), 12)
-	local inGarden = studio.spawn.CFrame
+	local inGarden = player.RespawnLocation.CFrame
+	equal(math.round(inGarden.Position.Magnitude), 12)
+	-- Straight ahead of the spawn is the middle of the house.
+	local ahead = (inGarden * roblox.CFrame.new(0, 0, -38)).Position - studio.origin.Position
+	equal(math.round(ahead.Magnitude), 0)
 	position = inShop(0, 7)
 	equal(profiles.load(player), true)
 	orders.addPlayer(player, studio)
@@ -546,6 +559,20 @@ test("the server runs a whole order and refuses other players", function()
 	equal(profiles.equip(player, "KraftBox"), true)
 	orders.refreshShop(player)
 	equal(boxGreen(), 165)
+
+	-- Paint covers the house's own colour, and the original brings it back.
+	local function roofGreen(): number
+		local roof = studio.model:FindFirstChild("Shell"):FindFirstChild("Roof")
+		return math.floor(roof.Color.G * 255 + 0.5)
+	end
+	equal(roofGreen(), Houses[2].roof[2])
+	profiles.get(player).styles.GoldRoof = true
+	equal(profiles.equip(player, "GoldRoof"), true)
+	orders.refreshShop(player)
+	equal(roofGreen(), 195)
+	equal(profiles.equip(player, "OriginalRoof"), true)
+	orders.refreshShop(player)
+	equal(roofGreen(), Houses[2].roof[2])
 
 	-- Hiring puts a helper on the counter, who is paid once a minute.
 	local beforeHire = sent.ProfileUpdate.coins
@@ -659,25 +686,20 @@ test("the server runs a whole order and refuses other players", function()
 	equal(studio.shelves.Cake.coin.Visible, true)
 	equal(studio.shelves.Donut.coin.Visible, false)
 
-	local guests: { any } = {}
-	for index = 1, 4 do
-		guests[index] = { UserId = 10 + index, DisplayName = "Guest" }
-		local house = studios.addPlayer(guests[index])
-		equal(house ~= nil, index < 4)
-		if house then
-			-- Every open front faces the garden.
-			local front = (house.origin * roblox.CFrame.new(0, 0, 44)).Position
-			equal(math.round(front.Magnitude), 0)
+	-- Nothing near the front may block clicks, except the low rails.
+	for _, part in studio.model:FindFirstChild("Shell"):GetDescendants() do
+		if part:IsA("BasePart") then
+			equal(part.CanQuery or part.CanCollide, false)
 		end
 	end
+	local guest: any = { UserId = 11, DisplayName = "Guest" }
 	studios.removePlayer(player)
-	assert(studios.addPlayer(guests[4]), "the free house was not given out")
-	for _, guest in guests do
-		studios.removePlayer(guest)
-	end
+	assert(studios.choose(guest, 2), "the free house was not given out")
+	studios.removePlayer(guest)
 	equal(#workspace:GetChildren(), 5)
 	for _, child in workspace:GetChildren() do
 		equal(child:GetAttribute("OwnerId"), nil)
+		equal(child.Name == "Garden", child:GetAttribute("Slot") == nil)
 	end
 end)
 
@@ -731,6 +753,23 @@ test("the screens show orders and send the right requests", function()
 	boardView.update(nil)
 	equal(find("OrderBoard").Visible, false)
 
+	local taken2 = true
+	local chosenHouse
+	local houseView = load("src/client/HouseView").new(parent, function(slot)
+		return slot ~= 2 or not taken2
+	end, function(slot)
+		chosenHouse = slot
+	end)
+	houseView.setOpen(true)
+	equal(find("House2"):FindFirstChild("Choose").Text, "Taken")
+	find("House2"):FindFirstChild("Choose").Activated:Fire()
+	equal(chosenHouse, nil)
+	taken2 = false
+	houseView.refresh()
+	find("House2"):FindFirstChild("Choose").Activated:Fire()
+	equal(chosenHouse, 2)
+	houseView.setOpen(false)
+
 	local claims = 0
 	local dailyTime = 20001 * 86400
 	local dailyView = load("src/client/DailyView").new(parent, function()
@@ -783,7 +822,7 @@ test("the screens show orders and send the right requests", function()
 
 	local collection = load("src/client/CollectionView").new(parent)
 	collection.update(menuProfile)
-	equal(find("CollectionPanel"):FindFirstChild("Title").Text, "Collection: 11 of 40")
+	equal(find("CollectionPanel"):FindFirstChild("Title").Text, "Collection: 13 of 52")
 
 	local rolls, used = 0, nil
 	local petTime, mayBuy = 1_000_000, false
@@ -836,7 +875,7 @@ test("the screens show orders and send the right requests", function()
 	petTime += 3600
 	petView.tick()
 	equal(find("Roll").Text, "Roll: 25 Robux")
-	equal(find("Hint").Text, "Next free roll in 5d 23h")
+	equal(find("PetPanel"):FindFirstChild("Hint").Text, "Next free roll in 5d 23h")
 	find("DetailsButton").Activated:Fire()
 	equal(find("Details").Visible, true)
 	equal(find("Coat8").Text, "Stardust: 3%")
@@ -911,6 +950,9 @@ test("the screens show orders and send the right requests", function()
 	equal(buttonFor("Blue Sky Box").Text, "Using")
 	buttonFor("Kraft Box").Activated:Fire()
 	equal(equipped, "KraftBox")
+	find("ShopPanel"):FindFirstChild("House").Activated:Fire()
+	equal(buttonFor("Original Roof").Text, "Using")
+	equal(buttonFor("Lilac Walls").Text, "450")
 	find("Room").Activated:Fire()
 	equal(buttonFor("Morning Sun").Text, "Using")
 	find("ShopPanel"):FindFirstChild("Upgrades").Activated:Fire()

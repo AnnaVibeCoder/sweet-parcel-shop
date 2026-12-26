@@ -13,6 +13,8 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local BoardView = require(script.BoardView)
 local CollectionView = require(script.CollectionView)
 local DailyView = require(script.DailyView)
+local HouseFade = require(script.HouseFade)
+local HouseView = require(script.HouseView)
 local HelperMotion = require(script.HelperMotion)
 local MenuView = require(script.MenuView)
 local OrderView = require(script.OrderView)
@@ -22,6 +24,7 @@ local RoomLight = require(script.RoomLight)
 local ShopView = require(script.ShopView)
 local Sounds = require(script.Sounds)
 local StationHighlight = require(script.StationHighlight)
+local Street = require(script.Street)
 local Toast = require(script.Toast)
 local Widgets = require(script.Widgets)
 
@@ -64,6 +67,9 @@ end, function()
 end, function(look: string)
 	Net.getRemote("PetRequest"):FireServer(look)
 end)
+local houseView = HouseView.new(gui, Street.isFree, function(slot: number)
+	Net.getRemote("HouseRequest"):FireServer(slot)
+end)
 local toast = Toast.new(gui)
 
 -- Opens one screen and closes the others; choosing the open one again closes it.
@@ -100,6 +106,7 @@ end)
 
 HelperMotion.start()
 PetMotion.start()
+task.spawn(HouseFade.run)
 
 local function refreshBadges()
 	menuView.setNew("Shop", Stock.period(serverTime()) ~= seenStock)
@@ -116,11 +123,29 @@ end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitScreen)
 fitScreen()
 
+-- The daily bonus waits until the player has picked a house.
+local profileNow: Types.ProfileView? = nil
+local hasHouse = false
+local function checkHouse()
+	if not profileNow or hasHouse then
+		return
+	end
+	hasHouse = Street.ownedBy(player.UserId) ~= nil
+	houseView.setOpen(not hasHouse)
+	if hasHouse then
+		dailyView.update(profileNow)
+		refreshBadges()
+	end
+end
+
+local stage: Types.Stage? = nil
 Net.getRemote("OrderUpdate").OnClientEvent:Connect(function(state: Types.OrderUpdate)
 	orderView.update(state)
 	boardView.update(state.board)
 	menuView.setStreak(state.streak)
-	highlightStation(if state.order then state.order.stage else nil)
+	stage = if state.order then state.order.stage else nil
+	highlightStation(stage)
+	checkHouse()
 end)
 
 Net.getRemote("BoardOpen").OnClientEvent:Connect(function()
@@ -141,7 +166,11 @@ end)
 
 Net.getRemote("ProfileUpdate").OnClientEvent:Connect(function(profile: Types.ProfileView)
 	shopView.update(profile)
-	dailyView.update(profile)
+	profileNow = profile
+	checkHouse()
+	if hasHouse then
+		dailyView.update(profile)
+	end
 	collectionView.update(profile)
 	petView.update(profile)
 	menuView.update(profile)
@@ -159,5 +188,7 @@ while true do
 	shopView.tick()
 	dailyView.tick()
 	petView.tick()
+	checkHouse()
+	highlightStation(stage)
 	refreshBadges()
 end

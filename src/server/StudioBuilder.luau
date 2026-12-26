@@ -7,9 +7,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CoinIcon = require(ReplicatedStorage.Shared.CoinIcon)
 local Helpers = require(ReplicatedStorage.Shared.Config.Helpers)
 local ItemModels = require(script.Parent.ItemModels)
+local Houses = require(ReplicatedStorage.Shared.Config.Houses)
 local HouseBuilder = require(script.Parent.HouseBuilder)
 local Parts = require(script.Parent.Parts)
 local PerchBuilder = require(script.Parent.PerchBuilder)
+local Styles = require(ReplicatedStorage.Shared.Config.Styles)
 local Sweets = require(ReplicatedStorage.Shared.Config.Sweets)
 local Tags = require(ReplicatedStorage.Shared.Tags)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -27,7 +29,8 @@ type Shelf = {
 export type Studio = {
 	model: Model,
 	origin: CFrame, -- middle of the floor, at floor height
-	spawn: SpawnLocation,
+	slot: number, -- which of the houses it is in
+	house: HouseBuilder.House,
 	computerClick: ClickDetector,
 	screen: TextLabel,
 	jarClick: ClickDetector,
@@ -43,7 +46,6 @@ export type Studio = {
 }
 
 local CLICK_DISTANCE = 30
-local SPAWN_OFFSET = 32 -- in front of the shop, which is 12 studs from the middle of the garden
 -- Where each helper stands: free corners of the counters, in the order of Helpers.List.
 local HELPER_SPOTS =
 	{ Vector3.new(3.4, 3, 0.7), Vector3.new(10.7, 3, 0.7), Vector3.new(-7, 3, 0.8) }
@@ -180,14 +182,33 @@ local function buildParcel(model: Model, origin: CFrame): (ClickDetector, Model,
 		group("Contents", "Folder", model)
 end
 
+-- The house's own colours, unless the player painted over them.
+function StudioBuilder.houseColors(
+	slot: number,
+	equipped: { [string]: string }
+): HouseBuilder.Colors
+	local function color(kind: Types.StyleKind, original: Types.Color): Color3
+		local style = Styles.equipped(kind, equipped)
+		local rgb = if style.price == 0 then original else style.color
+		return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+	end
+	local house = Houses[slot]
+	return { roof = color("Roof", house.roof), wall = color("Wall", house.wall) }
+end
+
+function StudioBuilder.paintHouse(studio: Studio, equipped: { [string]: string })
+	HouseBuilder.paint(studio.house, StudioBuilder.houseColors(studio.slot, equipped))
+end
+
 function StudioBuilder.build(
 	origin: CFrame,
+	slot: number,
 	ownerName: string,
-	colors: HouseBuilder.Colors,
 	parent: Instance
 ): Studio
 	local model = group("Studio", "Model", parent)
-	HouseBuilder.build(model, origin, `{ownerName}'s Sweet Parcel Shop`, colors)
+	local ownerSign = `{ownerName}'s Sweet Parcel Shop`
+	local house = HouseBuilder.build(model, origin, ownerSign, StudioBuilder.houseColors(slot, {}))
 	local shelves = buildShelves(model, origin)
 	local computerClick, screen = buildComputer(model, origin)
 	local jarClick, tray = buildJar(model, origin)
@@ -195,21 +216,11 @@ function StudioBuilder.build(
 
 	local petPrompt, petHome = PerchBuilder.build(model, origin)
 
-	local spawn = Instance.new("SpawnLocation")
-	spawn.Name = "Spawn"
-	spawn.Anchored = true
-	spawn.Neutral = true
-	spawn.Duration = 0
-	spawn.Transparency = 1
-	spawn.CanCollide = false
-	spawn.Size = Vector3.new(6, 0.2, 6)
-	spawn.CFrame = origin * CFrame.new(0, 0.2, SPAWN_OFFSET)
-	spawn.Parent = model
-
 	return {
 		model = model,
 		origin = origin,
-		spawn = spawn,
+		slot = slot,
+		house = house,
 		computerClick = computerClick,
 		screen = screen,
 		jarClick = jarClick,

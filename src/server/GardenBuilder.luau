@@ -3,10 +3,10 @@
 
 local Parts = require(script.Parent.Parts)
 
-local LAWN = 58 -- reaches exactly to the four shop floors
+local LAWN = 70 -- reaches exactly to the four shop floors
 local FOUNTAIN_WIDTH = 9
 local PATH_WIDTH = 9
-local CORNER = 18 -- where the trees stand, from the middle
+local CORNER = 24 -- where the trees stand, from the middle
 
 local GRASS = Color3.fromRGB(150, 210, 140)
 local STONE = Color3.fromRGB(245, 230, 215)
@@ -14,6 +14,7 @@ local WATER = Color3.fromRGB(120, 205, 240)
 local BARK = Color3.fromRGB(165, 115, 80)
 local LEAVES = Color3.fromRGB(120, 190, 120)
 local WOOD = Color3.fromRGB(226, 184, 140)
+local SPAWN_DISTANCE = 12 -- from the middle
 local PETALS = {
 	Color3.fromRGB(255, 140, 185),
 	Color3.fromRGB(255, 215, 100),
@@ -71,7 +72,23 @@ local function buildCorner(garden: Instance, turn: CFrame)
 	end
 end
 
-function GardenBuilder.build(parent: Instance)
+-- An invisible pad that faces the house on its side of the garden.
+local function buildSpawn(garden: Instance, turn: CFrame): SpawnLocation
+	local pad = Instance.new("SpawnLocation")
+	pad.Name = "Spawn"
+	pad.Anchored = true
+	pad.Neutral = true
+	pad.Duration = 0
+	pad.Transparency = 1
+	pad.CanCollide = false
+	pad.Size = Vector3.new(6, 0.2, 6)
+	pad.CFrame = turn * CFrame.new(0, 0.2, -SPAWN_DISTANCE)
+	pad.Parent = garden
+	return pad
+end
+
+-- Returns the spawns, in the order of the houses they face.
+function GardenBuilder.build(parent: Instance): { SpawnLocation }
 	local garden = Parts.group("Garden", "Model", parent)
 	Parts.block(garden, "Lawn", Vector3.new(LAWN, 0.5, LAWN), CFrame.new(0, -0.25, 0), GRASS)
 	-- Paths lie at slightly different heights so they never flicker where they cross.
@@ -81,9 +98,13 @@ function GardenBuilder.build(parent: Instance)
 		Parts.block(garden, `Path{index}`, size, at, STONE).CanCollide = false
 	end
 	buildFountain(garden)
-	for index = 0, 3 do
-		buildCorner(garden, CFrame.Angles(0, math.rad(90 * index), 0))
+	local spawns: { SpawnLocation } = {}
+	for index = 1, 4 do
+		local turn = CFrame.Angles(0, math.rad(90 * (index - 1)), 0)
+		buildCorner(garden, turn)
+		spawns[index] = buildSpawn(garden, turn)
 	end
+	return spawns
 end
 
 return GardenBuilder

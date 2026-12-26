@@ -24,6 +24,25 @@ ProfileService.start()
 PurchaseService.start(PetService.givePaidRoll)
 StudioService.start()
 
+-- The player's shop opens once their save has loaded and they have picked a house.
+Net.getRemote("HouseRequest").OnServerEvent:Connect(function(player: Player, payload: unknown)
+	local slot = Net.parseHouse(payload)
+	if not slot or not buyLimiter.allow(player, os.clock()) or not ProfileService.get(player) then
+		return
+	end
+	if StudioService.has(player) then
+		return
+	end
+	local studio = StudioService.choose(player, slot)
+	if studio then
+		OrderService.addPlayer(player, studio)
+		PetService.addPlayer(player, studio)
+		OrderService.notify(player, "Info", "Welcome home! Your name is on the sign.")
+	else
+		OrderService.notify(player, "Mistake", "Somebody just took that house. Pick another!")
+	end
+end)
+
 -- Take, swap and label requests are rate limited inside OrderService, together with clicks.
 Net.getRemote("SwapRequest").OnServerEvent:Connect(function(player: Player, payload: unknown)
 	local index = Net.parseSwap(payload)
@@ -92,20 +111,12 @@ local function payHelpers(player: Player)
 end
 
 local function addPlayer(player: Player)
-	local studio = StudioService.addPlayer(player)
-	if not studio then
-		player:Kick("All four shops here are taken. Please join another server.")
-		return
-	end
 	local loaded = ProfileService.load(player)
 	if player.Parent ~= Players then
 		return -- left while loading
 	end
 	if loaded then
-		OrderService.addPlayer(player, studio)
-		PetService.addPlayer(player, studio)
 		task.spawn(PurchaseService.addPlayer, player)
-		OrderService.notify(player, "Info", "Welcome! Your shop has your name on it.")
 		payHelpers(player)
 	else
 		player:Kick("Your shop couldn't be loaded. Nothing was lost. Please rejoin in a minute.")
