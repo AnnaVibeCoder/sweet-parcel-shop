@@ -26,7 +26,8 @@ local CREAM = Color3.fromRGB(255, 246, 232)
 local WOOD = Color3.fromRGB(226, 184, 140)
 local MINT = Color3.fromRGB(190, 232, 214)
 local INK = Color3.fromRGB(110, 60, 95)
-local GLOW = Color3.fromRGB(255, 232, 190)
+local GLOW = Color3.fromRGB(225, 185, 125) -- Neon looks brighter than its colour
+local GLOW_WHITE = Color3.fromRGB(200, 185, 195)
 local GLASS = Color3.fromRGB(255, 244, 225)
 local PINK_GLOW = Color3.fromRGB(245, 150, 200)
 local LEAF = Color3.fromRGB(105, 165, 105)
@@ -301,12 +302,12 @@ end
 -- The bear on the sign, about size studs wide.
 local function buildBear(kit: Kit, at: CFrame, size: number)
 	for _, layer in
-		{ { grow = 0.12, z = 0, tint = WHITE }, { grow = 0, z = 0.08, tint = PINK_GLOW } }
+		{ { grow = 0.1, z = 0, tint = GLOW_WHITE }, { grow = 0, z = 0.08, tint = PINK_GLOW } }
 	do
 		local function piece(x: number, y: number, width: number)
 			local place = at * CFrame.new(x * size, y * size, layer.z)
 			local part = kit.round("Bear", (width + layer.grow) * size, 0.2, place, layer.tint)
-			if layer.tint == WHITE then
+			if layer.tint == GLOW_WHITE then
 				part.Material = Enum.Material.Neon
 			end
 		end
@@ -341,12 +342,16 @@ local function buildSigns(kit: Kit, ownerSign: string)
 	buildAttic(kit, CFrame.new(0, 20.9, face), 2, false)
 
 	local plate = CFrame.new(0, 12.9, face + 0.35)
-	kit.glow("PlateGlow", Vector3.new(17.4, 2.3, 0.4), plate, WHITE)
+	kit.glow("PlateGlow", Vector3.new(17.4, 2.3, 0.4), plate, GLOW_WHITE)
 	local sign = kit.roof(
 		kit.add("Plate", Vector3.new(17, 1.9, 0.5), plate * CFrame.new(0, 0, 0.05), WHITE),
 		1.12
 	)
-	Parts.sign(sign, `♥ {ownerSign} ♥`, INK)
+	local owner = Parts.sign(sign, `♥ {ownerSign} ♥`, WHITE)
+	local outline = Instance.new("UIStroke")
+	outline.Color = INK
+	outline.Thickness = 4
+	outline.Parent = owner
 
 	-- The little sign that hangs over the path on the left.
 	local pole = CFrame.new(-HALF_WIDTH - 2.4, 11.2, FRONT + 0.6)

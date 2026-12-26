@@ -57,6 +57,10 @@ function StudioService.choose(player: Player, slot: number): StudioBuilder.Studi
 	studio.model:SetAttribute("OwnerId", player.UserId)
 	studios[player] = studio
 	player.RespawnLocation = spawns[slot] -- in the garden, facing this house
+	local character = player.Character
+	if character then
+		character:PivotTo(spawns[slot].CFrame + Vector3.new(0, 4, 0))
+	end
 	return studio
 end
 

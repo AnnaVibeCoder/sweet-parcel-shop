@@ -110,7 +110,7 @@ local LIST: { Style } = {
 		light = {
 			clock = 12.5,
 			brightness = 1.2,
-			ambient = { 153, 140, 145 },
+			ambient = { 176, 163, 169 },
 			tint = { 255, 247, 242 },
 		},
 	},

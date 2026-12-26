@@ -28,17 +28,17 @@ function PerchBuilder.build(model: Model, origin: CFrame): (ProximityPrompt, CFr
 	local function disc(name: string, width: number, height: number, y: number, color: Color3): Part
 		return Parts.disc(perch, name, width, height, base * CFrame.new(0, y, 0), color)
 	end
-	disc("Foot", 2.8, 0.3, 0.15, CREAM)
+	local foot = disc("Foot", 2.8, 0.3, 0.15, CREAM)
 	disc("Post", 0.7, TOP - 0.5, TOP / 2, CREAM)
 	disc("Board", 3.4, 0.25, TOP - 0.5, CREAM)
 	disc("Rim", 3.6, 0.45, TOP - 0.2, PINK)
-	local cushion = disc("Cushion", 2.9, 0.1, TOP, CREAM)
+	disc("Cushion", 2.9, 0.1, TOP, CREAM)
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
-	prompt.Parent = cushion
+	prompt.Parent = foot -- low down, so the button does not cover the pet
 	return prompt, base * CFrame.new(0, TOP + 0.05, 0) * CFrame.Angles(0, math.rad(180), 0)
 end
 

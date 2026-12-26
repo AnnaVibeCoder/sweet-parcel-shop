@@ -81,7 +81,8 @@ local function openItem(item: MenuView.Item)
 	local tab = SHOP_TABS[item]
 	local openCollection = item == "Collection" and not collectionView.isOpen()
 	local openRewards = item == "Rewards" and not dailyView.isOpen()
-	if tab and shopView.currentTab() ~= tab then
+	local isClosingShop = item == "Shop" and shopView.currentTab() ~= nil
+	if tab and shopView.currentTab() ~= tab and not isClosingShop then
 		shopView.openTab(tab)
 	else
 		shopView.close()
