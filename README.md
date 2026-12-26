@@ -22,7 +22,8 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
   roll price: `GameConfig.luau`)
 - Fresh deals: the `Fresh` numbers in `GameConfig.luau`; rarity odds are in `src/shared/Stock.luau`
 - Pay, streaks, customer names: `src/shared/Config/GameConfig.luau`
-- Coin picture: `art/coin.png`; upload it to Roblox, then put its number in `src/client/CoinIcon.luau`
+- Coin picture: `art/coin.png`. To change it, upload a new one to Roblox and put its number in
+  `src/client/CoinIcon.luau`
 - Sounds: `src/client/Sounds.luau`
 
 ## Check it
