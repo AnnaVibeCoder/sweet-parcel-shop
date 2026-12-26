@@ -33,4 +33,15 @@ function Street.isFree(slot: number): boolean
 	return false
 end
 
+-- Only the owner sees the E button on a pet perch; guests cannot use it anyway.
+function Street.hideGuestPrompts(userId: number)
+	for _, house in Street.houses() do
+		local perch = house:FindFirstChild("Perch")
+		local prompt = perch and perch:FindFirstChildWhichIsA("ProximityPrompt", true)
+		if prompt and prompt:IsA("ProximityPrompt") then
+			prompt.Enabled = house:GetAttribute("OwnerId") == userId
+		end
+	end
+end
+
 return Street

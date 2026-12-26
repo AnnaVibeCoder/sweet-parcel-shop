@@ -203,6 +203,7 @@ while true do
 	dailyView.tick()
 	petView.tick()
 	checkHouse()
+	Street.hideGuestPrompts(player.UserId)
 	highlightStation(stage)
 	refreshBadges()
 end

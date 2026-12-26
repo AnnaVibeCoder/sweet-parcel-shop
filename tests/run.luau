@@ -969,6 +969,19 @@ test("the screens show orders and send the right requests", function()
 	equal(find("Intro").Text, "25% off! New finds in 4:59")
 end)
 
+test("guests do not see the button on someone else's pet perch", function()
+	local workspace = roblox.Instance.new("Folder")
+	local load = FakeRoblox.newLoader({ Workspace = workspace, task = {} })
+	local studio = load("src/server/StudioBuilder").build(roblox.CFrame.new(), 1, "Ann", workspace)
+	studio.model:SetAttribute("Slot", 1)
+	studio.model:SetAttribute("OwnerId", 7)
+	local street = load("src/client/Street")
+	street.hideGuestPrompts(8)
+	equal(studio.petPrompt.Enabled, false)
+	street.hideGuestPrompts(7)
+	equal(studio.petPrompt.Enabled, true)
+end)
+
 -- In Roblox, server, client and shared code live in different places, so a path from one
 -- folder into another works in these tests but not in the game.
 test("no script reaches into another top folder by path", function()
