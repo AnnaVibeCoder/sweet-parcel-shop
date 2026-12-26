@@ -1,0 +1,47 @@
+--!strict
+
+export type Color = { number } -- red, green, blue, each 0 to 255
+
+export type Stage = "Scoop" | "Gather" | "Tissue" | "Tape" | "Label" | "Done"
+
+export type Candy = { key: string, golden: boolean, packed: boolean }
+
+export type Order = {
+	id: string,
+	customer: string,
+	addresses: { string }, -- label choices; one of them is the customer
+	wish: string, -- sweet key that pays extra
+	size: number,
+	stage: Stage,
+	candies: { Candy },
+	swapsLeft: number,
+	mistakes: number,
+	rarity: Rarity, -- rarer orders pay more
+}
+
+-- Either an order being packed, or a board to pick the next one from.
+export type OrderUpdate = { order: Order?, board: { Order }?, streak: number }
+
+export type ProfileView = {
+	coins: number,
+	shipped: number,
+	levels: { [string]: number },
+	sweets: { [string]: boolean },
+	styles: { [string]: boolean },
+	equipped: { [string]: string }, -- StyleKind to style key
+	helpers: { [string]: boolean },
+	lastClaim: number, -- see Daily
+	lastBonusDay: number,
+}
+
+export type NoticeKind = "Scoop" | "Pack" | "Wrap" | "Mistake" | "Shipped" | "Info"
+export type Notice = { kind: NoticeKind, text: string }
+
+export type Rarity = "Common" | "Rare" | "Legendary"
+export type StyleKind = "Box" | "Tissue" | "Tape" | "Room"
+
+export type BuyKind = "Upgrade" | "Sweet" | "Style" | "Helper"
+-- price is what the player was shown; the server never charges more than that.
+export type BuyRequest = { kind: BuyKind, key: string, price: number }
+
+return {}

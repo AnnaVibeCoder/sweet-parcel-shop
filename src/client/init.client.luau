@@ -1,0 +1,141 @@
+--!strict
+-- Builds the screens and connects them to the server. Only shows state; never decides it.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Net = require(ReplicatedStorage:WaitForChild("Shared").Net)
+local Stock = require(ReplicatedStorage.Shared.Stock)
+local Types = require(ReplicatedStorage.Shared.Types)
+
+local BoardView = require(script.BoardView)
+local CollectionView = require(script.CollectionView)
+local DailyView = require(script.DailyView)
+local HelperMotion = require(script.HelperMotion)
+local MenuView = require(script.MenuView)
+local OrderView = require(script.OrderView)
+local RoomLight = require(script.RoomLight)
+local ShopView = require(script.ShopView)
+local Sounds = require(script.Sounds)
+local StationHighlight = require(script.StationHighlight)
+local Toast = require(script.Toast)
+local Widgets = require(script.Widgets)
+
+local DESIGN_HEIGHT = 640
+local DESIGN_WIDTH = 1100
+
+local player = Players.LocalPlayer
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "ParcelShop"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local function serverTime(): number
+	return Workspace:GetServerTimeNow()
+end
+
+local boardView = BoardView.new(gui, function(orderId: string)
+	Net.getRemote("TakeRequest"):FireServer(orderId)
+end)
+local dailyView = DailyView.new(gui, serverTime, function()
+	Net.getRemote("ClaimRequest"):FireServer()
+end)
+local orderView = OrderView.new(gui, function(index: number)
+	Net.getRemote("SwapRequest"):FireServer(index)
+end, function(address: string)
+	Net.getRemote("LabelRequest"):FireServer(address)
+end)
+local shopView = ShopView.new(gui, serverTime, function(request: Types.BuyRequest)
+	Net.getRemote("BuyRequest"):FireServer(request)
+end, function(styleKey: string)
+	Net.getRemote("EquipRequest"):FireServer(styleKey)
+end)
+local collectionView = CollectionView.new(gui)
+local toast = Toast.new(gui)
+
+-- Opens one screen and closes the others; choosing the open one again closes it.
+local seenStock = -1
+local SHOP_TABS: { [string]: ShopView.Tab } =
+	{ Shop = "Fresh", Style = "Packing", Upgrades = "Upgrades" }
+local menuView: MenuView.MenuView
+local function openItem(item: MenuView.Item)
+	local tab = SHOP_TABS[item]
+	local openCollection = item == "Collection" and not collectionView.isOpen()
+	local openRewards = item == "Rewards" and not dailyView.isOpen()
+	if tab and shopView.currentTab() ~= tab then
+		shopView.openTab(tab)
+	else
+		shopView.close()
+	end
+	boardView.setOpen(false)
+	collectionView.setOpen(openCollection)
+	dailyView.setOpen(openRewards)
+	if item == "Shop" then
+		seenStock = Stock.period(serverTime())
+		menuView.setNew("Shop", false)
+	end
+end
+menuView = MenuView.new(gui, openItem)
+
+UserInputService.InputBegan:Connect(function(input: InputObject, isTaken: boolean)
+	local item = MenuView.Keys[input.KeyCode.Name]
+	if item and not isTaken then -- taken while typing in chat
+		openItem(item)
+	end
+end)
+
+HelperMotion.start()
+
+local function refreshBadges()
+	menuView.setNew("Shop", Stock.period(serverTime()) ~= seenStock)
+	menuView.setNew("Rewards", dailyView.isReady())
+end
+local highlightStation = StationHighlight.new(player.UserId)
+
+local function fitScreen()
+	local size = gui.AbsoluteSize
+	if size.X > 0 and size.Y > 0 then
+		Widgets.setScale(math.min(1, size.X / DESIGN_WIDTH, size.Y / DESIGN_HEIGHT))
+	end
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitScreen)
+fitScreen()
+
+Net.getRemote("OrderUpdate").OnClientEvent:Connect(function(state: Types.OrderUpdate)
+	orderView.update(state)
+	boardView.update(state.board)
+	menuView.setStreak(state.streak)
+	highlightStation(if state.order then state.order.stage else nil)
+end)
+
+Net.getRemote("BoardOpen").OnClientEvent:Connect(function()
+	shopView.close()
+	collectionView.setOpen(false)
+	dailyView.setOpen(false)
+	boardView.setOpen(true)
+end)
+
+Net.getRemote("ProfileUpdate").OnClientEvent:Connect(function(profile: Types.ProfileView)
+	shopView.update(profile)
+	dailyView.update(profile)
+	collectionView.update(profile)
+	menuView.update(profile)
+	refreshBadges()
+	RoomLight.show(profile.equipped)
+end)
+
+Net.getRemote("Notice").OnClientEvent:Connect(function(notice: Types.Notice)
+	toast.show(notice)
+	Sounds.play(notice.kind)
+end)
+
+while true do
+	task.wait(1)
+	shopView.tick()
+	dailyView.tick()
+	refreshBadges()
+end

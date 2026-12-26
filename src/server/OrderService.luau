@@ -1,0 +1,262 @@
+--!strict
+-- Runs each player's current order in their own shop. Clicks on the jar, shelves and box
+-- arrive through server-side ClickDetectors; everything else through checked remotes.
+
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local GameConfig = require(Shared.Config.GameConfig)
+local Net = require(Shared.Net)
+local OrderLogic = require(Shared.OrderLogic)
+local Styles = require(Shared.Config.Styles)
+local Sweets = require(Shared.Config.Sweets)
+local Types = require(Shared.Types)
+
+local ProfileService = require(script.Parent.ProfileService)
+local RateLimiter = require(script.Parent.RateLimiter)
+local StudioBuilder = require(script.Parent.StudioBuilder)
+
+type Session = {
+	studio: StudioBuilder.Studio,
+	order: Types.Order?,
+	board: { Types.Order },
+	streak: number,
+}
+type Action = (Session, Types.Order, { string }, { [string]: number }) -> ()
+
+local OrderService = {}
+
+local sessions: { [Player]: Session } = {}
+local limiter = RateLimiter.new(6, 5)
+local random = Random.new()
+
+local function roll(low: number, high: number): number
+	return random:NextInteger(low, high)
+end
+
+local function notify(player: Player, kind: Types.NoticeKind, text: string)
+	local notice: Types.Notice = { kind = kind, text = text }
+	Net.getRemote("Notice"):FireClient(player, notice)
+end
+
+local function lookOf(equipped: { [string]: string }): StudioBuilder.Look
+	local function color(kind: Types.StyleKind): Color3
+		local rgb = Styles.equipped(kind, equipped).color
+		return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+	end
+	return { box = color("Box"), tissue = color("Tissue"), tape = color("Tape") }
+end
+
+local function show(player: Player, session: Session)
+	local order = session.order
+	local profile = ProfileService.get(player)
+	if not profile then
+		return
+	end
+	local look = lookOf(profile.equipped)
+	if order then
+		StudioBuilder.showOrder(session.studio, order, look)
+	else
+		StudioBuilder.showEmpty(session.studio, session.board, look)
+	end
+	local update: Types.OrderUpdate = {
+		order = order,
+		board = if order then nil else session.board,
+		streak = session.streak,
+	}
+	Net.getRemote("OrderUpdate"):FireClient(player, update)
+end
+
+-- Orders nobody picked stay on the board; only the gaps are filled.
+local function openBoard(player: Player, session: Session)
+	local profile = ProfileService.get(player)
+	if profile and sessions[player] == session then
+		session.order = nil
+		while #session.board < GameConfig.BoardOrders do
+			local id = HttpService:GenerateGUID(false)
+			local unlocked = Sweets.unlockedKeys(profile.sweets)
+			table.insert(session.board, OrderLogic.new(id, unlocked, profile.levels, roll))
+		end
+		show(player, session)
+	end
+end
+
+local function isInOwnShop(player: Player, session: Session): boolean
+	local character = player.Character
+	if not character then
+		return false
+	end
+	local offset = character:GetPivot().Position - session.studio.origin.Position
+	return offset.Magnitude <= GameConfig.MaxActionDistance
+end
+
+-- Every action goes through here, so none can skip a check.
+local function act(player: Player, action: Action)
+	local session = sessions[player]
+	local profile = ProfileService.get(player)
+	if not session or not session.order or not profile then
+		return
+	end
+	if not limiter.allow(player, os.clock()) or not isInOwnShop(player, session) then
+		return
+	end
+	action(session, session.order, Sweets.unlockedKeys(profile.sweets), profile.levels)
+end
+
+local function scoop(player: Player)
+	act(player, function(session, order, unlocked, levels)
+		if OrderLogic.scoop(order, unlocked, levels, roll) == "Ok" then
+			notify(player, "Scoop", "Candies scooped! Pick the matching treats.")
+			show(player, session)
+		end
+	end)
+end
+
+local function gather(player: Player, key: string)
+	act(player, function(session, order)
+		local result = OrderLogic.gather(order, key)
+		if result == "Ok" then
+			notify(player, "Pack", "Packed!")
+		elseif result == "Mistake" then
+			notify(player, "Mistake", "This order doesn't need that one.")
+		end
+		if result ~= "Refused" then
+			show(player, session)
+		end
+	end)
+end
+
+local function wrap(player: Player)
+	act(player, function(session, order)
+		if OrderLogic.wrap(order) == "Ok" then
+			local isTaped = order.stage == "Label"
+			notify(player, "Wrap", if isTaped then "Taped shut!" else "Tissue tucked in!")
+			show(player, session)
+		end
+	end)
+end
+
+-- Yields while the coins are saved.
+local function ship(
+	player: Player,
+	session: Session,
+	order: Types.Order,
+	levels: { [string]: number }
+)
+	local isPerfect = order.mistakes == 0
+	session.streak = if isPerfect then session.streak + 1 else 0
+	local coins = OrderLogic.payout(order, session.streak, levels)
+	show(player, session)
+	if ProfileService.rewardOrder(player, order.id, coins) then
+		notify(
+			player,
+			"Shipped",
+			`{if isPerfect then "Perfect parcel" else "Shipped"}! +{coins} coins`
+		)
+	else
+		notify(player, "Mistake", "Your coins couldn't be saved. Please try again later.")
+	end
+	task.wait(GameConfig.NextOrderDelay)
+	openBoard(player, session)
+end
+
+local function useComputer(player: Player)
+	local session = sessions[player]
+	if not session or not limiter.allow(player, os.clock()) then
+		return
+	end
+	if not isInOwnShop(player, session) then
+		return
+	end
+	if session.order then
+		notify(player, "Info", "Finish this parcel first!")
+	else
+		Net.getRemote("BoardOpen"):FireClient(player)
+	end
+end
+
+function OrderService.requestTake(player: Player, id: string)
+	local session = sessions[player]
+	local profile = ProfileService.get(player)
+	if not session or session.order or not profile then
+		return
+	end
+	if not limiter.allow(player, os.clock()) or not isInOwnShop(player, session) then
+		return
+	end
+	local order = OrderLogic.take(session.board, id, profile.levels)
+	if order then
+		session.order = order
+		show(player, session)
+	end
+end
+
+function OrderService.requestSwap(player: Player, index: number)
+	act(player, function(session, order, unlocked, levels)
+		if OrderLogic.swap(order, index, unlocked, levels, roll) == "Ok" then
+			notify(player, "Scoop", "Swapped for a new candy!")
+			show(player, session)
+		end
+	end)
+end
+
+function OrderService.requestLabel(player: Player, address: string)
+	act(player, function(session, order, _, levels)
+		local result = OrderLogic.label(order, address)
+		if result == "Ok" then
+			ship(player, session, order, levels)
+		elseif result == "Mistake" then
+			notify(player, "Mistake", "Wrong name! Check the order card.")
+			show(player, session)
+		end
+	end)
+end
+
+-- Call after the player's save has loaded.
+function OrderService.addPlayer(player: Player, studio: StudioBuilder.Studio)
+	local session: Session = { studio = studio, order = nil, board = {}, streak = 0 }
+	sessions[player] = session
+
+	-- These connections end when the shop is destroyed.
+	local function onOwnerClick(click: ClickDetector, action: (Player) -> ())
+		click.MouseClick:Connect(function(clicker: Player)
+			if clicker == player then
+				action(player)
+			end
+		end)
+	end
+	onOwnerClick(studio.computerClick, useComputer)
+	onOwnerClick(studio.jarClick, scoop)
+	onOwnerClick(studio.parcelClick, wrap)
+	for key, shelf in studio.shelves do
+		onOwnerClick(shelf.click, function()
+			gather(player, key)
+		end)
+	end
+
+	OrderService.refreshShop(player)
+	openBoard(player, session)
+end
+
+-- Call after the player buys or equips something.
+function OrderService.refreshShop(player: Player)
+	local session = sessions[player]
+	local profile = ProfileService.get(player)
+	if session and profile then
+		StudioBuilder.showShelves(session.studio, profile.sweets)
+		StudioBuilder.showHelpers(session.studio, profile.helpers)
+		show(player, session)
+	end
+end
+
+function OrderService.notify(player: Player, kind: Types.NoticeKind, text: string)
+	notify(player, kind, text)
+end
+
+function OrderService.removePlayer(player: Player)
+	sessions[player] = nil
+	limiter.clear(player)
+end
+
+return OrderService

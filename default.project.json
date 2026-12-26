@@ -1,0 +1,39 @@
+{
+  "name": "sweet-parcel-shop",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
+    "ServerScriptService": { "Server": { "$path": "src/server" } },
+    "StarterPlayer": {
+      "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
+    },
+    "Workspace": {
+      "Ground": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Locked": true,
+          "Color": [0.55, 0.74, 0.58],
+          "Material": "SmoothPlastic",
+          "CFrame": [0, -10.4, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+          "Size": [2048, 20, 2048]
+        }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Ambient": [0.6, 0.55, 0.57],
+        "OutdoorAmbient": [0.62, 0.58, 0.6],
+        "Brightness": 1.2,
+        "Technology": "ShadowMap",
+        "ClockTime": 12.5,
+        "ShadowSoftness": 1,
+        "GlobalShadows": true
+      },
+      "Tint": {
+        "$className": "ColorCorrectionEffect",
+        "$properties": { "Saturation": 0.1, "TintColor": [1, 0.97, 0.95] }
+      }
+    }
+  }
+}

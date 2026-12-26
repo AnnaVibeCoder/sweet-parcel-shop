@@ -1,0 +1,190 @@
+--!strict
+-- Looks that players collect and equip. They never change pay. The key is saved: never rename
+-- one. A price of 0 means every player starts with it; each kind needs exactly one of those.
+
+local Types = require("../Types")
+
+export type Light = { clock: number, brightness: number, ambient: Types.Color, tint: Types.Color }
+
+export type Style = {
+	key: string,
+	kind: Types.StyleKind,
+	name: string,
+	color: Types.Color, -- the box, tissue or tape itself; for a Room light, just its shop icon
+	price: number,
+	rarity: Types.Rarity,
+	light: Light?, -- Room only
+}
+
+local LIST: { Style } = {
+	{
+		key = "KraftBox",
+		kind = "Box",
+		name = "Kraft Box",
+		color = { 205, 165, 120 },
+		price = 0,
+		rarity = "Common",
+	},
+	{
+		key = "BlushBox",
+		kind = "Box",
+		name = "Blush Box",
+		color = { 255, 170, 195 },
+		price = 120,
+		rarity = "Common",
+	},
+	{
+		key = "SkyBox",
+		kind = "Box",
+		name = "Blue Sky Box",
+		color = { 140, 195, 245 },
+		price = 350,
+		rarity = "Rare",
+	},
+	{
+		key = "GoldBox",
+		kind = "Box",
+		name = "Golden Box",
+		color = { 255, 205, 80 },
+		price = 1500,
+		rarity = "Legendary",
+	},
+
+	{
+		key = "RoseTissue",
+		kind = "Tissue",
+		name = "Rose Tissue",
+		color = { 255, 190, 215 },
+		price = 0,
+		rarity = "Common",
+	},
+	{
+		key = "MintTissue",
+		kind = "Tissue",
+		name = "Mint Tissue",
+		color = { 165, 230, 200 },
+		price = 80,
+		rarity = "Common",
+	},
+	{
+		key = "LilacTissue",
+		kind = "Tissue",
+		name = "Lilac Tissue",
+		color = { 200, 165, 240 },
+		price = 250,
+		rarity = "Rare",
+	},
+
+	{
+		key = "PinkTape",
+		kind = "Tape",
+		name = "Pink Tape",
+		color = { 255, 205, 220 },
+		price = 0,
+		rarity = "Common",
+	},
+	{
+		key = "BerryTape",
+		kind = "Tape",
+		name = "Berry Tape",
+		color = { 200, 60, 110 },
+		price = 80,
+		rarity = "Common",
+	},
+	{
+		key = "OceanTape",
+		kind = "Tape",
+		name = "Ocean Tape",
+		color = { 45, 125, 190 },
+		price = 250,
+		rarity = "Rare",
+	},
+
+	{
+		key = "MorningSun",
+		kind = "Room",
+		name = "Morning Sun",
+		color = { 255, 240, 200 },
+		price = 0,
+		rarity = "Common",
+		light = {
+			clock = 12.5,
+			brightness = 1.2,
+			ambient = { 153, 140, 145 },
+			tint = { 255, 247, 242 },
+		},
+	},
+	{
+		key = "HoneyGlow",
+		kind = "Room",
+		name = "Honey Glow",
+		color = { 255, 180, 90 },
+		price = 300,
+		rarity = "Common",
+		light = {
+			clock = 15.8,
+			brightness = 1,
+			ambient = { 165, 150, 138 },
+			tint = { 255, 238, 215 },
+		},
+	},
+	{
+		key = "CottonCandy",
+		kind = "Room",
+		name = "Cotton Candy Sky",
+		color = { 255, 165, 215 },
+		price = 700,
+		rarity = "Rare",
+		light = {
+			clock = 8.5,
+			brightness = 1,
+			ambient = { 165, 148, 162 },
+			tint = { 255, 230, 244 },
+		},
+	},
+	{
+		key = "MidnightBakery",
+		kind = "Room",
+		name = "Midnight Bakery",
+		color = { 85, 85, 160 },
+		price = 1800,
+		rarity = "Legendary",
+		light = {
+			clock = 0,
+			brightness = 0.8,
+			ambient = { 145, 142, 168 },
+			tint = { 228, 230, 255 },
+		},
+	},
+}
+
+local Styles = { List = LIST }
+
+function Styles.find(key: string): Style?
+	for _, style in LIST do
+		if style.key == key then
+			return style
+		end
+	end
+	return nil
+end
+
+function Styles.isOwned(style: Style, owned: { [string]: boolean }): boolean
+	return style.price == 0 or owned[style.key] == true
+end
+
+-- What the player uses for this kind: their choice, or the free one.
+function Styles.equipped(kind: Types.StyleKind, equipped: { [string]: string }): Style
+	local chosen = Styles.find(equipped[kind] or "")
+	if chosen and chosen.kind == kind then
+		return chosen
+	end
+	for _, style in LIST do
+		if style.kind == kind and style.price == 0 then
+			return style
+		end
+	end
+	error(`no free style for {kind}`)
+end
+
+return Styles

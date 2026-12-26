@@ -1,0 +1,26 @@
+# Sweet Parcel Shop
+
+A cozy packing game. Scoop candies, match each colour to a treat, pack the box, tape it,
+label it and ship it for coins. Coins buy new treats and upgrades.
+
+## Play it
+
+1. In this folder, run `rojo build -o sweet-parcel-shop.rbxlx`
+2. Open `sweet-parcel-shop.rbxlx` in Roblox Studio and press Play.
+
+To see code changes live, run `rojo serve` and connect with the Rojo plugin in Studio.
+Play tests in Studio start with 500 coins and do not save. Published servers save for real.
+
+## Change it
+
+- Treats and their prices: `src/shared/Config/Sweets.luau` (shapes: `src/server/ItemModels.luau`)
+- Upgrades: `src/shared/Config/Upgrades.luau`
+- Boxes, tissue, tape and room lights: `src/shared/Config/Styles.luau`
+- Helpers, their pay and prices: `src/shared/Config/Helpers.luau` (time away: `GameConfig.luau`)
+- Fresh deals: the `Fresh` numbers in `GameConfig.luau`; rarity odds are in `src/shared/Stock.luau`
+- Pay, streaks, customer names: `src/shared/Config/GameConfig.luau`
+- Sounds: `src/client/Sounds.luau`
+
+## Check it
+
+`stylua --check src tests`, `selene src` and `lune run tests/run`

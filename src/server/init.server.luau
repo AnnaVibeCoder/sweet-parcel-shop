@@ -1,0 +1,109 @@
+--!strict
+-- Starts the services and connects remotes to them.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Net = require(ReplicatedStorage.Shared.Net)
+
+local OrderService = require(script.OrderService)
+local ProfileService = require(script.ProfileService)
+local RateLimiter = require(script.RateLimiter)
+local StudioService = require(script.StudioService)
+
+local HELPER_CHECK_SECONDS = 5 -- they are only paid once a minute has passed
+
+-- Buying, equipping and claiming share this.
+local buyLimiter = RateLimiter.new(3, 2)
+
+Net.createRemotes()
+ProfileService.start()
+
+-- Take, swap and label requests are rate limited inside OrderService, together with clicks.
+Net.getRemote("SwapRequest").OnServerEvent:Connect(function(player: Player, payload: unknown)
+	local index = Net.parseSwap(payload)
+	if index then
+		OrderService.requestSwap(player, index)
+	end
+end)
+
+Net.getRemote("LabelRequest").OnServerEvent:Connect(function(player: Player, payload: unknown)
+	local address = Net.parseLabel(payload)
+	if address then
+		OrderService.requestLabel(player, address)
+	end
+end)
+
+Net.getRemote("BuyRequest").OnServerEvent:Connect(function(player: Player, payload: unknown)
+	local request = Net.parseBuy(payload)
+	if request and buyLimiter.allow(player, os.clock()) then
+		if ProfileService.buy(player, request, Workspace:GetServerTimeNow()) then
+			OrderService.refreshShop(player)
+		end
+	end
+end)
+
+Net.getRemote("EquipRequest").OnServerEvent:Connect(function(player: Player, payload: unknown)
+	local key = Net.parseEquip(payload)
+	if key and buyLimiter.allow(player, os.clock()) and ProfileService.equip(player, key) then
+		OrderService.refreshShop(player)
+	end
+end)
+
+Net.getRemote("TakeRequest").OnServerEvent:Connect(function(player: Player, payload: unknown)
+	local id = Net.parseTake(payload)
+	if id then
+		OrderService.requestTake(player, id)
+	end
+end)
+
+Net.getRemote("ClaimRequest").OnServerEvent:Connect(function(player: Player)
+	if buyLimiter.allow(player, os.clock()) then
+		local day, coins = ProfileService.claimDaily(player, Workspace:GetServerTimeNow())
+		if day then
+			OrderService.notify(player, "Shipped", `Day {day} bonus! +{coins} coins`)
+		end
+	end
+end)
+
+-- Yields. Only time away gets a message; normal pay just makes the coin counter jump.
+local function payHelpers(player: Player)
+	local coins, wasAway = ProfileService.payHelpers(player, Workspace:GetServerTimeNow())
+	if coins > 0 and wasAway then
+		OrderService.notify(player, "Shipped", `Welcome back! Helpers earned +{coins} coins`)
+	end
+end
+
+local function addPlayer(player: Player)
+	local studio = StudioService.addPlayer(player)
+	local loaded = ProfileService.load(player)
+	if player.Parent ~= Players then
+		return -- left while loading
+	end
+	if loaded then
+		OrderService.addPlayer(player, studio)
+		payHelpers(player)
+	else
+		player:Kick("Your shop couldn't be loaded. Nothing was lost. Please rejoin in a minute.")
+	end
+end
+
+Players.PlayerAdded:Connect(addPlayer)
+for _, player in Players:GetPlayers() do
+	task.spawn(addPlayer, player)
+end
+
+Players.PlayerRemoving:Connect(function(player: Player)
+	OrderService.removePlayer(player)
+	StudioService.removePlayer(player)
+	ProfileService.removePlayer(player)
+	buyLimiter.clear(player)
+end)
+
+while true do
+	task.wait(HELPER_CHECK_SECONDS)
+	for _, player in Players:GetPlayers() do
+		task.spawn(payHelpers, player)
+	end
+end

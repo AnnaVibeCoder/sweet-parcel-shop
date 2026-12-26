@@ -1,0 +1,660 @@
+--!strict
+-- Rule, server and screen tests. Run from the project folder: lune run tests/run
+
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local task = require("@lune/task")
+
+local Daily = require("../src/shared/Daily")
+local FakeRoblox = require("./FakeRoblox")
+local Format = require("../src/shared/Format")
+local GameConfig = require("../src/shared/Config/GameConfig")
+local Helpers = require("../src/shared/Config/Helpers")
+local Net = require("../src/shared/Net")
+local OrderLogic = require("../src/shared/OrderLogic")
+local Profile = require("../src/server/Profile")
+local Stock = require("../src/shared/Stock")
+local Styles = require("../src/shared/Config/Styles")
+local Sweets = require("../src/shared/Config/Sweets")
+local Upgrades = require("../src/shared/Config/Upgrades")
+
+local passed, failed = 0, 0
+
+local function test(name: string, body: () -> ())
+	local ok, problem = pcall(body)
+	if ok then
+		passed += 1
+		print(`PASS  {name}`)
+	else
+		failed += 1
+		print(`FAIL  {name}\n      {problem}`)
+	end
+end
+
+local function equal(actual: any, expected: any)
+	if actual ~= expected then
+		error(`expected {expected}, got {actual}`, 2)
+	end
+end
+
+local STARTERS = Sweets.unlockedKeys({})
+
+local function lowest(low: number, _: number): number
+	return low
+end
+local function highest(_: number, high: number): number
+	return high
+end
+
+local function scooped(levels: { [string]: number }): any
+	local order = OrderLogic.new("a", STARTERS, levels, highest)
+	equal(OrderLogic.scoop(order, STARTERS, levels, highest), "Ok")
+	return order
+end
+
+test("an order runs from scoop to label", function()
+	local order = scooped({})
+	equal(#order.candies, GameConfig.BaseOrderSize)
+	for _, candy in order.candies do
+		equal(OrderLogic.gather(order, candy.key), "Ok")
+	end
+	equal(order.stage, "Tissue")
+	equal(OrderLogic.wrap(order), "Ok")
+	equal(OrderLogic.wrap(order), "Ok")
+	equal(OrderLogic.wrap(order), "Refused")
+	equal(OrderLogic.label(order, order.customer), "Ok")
+	equal(order.stage, "Done")
+	equal(order.mistakes, 0)
+end)
+
+test("steps cannot be skipped or repeated", function()
+	local order = OrderLogic.new("a", STARTERS, {}, highest)
+	equal(OrderLogic.gather(order, STARTERS[1]), "Refused")
+	equal(OrderLogic.wrap(order), "Refused")
+	equal(OrderLogic.label(order, order.customer), "Refused")
+	OrderLogic.scoop(order, STARTERS, {}, highest)
+	equal(OrderLogic.scoop(order, STARTERS, {}, highest), "Refused")
+	equal(OrderLogic.wrap(order), "Refused")
+end)
+
+test("wrong treats and wrong labels count as mistakes", function()
+	local order = scooped({}) -- every candy is the last starter
+	equal(OrderLogic.gather(order, STARTERS[1]), "Mistake")
+	order.stage = "Label"
+	equal(OrderLogic.label(order, "Somebody Else"), "Refused")
+	for _, address in order.addresses do
+		if address ~= order.customer then
+			equal(OrderLogic.label(order, address), "Mistake")
+		end
+	end
+	equal(order.mistakes, 3)
+	equal(order.stage, "Label")
+end)
+
+test("swaps change the colour, run out, and stop once packing starts", function()
+	local order = scooped({ Swaps = 1 })
+	local before = order.candies[1].key
+	equal(OrderLogic.swap(order, 1, STARTERS, {}, highest), "Ok")
+	assert(order.candies[1].key ~= before, "the swap gave the same colour")
+	equal(OrderLogic.swap(order, 99, STARTERS, {}, highest), "Refused")
+	OrderLogic.gather(order, order.candies[2].key)
+	equal(OrderLogic.swap(order, 1, STARTERS, {}, highest), "Refused")
+
+	local other = scooped({})
+	equal(OrderLogic.swap(other, 1, STARTERS, {}, highest), "Ok")
+	equal(OrderLogic.swap(other, 1, STARTERS, {}, highest), "Refused")
+end)
+
+test("pay adds treats, wishes, gold, streak and paper", function()
+	local order = scooped({}) -- three Lemon Tarts, which the customer also loves
+	equal(order.wish, "Tart")
+	equal(OrderLogic.payout(order, 0, {}), 64) -- 10 + 3 * 12 * 1.5
+	equal(OrderLogic.payout(order, 2, {}), 70) -- +10%
+	equal(OrderLogic.payout(order, 99, { Paper = 5 }), 112) -- +25% +50%
+	order.wish = "Macaron"
+	order.candies[1].golden = true
+	equal(OrderLogic.payout(order, 0, {}), 70) -- 10 + 36 + 12 + 12
+end)
+
+test("golden candy appears on low rolls only", function()
+	local order = OrderLogic.new("a", STARTERS, {}, lowest)
+	OrderLogic.scoop(order, STARTERS, {}, lowest)
+	equal(order.candies[1].golden, true)
+	equal(scooped({}).candies[1].golden, false)
+end)
+
+test("configs are complete and orders fit on screen", function()
+	equal(#STARTERS, 3)
+	local seen = {}
+	for _, item in Sweets.List do
+		assert(not seen[item.key], `{item.key} is listed twice`)
+		seen[item.key] = true
+	end
+	local scoop = Upgrades.find("Scoop")
+	assert(scoop, "no Scoop upgrade")
+	equal(#Helpers.List, 3) -- StudioBuilder has 3 spots
+	equal(GameConfig.BaseOrderSize + #scoop.prices * scoop.step, 6) -- OrderView has 6 rows
+end)
+
+test("saves survive missing and broken data", function()
+	equal(Profile.read(nil).coins, 0)
+	local profile =
+		Profile.read({ coins = -5, levels = "bad", sweets = { Cake = 1 }, shipped = 0 / 0 })
+	equal(profile.coins, 0)
+	equal(profile.shipped, 0)
+	equal(profile.sweets.Cake, nil)
+	equal(Profile.read({ coins = 12, levels = { Luck = 2 } }).levels.Luck, 2)
+end)
+
+test("orders pay once and purchases need enough coins", function()
+	local profile = Profile.read(nil)
+	equal(Profile.addReward(profile, "a", 100), true)
+	equal(Profile.addReward(profile, "a", 100), false)
+	equal(profile.coins, 100)
+	equal(Profile.buyLevel(profile, "Luck", 0, 101), false)
+	equal(Profile.buyLevel(profile, "Luck", 0, 60), true)
+	equal(Profile.buyLevel(profile, "Luck", 0, 10), false)
+	equal(Profile.unlockSweet(profile, "Donut", 40), true)
+	equal(Profile.unlockSweet(profile, "Donut", 0), false)
+	equal(profile.coins, 0)
+end)
+
+test("bad remote payloads are refused", function()
+	for _, bad in { 0, 1.5, 0 / 0, math.huge, "1", {}, true } :: { any } do
+		equal(Net.parseSwap(bad), nil)
+	end
+	equal(Net.parseSwap(2), 2)
+	equal(Net.parseLabel(string.rep("a", 65)), nil)
+	equal(Net.parseBuy("Luck"), nil)
+	equal(Net.parseBuy({ kind = "Free", key = "Luck", price = 5 }), nil)
+	for _, price in { "5", -1, 0 / 0, math.huge } :: { any } do
+		equal(Net.parseBuy({ kind = "Sweet", key = "Cake", price = price }), nil)
+	end
+	equal((Net.parseBuy({ kind = "Style", key = "GoldBox", price = 5 }) :: any).kind, "Style")
+end)
+
+test("every kind of style has exactly one free look", function()
+	for _, kind in { "Box", "Tissue", "Tape", "Room" } :: { any } do
+		local free = 0
+		for _, style in Styles.List do
+			if style.kind == kind then
+				free += if style.price == 0 then 1 else 0
+				equal(style.light ~= nil, kind == "Room")
+			end
+		end
+		equal(free, 1)
+		equal(Styles.equipped(kind, { [kind] = "Nonsense" }).price, 0)
+	end
+	equal(Styles.equipped("Box", { Box = "MintTissue" }).key, "KraftBox")
+end)
+
+test("Fresh deals agree, change, never repeat, and favour common finds", function()
+	local counts: { [string]: number } = {}
+	local last, changes = "", 0
+	for period = 5_994_000, 5_996_999 do
+		local seen: { [string]: boolean } = {}
+		local offers = Stock.offers(period)
+		equal(#offers, GameConfig.FreshOffers)
+		for index, offer in offers do
+			assert(not seen[offer.key], "the same deal twice")
+			seen[offer.key] = true
+			counts[offer.key] = (counts[offer.key] or 0) + 1
+			equal(Stock.offers(period)[index].key, offer.key)
+		end
+		local all = `{offers[1].key} {offers[2].key} {offers[3].key}`
+		changes += if all ~= last then 1 else 0
+		last = all
+	end
+	assert(changes > 2900, `only {changes} changes`)
+	assert(counts.GoldBox > 50, "Legendary finds never turn up")
+	assert(counts.BlushBox > counts.SkyBox and counts.SkyBox > counts.GoldBox, "wrong rarity order")
+	equal(Stock.secondsLeft(GameConfig.FreshSeconds * 7), GameConfig.FreshSeconds)
+end)
+
+test("big coin amounts are shortened, never rounded up", function()
+	equal(Format.short(0), "0")
+	equal(Format.short(9999), "9999")
+	equal(Format.short(10000), "10K")
+	equal(Format.short(12345), "12.34K")
+	equal(Format.short(999999), "999.99K")
+	equal(Format.short(2230000), "2.23M")
+	equal(Format.short(1000000000), "1B")
+end)
+
+test("the board gives rare orders sometimes, and they pay more", function()
+	local counts = { Common = 0, Rare = 0, Legendary = 0 }
+	for number = 1, 100 do
+		local function roll(low: number, high: number): number
+			return if high == 100 then number else low
+		end
+		counts[OrderLogic.new("a", STARTERS, {}, roll).rarity] += 1
+	end
+	equal(counts.Common, GameConfig.OrderChance.Common)
+	equal(counts.Rare, GameConfig.OrderChance.Rare)
+	equal(counts.Legendary, GameConfig.OrderChance.Legendary)
+
+	local order = scooped({})
+	equal(order.rarity, "Common")
+	order.rarity = "Legendary"
+	equal(OrderLogic.payout(order, 0, {}), 320) -- 5 x 64
+end)
+
+test("taking an order uses today's upgrades and works once", function()
+	local board = {
+		OrderLogic.new("a", STARTERS, {}, highest),
+		OrderLogic.new("b", STARTERS, {}, highest),
+	}
+	equal(OrderLogic.take(board, "zzz", {}), nil)
+	local order = OrderLogic.take(board, "b", { Scoop = 2, Swaps = 1 })
+	assert(order, "the order was refused")
+	equal(order.size, 5)
+	equal(order.swapsLeft, 2)
+	equal(#board, 1)
+	equal(OrderLogic.take(board, "b", {}), nil)
+end)
+
+test("the daily bonus counts up, pays once a day, and restarts", function()
+	equal(Daily.ready(0, 0, 20000), 1)
+	equal(Daily.ready(20000, 1, 20000), nil)
+	equal(Daily.ready(20000, 1, 20001), 2)
+	equal(Daily.ready(20000, 1, 20002), 1)
+	equal(Daily.ready(20000, 7, 20001), 1)
+	equal(Daily.ready(20000, 1, 19999), nil)
+	local profile = Profile.read(nil)
+	equal(Profile.claimDaily(profile, 20000, 1, 50), true)
+	equal(Profile.claimDaily(profile, 20000, 1, 50), false)
+	equal(profile.coins, 50)
+	equal(Profile.read(profile).lastBonusDay, 1)
+end)
+
+test("helpers earn by the minute, less while away, and never twice", function()
+	local function pay(profile: any, now: number, isAway: boolean): number
+		return Profile.payHelpers(profile, function(owned, paidAt)
+			return Helpers.earned(owned, paidAt, now, isAway)
+		end)
+	end
+	local profile = Profile.read({ coins = 2000 })
+	equal(pay(profile, 9_000_000, false), 0) -- nobody hired
+	equal(Profile.hire(profile, "Ginger", 400, 1000.5), true)
+	equal(Profile.hire(profile, "Ginger", 400, 1000.5), false)
+	equal(pay(profile, 1059, false), 0)
+	equal(pay(profile, 1125, false), 20)
+	equal(profile.helpersPaidAt, 1120) -- the 5 spare seconds are kept
+	equal(pay(profile, 1125, false), 0)
+	equal(Profile.hire(profile, "Mochi", 1500, 1130), true)
+	equal(profile.helpersPaidAt, 1120)
+	equal(profile.coins, 120)
+
+	equal(pay(profile, 1120 + 600, true), 175) -- 10 minutes x 35, halved
+	equal(pay(profile, 1720 + 7 * 86400, true), 3150) -- stops at 3 hours
+	equal(pay(profile, 500, true), 0) -- a clock running behind
+	equal(pay(Profile.read(profile), 1720 + 7 * 86400, true), 0)
+end)
+
+-- A moment when none of these keys are on the Fresh shelf.
+local function quietTime(keys: { string }): number
+	for period = 1, 1000 do
+		local clear = true
+		for _, offer in Stock.offers(period) do
+			clear = clear and not table.find(keys, offer.key)
+		end
+		if clear then
+			return period * GameConfig.FreshSeconds
+		end
+	end
+	error("no quiet moment")
+end
+
+-- The real server modules, with a pretend player clicking through a whole order.
+test("the server runs a whole order and refuses other players", function()
+	local sent: { [string]: any } = {}
+	local nextId, opened = 0, 0
+	local player: any = { UserId = 1, DisplayName = "Tester" }
+	local other: any = { UserId = 2, DisplayName = "Visitor" }
+	local position = roblox.CFrame.new(0, 3, 7)
+	player.Character = {
+		GetPivot = function()
+			return position
+		end,
+		PivotTo = function() end,
+	}
+	local workspace = roblox.Instance.new("Folder")
+	local load = FakeRoblox.newLoader({
+		DataStoreService = {},
+		HttpService = {
+			GenerateGUID = function()
+				nextId += 1
+				return `order{nextId}`
+			end,
+		},
+		Players = {
+			GetPlayerByUserId = function()
+				return player
+			end,
+		},
+		RunService = {
+			IsStudio = function()
+				return true
+			end,
+		},
+		Workspace = workspace,
+		task = { wait = function() end },
+	})
+	local net = load("src/shared/Net")
+	net.getRemote = function(name: string)
+		return {
+			FireClient = function(_, _, payload: any)
+				sent[name] = payload
+				opened += if name == "BoardOpen" then 1 else 0
+			end,
+		}
+	end
+	local orders = load("src/server/OrderService")
+	local profiles = load("src/server/ProfileService")
+	local studios = load("src/server/StudioService")
+
+	local studio = studios.addPlayer(player)
+	equal(profiles.load(player), true)
+	orders.addPlayer(player, studio)
+	equal(sent.OrderUpdate.order, nil)
+	equal(#sent.OrderUpdate.board, 3)
+	assert(studio.screen.Text ~= "", "the computer screen is blank")
+	studio.computerClick.MouseClick:Fire(other)
+	equal(opened, 0)
+	studio.computerClick.MouseClick:Fire(player)
+	equal(opened, 1)
+	studio.jarClick.MouseClick:Fire(player) -- no order yet
+	equal(sent.OrderUpdate.order, nil)
+	orders.requestTake(player, "nonsense")
+	equal(sent.OrderUpdate.order, nil)
+	orders.requestTake(player, "order2")
+	equal(sent.OrderUpdate.order.stage, "Scoop")
+	equal(sent.OrderUpdate.board, nil)
+	equal(studio.screen.Text, "Packing...")
+	task.wait(0.6) -- the server limits how fast anyone can act
+	studio.computerClick.MouseClick:Fire(player)
+	equal(opened, 1)
+	orders.requestTake(player, "order1") -- one at a time
+	equal(sent.OrderUpdate.order.id, "order2")
+
+	studio.jarClick.MouseClick:Fire(other)
+	equal(sent.OrderUpdate.order.stage, "Scoop")
+	position = roblox.CFrame.new(500, 3, 0)
+	studio.jarClick.MouseClick:Fire(player)
+	equal(sent.OrderUpdate.order.stage, "Scoop")
+	position = roblox.CFrame.new(0, 3, 7)
+
+	studio.jarClick.MouseClick:Fire(player)
+	local order = sent.OrderUpdate.order
+	equal(order.stage, "Gather")
+	equal(#studio.tray:GetChildren(), 3)
+	for _, candy in order.candies do
+		studio.shelves[candy.key].click.MouseClick:Fire(player)
+		task.wait(0.25) -- the server limits how fast anyone can act
+	end
+	equal(order.stage, "Tissue")
+	equal(#studio.contents:GetChildren(), 3)
+	studio.parcelClick.MouseClick:Fire(player)
+	task.wait(0.25)
+	studio.parcelClick.MouseClick:Fire(player)
+	task.wait(0.25)
+	orders.requestLabel(player, order.customer)
+	equal(order.stage, "Done")
+	assert(sent.ProfileUpdate.coins > GameConfig.StudioTestCoins, "no coins were paid")
+	equal(sent.ProfileUpdate.shipped, 1)
+	equal(sent.OrderUpdate.order, nil) -- back to the board, with the gap filled
+	equal(#sent.OrderUpdate.board, 3)
+	equal(sent.OrderUpdate.board[1].id, "order1")
+	equal(sent.OrderUpdate.streak, 1)
+
+	local coins = sent.ProfileUpdate.coins
+	local claimedDay, bonus = profiles.claimDaily(player, 20000 * 86400)
+	equal(claimedDay, 1)
+	equal(sent.ProfileUpdate.coins, coins + bonus)
+	equal(profiles.claimDaily(player, 20000 * 86400 + 5), nil)
+	coins += bonus
+	local quiet = quietTime({ "Donut", "Cake", "BlushBox" })
+	local donut = { kind = "Sweet", key = "Donut", price = 150 }
+	equal(profiles.buy(player, { kind = "Sweet", key = "Donut", price = 112 }, quiet), false)
+	equal(profiles.buy(player, donut, quiet), true)
+	equal(sent.ProfileUpdate.coins, coins - 150)
+	equal(profiles.buy(player, donut, quiet), false)
+	equal(profiles.buy(player, { kind = "Sweet", key = "Cake", price = 3500 }, quiet), false)
+
+	-- Buying a look puts it on; equipping needs owning.
+	equal(profiles.equip(player, "BlushBox"), false)
+	equal(profiles.buy(player, { kind = "Style", key = "BlushBox", price = 120 }, quiet), true)
+	equal(sent.ProfileUpdate.coins, coins - 270)
+	equal(sent.ProfileUpdate.equipped.Box, "BlushBox")
+	orders.refreshShop(player)
+	local function boxGreen(): number
+		return math.floor(studio.parcel:FindFirstChild("Side").Color.G * 255 + 0.5)
+	end
+	equal(boxGreen(), 170)
+	equal(profiles.equip(player, "KraftBox"), true)
+	orders.refreshShop(player)
+	equal(boxGreen(), 165)
+
+	-- Hiring puts a helper on the counter, who is paid once a minute.
+	local beforeHire = sent.ProfileUpdate.coins
+	equal(profiles.buy(player, { kind = "Helper", key = "Ginger", price = 399 }, 5000), false)
+	equal(profiles.payHelpers(player, 5000), 0)
+	profiles.get(player).coins += 1000
+	equal(profiles.buy(player, { kind = "Helper", key = "Ginger", price = 400 }, 5000), true)
+	orders.refreshShop(player)
+	orders.refreshShop(player)
+	equal(#studio.helpers:GetChildren(), 1)
+	equal(profiles.payHelpers(player, 5059), 0)
+	local paid, wasAway = profiles.payHelpers(player, 5061)
+	equal(paid, 10)
+	equal(wasAway, false)
+	equal(sent.ProfileUpdate.coins, beforeHire + 610)
+
+	-- A Fresh deal really charges the lower price.
+	local deal, dealTime
+	for period = 1, 1000 do
+		for _, offer in Stock.offers(period) do
+			if offer.key == "MintTissue" then
+				deal, dealTime = offer, period * GameConfig.FreshSeconds
+			end
+		end
+	end
+	local before = sent.ProfileUpdate.coins
+	equal(profiles.buy(player, deal, dealTime), true)
+	equal(sent.ProfileUpdate.coins, before - 60)
+	equal(studio.shelves.Donut.label.Text, "Blueberry Donut")
+	equal(studio.shelves.Cake.label.Text, "Locked: 3500 coins")
+
+	studios.removePlayer(player)
+	equal(#workspace:GetChildren(), 0)
+end)
+
+test("the screens show orders and send the right requests", function()
+	local load = FakeRoblox.newLoader({ task = { delay = function() end } })
+	local parent = roblox.Instance.new("ScreenGui")
+	local swapped, labelled, bought, equipped
+	local time = quietTime({ "Donut", "Cake" })
+	local orderView = load("src/client/OrderView").new(parent, function(index)
+		swapped = index
+	end, function(address)
+		labelled = address
+	end)
+	local shopView = load("src/client/ShopView").new(parent, function()
+		return time
+	end, function(request)
+		bought = request
+	end, function(key)
+		equipped = key
+	end)
+	load("src/client/Toast").new(parent).show({ kind = "Info", text = "Hi" })
+	load("src/client/Widgets").setScale(0.5)
+
+	local function find(name: string): any
+		return assert(parent:FindFirstChild(name, true), `no {name} on screen`)
+	end
+	local order = scooped({})
+	local taken
+	local boardView = load("src/client/BoardView").new(parent, function(id)
+		taken = id
+	end)
+	boardView.update({ order, OrderLogic.new("b", STARTERS, {}, lowest) })
+	equal(find("OrderBoard").Visible, false) -- waits for the computer
+	boardView.setOpen(true)
+	equal(find("OrderBoard").Visible, true)
+	equal(find("Offer3").Visible, false)
+	equal(find("Offer2"):FindFirstChild("Pay").Text, "Legendary · pays 5x")
+	find("Offer2"):FindFirstChild("Take").Activated:Fire()
+	equal(taken, "b")
+	boardView.update(nil)
+	equal(find("OrderBoard").Visible, false)
+
+	local claims = 0
+	local dailyTime = 20001 * 86400
+	local dailyView = load("src/client/DailyView").new(parent, function()
+		return dailyTime
+	end, function()
+		claims += 1
+	end)
+	local ownDaily: any = { lastClaim = 20000, lastBonusDay = 1 }
+	dailyView.update(ownDaily)
+	equal(find("DailyPanel").Visible, true)
+	find("Claim").Activated:Fire()
+	find("Claim").Activated:Fire()
+	equal(claims, 1)
+	dailyView.update({ lastClaim = 20001, lastBonusDay = 2 })
+	equal(find("DailyPanel").Visible, false)
+	dailyTime += 86400
+	dailyView.tick()
+	equal(find("DailyPanel").Visible, true)
+	dailyView.setOpen(false)
+	dailyView.tick() -- it stays closed once dismissed
+	equal(dailyView.isOpen(), false)
+	equal(dailyView.isReady(), true)
+
+	local opened
+	local menu = load("src/client/MenuView").new(parent, function(item)
+		opened = item
+	end)
+	local menuProfile: any = {
+		coins = 2230000,
+		levels = { Paper = 2 },
+		sweets = {},
+		styles = { GoldBox = true },
+		helpers = { Coco = true },
+	}
+	menu.update(menuProfile)
+	menu.setStreak(2)
+	equal(find("Coins").Text, "2.23M")
+	equal(find("Bonus").Text, "+30%")
+	equal(find("Gain").Visible, false)
+	menuProfile.coins += 35
+	menu.update(menuProfile)
+	equal(find("Gain").Text, "+35")
+	find("Menu"):FindFirstChild("Collection").Activated:Fire()
+	equal(opened, "Collection")
+	menu.setNew("Shop", true)
+	equal(find("Menu"):FindFirstChild("Shop"):FindFirstChild("New").Visible, true)
+
+	local collection = load("src/client/CollectionView").new(parent)
+	collection.update(menuProfile)
+	equal(find("CollectionPanel"):FindFirstChild("Title").Text, "Collection: 9 of 25")
+
+	orderView.update({ order = nil, board = {}, streak = 0 })
+	equal(find("Candy1").Visible, false)
+	orderView.update({ order = order, streak = 0 })
+	equal(find("OrderCard").Visible, true)
+	equal(find("Candy3").Visible, true)
+	equal(find("Candy4").Visible, false)
+	find("Candy2"):FindFirstChild("Swap").Activated:Fire()
+	equal(swapped, 2)
+	order.stage = "Label"
+	orderView.update({ order = order, streak = 0 })
+	find("Label1").Activated:Fire()
+	equal(labelled, order.addresses[1])
+
+	local function buttonFor(title: string): any
+		for _, row in find("List"):GetChildren() do
+			if row:IsA("Frame") and row.Visible then
+				if row:FindFirstChild("Title").Text == title then
+					return row:FindFirstChild("Button")
+				end
+			end
+		end
+		error(`{title} is not listed`)
+	end
+	shopView.update({
+		coins = 160,
+		shipped = 0,
+		levels = {},
+		sweets = {},
+		styles = { SkyBox = true },
+		helpers = { Ginger = true },
+		equipped = { Box = "SkyBox" },
+	})
+	shopView.openTab("Fresh")
+	equal(shopView.currentTab(), "Fresh")
+	find("Treats").Activated:Fire()
+	equal(buttonFor("Strawberry Macaron").Text, "Unlocked")
+	buttonFor("Blueberry Donut").Activated:Fire()
+	equal(bought.key, "Donut")
+	equal(bought.price, 150)
+	bought = nil
+	buttonFor("Blueberry Donut").Activated:Fire() -- still waiting for the server
+	buttonFor("Starlight Cake").Activated:Fire() -- cannot afford it
+	equal(bought, nil)
+	find("Packing").Activated:Fire()
+	equal(buttonFor("Blue Sky Box").Text, "Using")
+	buttonFor("Kraft Box").Activated:Fire()
+	equal(equipped, "KraftBox")
+	find("Room").Activated:Fire()
+	equal(buttonFor("Morning Sun").Text, "Using")
+	find("ShopPanel"):FindFirstChild("Upgrades").Activated:Fire()
+	equal(buttonFor("Bigger Scoop").Text, "200 coins")
+	find("ShopPanel"):FindFirstChild("Helpers").Activated:Fire()
+	equal(buttonFor("Ginger the Cookie").Text, "Hired")
+	equal(buttonFor("Mochi the Dumpling").Text, "1500 coins")
+	find("Fresh").Activated:Fire()
+	equal(find("Intro").Text, "25% off! New finds in 5:00")
+	equal(find("Row3").Visible, true)
+	equal(find("Row4").Visible, false)
+	time += GameConfig.FreshSeconds + 1
+	shopView.tick()
+	equal(find("Intro").Text, "25% off! New finds in 4:59")
+end)
+
+-- In Roblox, server, client and shared code live in different places, so a path from one
+-- folder into another works in these tests but not in the game.
+test("no script reaches into another top folder by path", function()
+	local function check(folder: string)
+		for _, name in fs.readDir(folder) do
+			local path = `{folder}/{name}`
+			if fs.isDir(path) then
+				check(path)
+			else
+				for target in string.gmatch(fs.readFile(path), 'require%("([^"]+)"%)') do
+					local inShared = string.find(folder, "^src/shared") ~= nil
+					local leaves = string.find(target, "^%.%./") and folder == "src/shared"
+					assert(inShared and not leaves, `{path} requires {target}`)
+				end
+			end
+		end
+	end
+	check("src")
+end)
+
+-- Rojo silently ignores some properties, so check the place it really builds.
+test("the built place has its ground just under the shop floors", function()
+	local result = process.exec("rojo", { "build", "-o", "verify.rbxlx" })
+	assert(result.ok, result.stderr)
+	local place = roblox.deserializePlace(fs.readFile("verify.rbxlx"))
+	fs.removeFile("verify.rbxlx")
+	local ground = place:GetService("Workspace"):FindFirstChild("Ground") :: any
+	local top = ground.CFrame.Y + ground.Size.Y / 2
+	assert(top < 0 and top > -1, `the ground's top is at {top}`)
+end)
+
+print(`\n{passed} passed, {failed} failed`)
+if failed > 0 then
+	process.exit(1)
+end
