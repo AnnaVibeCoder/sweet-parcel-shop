@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Net = require(ReplicatedStorage.Shared.Net)
 
 local OrderService = require(script.OrderService)
+local PetService = require(script.PetService)
 local ProfileService = require(script.ProfileService)
 local RateLimiter = require(script.RateLimiter)
 local StudioService = require(script.StudioService)
@@ -19,6 +20,7 @@ local buyLimiter = RateLimiter.new(3, 2)
 
 Net.createRemotes()
 ProfileService.start()
+StudioService.start()
 
 -- Take, swap and label requests are rate limited inside OrderService, together with clicks.
 Net.getRemote("SwapRequest").OnServerEvent:Connect(function(player: Player, payload: unknown)
@@ -58,6 +60,21 @@ Net.getRemote("TakeRequest").OnServerEvent:Connect(function(player: Player, payl
 	end
 end)
 
+-- PetService limits these itself.
+Net.getRemote("RollRequest").OnServerEvent:Connect(function(player: Player, payload: unknown)
+	local price = Net.parseRoll(payload)
+	if price then
+		PetService.requestRoll(player, price)
+	end
+end)
+
+Net.getRemote("PetRequest").OnServerEvent:Connect(function(player: Player, payload: unknown)
+	local key = Net.parsePet(payload)
+	if key then
+		PetService.requestChoose(player, key)
+	end
+end)
+
 Net.getRemote("ClaimRequest").OnServerEvent:Connect(function(player: Player)
 	if buyLimiter.allow(player, os.clock()) then
 		local day, coins = ProfileService.claimDaily(player, Workspace:GetServerTimeNow())
@@ -77,12 +94,18 @@ end
 
 local function addPlayer(player: Player)
 	local studio = StudioService.addPlayer(player)
+	if not studio then
+		player:Kick("All four shops here are taken. Please join another server.")
+		return
+	end
 	local loaded = ProfileService.load(player)
 	if player.Parent ~= Players then
 		return -- left while loading
 	end
 	if loaded then
 		OrderService.addPlayer(player, studio)
+		PetService.addPlayer(player, studio)
+		OrderService.notify(player, "Info", "Welcome! Your shop has your name on it.")
 		payHelpers(player)
 	else
 		player:Kick("Your shop couldn't be loaded. Nothing was lost. Please rejoin in a minute.")
@@ -96,6 +119,7 @@ end
 
 Players.PlayerRemoving:Connect(function(player: Player)
 	OrderService.removePlayer(player)
+	PetService.removePlayer(player)
 	StudioService.removePlayer(player)
 	ProfileService.removePlayer(player)
 	buyLimiter.clear(player)

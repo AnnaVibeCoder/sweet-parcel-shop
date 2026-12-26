@@ -14,6 +14,7 @@ local Daily = require(Shared.Daily)
 local GameConfig = require(Shared.Config.GameConfig)
 local Helpers = require(Shared.Config.Helpers)
 local Net = require(Shared.Net)
+local Pets = require(Shared.Config.Pets)
 local Stock = require(Shared.Stock)
 local Styles = require(Shared.Config.Styles)
 local Sweets = require(Shared.Config.Sweets)
@@ -50,6 +51,9 @@ local function send(userId: number)
 			styles = profile.styles,
 			equipped = profile.equipped,
 			helpers = profile.helpers,
+			pets = profile.pets,
+			activePet = profile.activePet,
+			petRolls = profile.petRolls,
 			lastClaim = profile.lastClaim,
 			lastBonusDay = profile.lastBonusDay,
 		}
@@ -293,6 +297,31 @@ function ProfileService.claimDaily(player: Player, now: number): (number?, numbe
 		return day, GameConfig.DailyCoins[day]
 	end
 	return nil, nil
+end
+
+-- Yields. Whether the roll was made, and whether the pet is new to the player.
+function ProfileService.rollPet(player: Player, key: string, shownPrice: number): (boolean, boolean)
+	local isNew = false
+	local rolled = change(player, function(profile)
+		local rolls = profile.petRolls
+		local price = Pets.rollPrice(rolls)
+		isNew = not profile.pets[key]
+		return if price <= shownPrice
+			then function(current)
+				return Profile.rollPet(current, key, rolls, price)
+			end
+			else nil
+	end)
+	return rolled, isNew
+end
+
+-- Yields. True if another pet came out.
+function ProfileService.choosePet(player: Player, key: string): boolean
+	return change(player, function()
+		return function(current)
+			return Profile.choosePet(current, key)
+		end
+	end)
 end
 
 -- Yields. True if the look changed.

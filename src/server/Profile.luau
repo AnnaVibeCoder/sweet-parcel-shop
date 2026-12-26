@@ -12,6 +12,9 @@ export type Profile = {
 	equipped: { [string]: string }, -- style kind to style key
 	helpers: { [string]: boolean },
 	helpersPaidAt: number, -- server time up to which helpers have been paid
+	pets: { [string]: boolean },
+	activePet: string, -- "" for none
+	petRolls: number,
 	lastClaim: number, -- calendar day of the last daily bonus, 0 for never
 	lastBonusDay: number, -- which of the 7 it was
 	recentOrders: { string }, -- already paid, so a retried save cannot pay twice
@@ -60,6 +63,9 @@ function Profile.read(raw: any): Profile
 		equipped = equipped,
 		helpers = ownedSet(data.helpers),
 		helpersPaidAt = count(data.helpersPaidAt),
+		pets = ownedSet(data.pets),
+		activePet = if type(data.activePet) == "string" then data.activePet else "",
+		petRolls = count(data.petRolls),
 		lastClaim = count(data.lastClaim),
 		lastBonusDay = count(data.lastBonusDay),
 		recentOrders = recentOrders,
@@ -136,6 +142,26 @@ function Profile.payHelpers(profile: Profile, earned: EarnedRule): number
 	profile.helpersPaidAt = paidAt
 	profile.coins += coins
 	return coins
+end
+
+-- fromRolls stops a retried save from paying for two rolls. The new pet comes out at once.
+function Profile.rollPet(profile: Profile, key: string, fromRolls: number, price: number): boolean
+	if profile.petRolls ~= fromRolls or profile.coins < price then
+		return false
+	end
+	profile.coins -= price
+	profile.petRolls += 1
+	profile.pets[key] = true
+	profile.activePet = key
+	return true
+end
+
+function Profile.choosePet(profile: Profile, key: string): boolean
+	if not profile.pets[key] or profile.activePet == key then
+		return false
+	end
+	profile.activePet = key
+	return true
 end
 
 -- Refused if this save already claimed on that calendar day.

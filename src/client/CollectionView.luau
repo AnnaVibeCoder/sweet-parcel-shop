@@ -1,9 +1,10 @@
 --!strict
--- Every treat, look and helper in the game, with the ones the player owns in colour.
+-- Every treat, look, helper and pet in the game, with the ones the player owns in colour.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Helpers = require(ReplicatedStorage.Shared.Config.Helpers)
+local Pets = require(ReplicatedStorage.Shared.Config.Pets)
 local Styles = require(ReplicatedStorage.Shared.Config.Styles)
 local Sweets = require(ReplicatedStorage.Shared.Config.Sweets)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -17,7 +18,7 @@ export type CollectionView = {
 
 type Entry = { name: string, color: Types.Color, owned: (Types.ProfileView) -> boolean }
 
-local COLUMNS = 6
+local COLUMNS = 7
 local CELL_WIDTH, CELL_HEIGHT = 92, 90
 
 local entries: { Entry } = {}
@@ -46,6 +47,16 @@ for _, helper in Helpers.List do
 		color = helper.color,
 		owned = function(own: Types.ProfileView): boolean
 			return own.helpers[helper.key] == true
+		end,
+	})
+end
+
+for _, pet in Pets.List do
+	table.insert(entries, {
+		name = pet.name,
+		color = pet.color,
+		owned = function(own: Types.ProfileView): boolean
+			return own.pets[pet.key] == true
 		end,
 	})
 end

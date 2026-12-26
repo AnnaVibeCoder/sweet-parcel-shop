@@ -30,6 +30,9 @@ export type ProfileView = {
 	styles: { [string]: boolean },
 	equipped: { [string]: string }, -- StyleKind to style key
 	helpers: { [string]: boolean },
+	pets: { [string]: boolean }, -- every pet ever rolled
+	activePet: string, -- the one that is out, "" before the first roll
+	petRolls: number,
 	lastClaim: number, -- see Daily
 	lastBonusDay: number,
 }

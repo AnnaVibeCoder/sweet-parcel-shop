@@ -27,7 +27,10 @@ return {
 	FreshSeconds = 300, -- how often the Fresh shelf changes
 	FreshOffers = 3,
 	FreshDiscount = 0.25,
-	MaxActionDistance = 45, -- studs from the middle of the player's own shop
+	PetRollPrice = 250, -- after the free first roll
+	PetRollSeconds = 1.5, -- how long the die spins
+	PetBedDistance = 14, -- studs from the bed within which it can be used
+	MaxActionDistance = 27, -- studs from the middle of the player's own shop: just its inside
 	StudioTestCoins = 500, -- Studio play tests never touch real saves
 	Customers = {
 		"Rosie Pepper",

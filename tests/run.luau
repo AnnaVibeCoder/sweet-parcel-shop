@@ -13,6 +13,7 @@ local GameConfig = require("../src/shared/Config/GameConfig")
 local Helpers = require("../src/shared/Config/Helpers")
 local Net = require("../src/shared/Net")
 local OrderLogic = require("../src/shared/OrderLogic")
+local Pets = require("../src/shared/Config/Pets")
 local Profile = require("../src/server/Profile")
 local Stock = require("../src/shared/Stock")
 local Styles = require("../src/shared/Config/Styles")
@@ -292,6 +293,46 @@ test("helpers earn by the minute, less while away, and never twice", function()
 	equal(pay(Profile.read(profile), 1720 + 7 * 86400, true), 0)
 end)
 
+test("the die has 4 sections, fair odds, and a free first roll", function()
+	equal(#Pets.Traits, 4)
+	equal(#Pets.List, 8)
+	local counts = { 0, 0, 0, 0 }
+	for number = 1, 100 do
+		for species = 1, 2 do
+			local pet = Pets.roll(function(_, high)
+				return if high == 100 then number else species
+			end)
+			counts[pet.trait] += 1
+			equal(pet.species, if species == 1 then "Cat" else "Dog")
+		end
+	end
+	for side, trait in Pets.Traits do
+		equal(counts[side], trait.chance * 2)
+	end
+	for _, pet in Pets.List do
+		equal(pet.eyes ~= nil, pet.trait == 2 or pet.trait == 4)
+		equal(pet.spots ~= nil, pet.trait == 3 or pet.trait == 4)
+	end
+
+	local profile = Profile.read({ coins = 300 })
+	equal(Pets.rollPrice(profile.petRolls), 0)
+	equal(Profile.rollPet(profile, "CatEyes", 0, 0), true)
+	equal(Profile.rollPet(profile, "CatEyes", 0, 0), false) -- a retried save
+	equal(Pets.rollPrice(profile.petRolls), 250)
+	equal(Profile.choosePet(profile, "DogEyes"), false)
+	equal(Profile.rollPet(profile, "DogEyes", 1, 250), true)
+	equal(Profile.rollPet(profile, "DogEyes", 2, 250), false) -- cannot afford it
+	equal(Profile.choosePet(profile, "CatEyes"), true)
+	local saved = Profile.read(profile)
+	equal(saved.activePet, "CatEyes")
+	equal(saved.pets.DogEyes, true)
+	equal(saved.petRolls, 2)
+	equal(saved.coins, 50)
+	for _, bad in { "0", -1, 0 / 0, {} } :: { any } do
+		equal(Net.parseRoll(bad), nil)
+	end
+end)
+
 -- A moment when none of these keys are on the Fresh shelf.
 local function quietTime(keys: { string }): number
 	for period = 1, 1000 do
@@ -354,7 +395,17 @@ test("the server runs a whole order and refuses other players", function()
 	local profiles = load("src/server/ProfileService")
 	local studios = load("src/server/StudioService")
 
+	studios.start()
+	equal(#workspace:GetChildren(), 5) -- the garden and four empty houses
 	local studio = studios.addPlayer(player)
+	-- A spot in the shop, however the house is turned.
+	local function inShop(x: number, z: number): any
+		return studio.origin * roblox.CFrame.new(x, 3, z)
+	end
+	-- Spawns in the garden, 12 studs from the middle, too far away to work.
+	equal(math.round(studio.spawn.CFrame.Position.Magnitude), 12)
+	local inGarden = studio.spawn.CFrame
+	position = inShop(0, 7)
 	equal(profiles.load(player), true)
 	orders.addPlayer(player, studio)
 	equal(sent.OrderUpdate.order, nil)
@@ -362,6 +413,10 @@ test("the server runs a whole order and refuses other players", function()
 	assert(studio.screen.Text ~= "", "the computer screen is blank")
 	studio.computerClick.MouseClick:Fire(other)
 	equal(opened, 0)
+	position = inGarden
+	studio.computerClick.MouseClick:Fire(player)
+	equal(opened, 0)
+	position = inShop(0, 7)
 	studio.computerClick.MouseClick:Fire(player)
 	equal(opened, 1)
 	studio.jarClick.MouseClick:Fire(player) -- no order yet
@@ -383,7 +438,7 @@ test("the server runs a whole order and refuses other players", function()
 	position = roblox.CFrame.new(500, 3, 0)
 	studio.jarClick.MouseClick:Fire(player)
 	equal(sent.OrderUpdate.order.stage, "Scoop")
-	position = roblox.CFrame.new(0, 3, 7)
+	position = inShop(0, 7)
 
 	studio.jarClick.MouseClick:Fire(player)
 	local order = sent.OrderUpdate.order
@@ -451,6 +506,51 @@ test("the server runs a whole order and refuses other players", function()
 	equal(wasAway, false)
 	equal(sent.ProfileUpdate.coins, beforeHire + 610)
 
+	-- The bed opens with E, only up close, and only for its owner.
+	local pets = load("src/server/PetService")
+	local petsOpened = 0
+	local getRemote = net.getRemote
+	net.getRemote = function(name: string)
+		petsOpened += if name == "PetOpen" then 1 else 0
+		return getRemote(name)
+	end
+	pets.addPlayer(player, studio)
+	equal(studio.petPrompt.ActionText, "Free pet roll!")
+	equal(#studio.pet:GetChildren(), 0)
+	studio.petPrompt.Triggered:Fire(other)
+	equal(petsOpened, 0)
+	position = inShop(-12, 7)
+	pets.requestRoll(player, 0)
+	equal(sent.ProfileUpdate.petRolls, 0)
+	position = inShop(8, 7)
+	studio.petPrompt.Triggered:Fire(player)
+	equal(petsOpened, 1)
+	local beforeRoll = sent.ProfileUpdate.coins
+	pets.requestRoll(player, 0)
+	equal(sent.ProfileUpdate.coins, beforeRoll)
+	equal(sent.ProfileUpdate.petRolls, 1)
+	equal(#studio.pet:GetChildren(), 1)
+	equal(studio.pet:GetChildren()[1].Name, sent.ProfileUpdate.activePet)
+	equal(studio.pet:GetChildren()[1]:GetAttribute("OwnerId"), 1)
+	task.wait(1)
+	pets.requestRoll(player, 0) -- only the first is free
+	equal(sent.ProfileUpdate.petRolls, 1)
+	pets.requestRoll(player, 250)
+	equal(sent.ProfileUpdate.petRolls, 2)
+	equal(sent.ProfileUpdate.coins, beforeRoll - 250)
+	equal(#studio.pet:GetChildren(), 1)
+	profiles.get(player).pets.DogStardust = true
+	profiles.get(player).activePet = "CatEyes"
+	task.wait(1)
+	pets.requestChoose(player, "DogStardust")
+	equal(studio.pet:GetChildren()[1].Name, "DogStardust")
+	local builder = load("src/server/StudioBuilder")
+	for _, pet in Pets.List do
+		builder.showPet(studio, pet, 1)
+		equal(studio.pet:GetChildren()[1].Name, pet.key)
+	end
+	profiles.get(player).coins += 250
+
 	-- A Fresh deal really charges the lower price.
 	local deal, dealTime
 	for period = 1, 1000 do
@@ -460,18 +560,46 @@ test("the server runs a whole order and refuses other players", function()
 			end
 		end
 	end
-	local before = sent.ProfileUpdate.coins
+	local before = profiles.get(player).coins
 	equal(profiles.buy(player, deal, dealTime), true)
 	equal(sent.ProfileUpdate.coins, before - 60)
 	equal(studio.shelves.Donut.label.Text, "Blueberry Donut")
 	equal(studio.shelves.Cake.label.Text, "Locked: 3500 coins")
 
+	local guests: { any } = {}
+	for index = 1, 4 do
+		guests[index] = { UserId = 10 + index, DisplayName = "Guest" }
+		local house = studios.addPlayer(guests[index])
+		equal(house ~= nil, index < 4)
+		if house then
+			-- Every open front faces the garden.
+			local front = (house.origin * roblox.CFrame.new(0, 0, 44)).Position
+			equal(math.round(front.Magnitude), 0)
+		end
+	end
 	studios.removePlayer(player)
-	equal(#workspace:GetChildren(), 0)
+	assert(studios.addPlayer(guests[4]), "the free house was not given out")
+	for _, guest in guests do
+		studios.removePlayer(guest)
+	end
+	equal(#workspace:GetChildren(), 5)
+	for _, child in workspace:GetChildren() do
+		equal(child:GetAttribute("OwnerId"), nil)
+	end
 end)
 
 test("the screens show orders and send the right requests", function()
-	local load = FakeRoblox.newLoader({ task = { delay = function() end } })
+	local delayed: { () -> () } = {}
+	local load = FakeRoblox.newLoader({
+		task = {
+			delay = function(_, action, ...)
+				local arguments = { ... }
+				table.insert(delayed, function()
+					action(table.unpack(arguments))
+				end)
+			end,
+		},
+	})
 	local parent = roblox.Instance.new("ScreenGui")
 	local swapped, labelled, bought, equipped
 	local time = quietTime({ "Donut", "Cake" })
@@ -542,6 +670,9 @@ test("the screens show orders and send the right requests", function()
 		sweets = {},
 		styles = { GoldBox = true },
 		helpers = { Coco = true },
+		pets = { CatEyes = true },
+		activePet = "CatEyes",
+		petRolls = 1,
 	}
 	menu.update(menuProfile)
 	menu.setStreak(2)
@@ -558,7 +689,39 @@ test("the screens show orders and send the right requests", function()
 
 	local collection = load("src/client/CollectionView").new(parent)
 	collection.update(menuProfile)
-	equal(find("CollectionPanel"):FindFirstChild("Title").Text, "Collection: 9 of 25")
+	equal(find("CollectionPanel"):FindFirstChild("Title").Text, "Collection: 10 of 33")
+
+	local rolledFor, chosen
+	local petView = load("src/client/PetView").new(parent, function(price)
+		rolledFor = price
+	end, function(key)
+		chosen = key
+	end)
+	local function pets(owned: { [string]: boolean }, out: string, rolls: number): any
+		return { coins = 100, pets = owned, activePet = out, petRolls = rolls }
+	end
+	petView.setOpen(true)
+	petView.update(pets({}, "", 0))
+	equal(find("Roll").Text, "Roll for free")
+	equal(find("Section4"):FindFirstChild("Trait").Text, "4. Stardust")
+	table.clear(delayed)
+	find("Roll").Activated:Fire()
+	find("Roll").Activated:Fire() -- already rolling
+	equal(rolledFor, 0)
+	equal(#delayed, 1)
+	petView.update(pets({ DogPattern = true }, "DogPattern", 1))
+	equal(find("Message").Text, "Rolling...") -- no peeking
+	while #delayed > 0 do
+		table.remove(delayed, 1)()
+	end
+	equal(find("Message").Text, "You rolled 3: Patchwork Dog!")
+	equal(find("Roll").Text, "Roll: 250 coins")
+	equal(find("Roll").Active, false) -- cannot afford it
+	petView.update(pets({ DogPattern = true, CatEyes = true }, "DogPattern", 1))
+	find("DogPattern").Activated:Fire() -- already out
+	equal(chosen, nil)
+	find("CatEyes").Activated:Fire()
+	equal(chosen, "CatEyes")
 
 	orderView.update({ order = nil, board = {}, streak = 0 })
 	equal(find("Candy1").Visible, false)

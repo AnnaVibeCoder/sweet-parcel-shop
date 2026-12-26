@@ -36,6 +36,7 @@ local function giveSignal(class: string, name: string)
 end
 giveSignal("GuiButton", "Activated")
 giveSignal("ClickDetector", "MouseClick")
+giveSignal("ProximityPrompt", "Triggered")
 
 -- A stand-in for a ModuleScript: indexing it walks down the folders.
 local paths: { [any]: string } = {}
@@ -79,7 +80,21 @@ function FakeRoblox.newLoader(services: { [string]: any }): (path: string) -> an
 			end,
 		},
 	}
-	for _, name in { "Instance", "CFrame", "Vector3", "Vector2", "Color3", "UDim", "UDim2", "Enum" } do
+	for _, name in
+		{
+			"ColorSequence",
+			"NumberRange",
+			"NumberSequence",
+			"Instance",
+			"CFrame",
+			"Vector3",
+			"Vector2",
+			"Color3",
+			"UDim",
+			"UDim2",
+			"Enum",
+		}
+	do
 		environment[name] = (roblox :: any)[name]
 	end
 

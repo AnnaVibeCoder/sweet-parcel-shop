@@ -167,6 +167,7 @@ local function useComputer(player: Player)
 		return
 	end
 	if not isInOwnShop(player, session) then
+		notify(player, "Info", "Step inside your shop first!")
 		return
 	end
 	if session.order then

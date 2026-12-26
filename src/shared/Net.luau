@@ -10,8 +10,11 @@ export type RemoteName =
 	| "EquipRequest"
 	| "TakeRequest"
 	| "ClaimRequest"
+	| "RollRequest"
+	| "PetRequest"
 	| "OrderUpdate"
 	| "BoardOpen"
+	| "PetOpen"
 	| "ProfileUpdate"
 	| "Notice"
 
@@ -22,8 +25,11 @@ local REMOTE_NAMES: { RemoteName } = {
 	"EquipRequest",
 	"TakeRequest",
 	"ClaimRequest", -- carries nothing
+	"RollRequest",
+	"PetRequest",
 	"OrderUpdate",
 	"BoardOpen", -- the player clicked their computer
+	"PetOpen", -- the player pressed E at their pet bed
 	"ProfileUpdate",
 	"Notice",
 }
@@ -85,6 +91,24 @@ function Net.parseLabel(payload: unknown): string?
 	return asText(payload)
 end
 
+-- Written so that NaN fails too.
+local function asPrice(value: unknown): number?
+	if type(value) == "number" and value >= 0 and value <= MAX_PRICE then
+		return value
+	end
+	return nil
+end
+
+-- The price on the player's roll button.
+function Net.parseRoll(payload: unknown): number?
+	return asPrice(payload)
+end
+
+-- The key of the pet to bring out.
+function Net.parsePet(payload: unknown): string?
+	return asText(payload)
+end
+
 function Net.parseBuy(payload: unknown): Types.BuyRequest?
 	if type(payload) ~= "table" then
 		return nil
@@ -97,12 +121,8 @@ function Net.parseBuy(payload: unknown): Types.BuyRequest?
 		elseif request.kind == "Style" then "Style"
 		elseif request.kind == "Helper" then "Helper"
 		else nil
-	local price = request.price
-	if not key or not kind or type(price) ~= "number" then
-		return nil
-	end
-	-- Written so that NaN fails too.
-	if not (price >= 0 and price <= MAX_PRICE) then
+	local price = asPrice(request.price)
+	if not key or not kind or not price then
 		return nil
 	end
 	return { kind = kind, key = key, price = price }

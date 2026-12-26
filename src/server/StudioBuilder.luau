@@ -6,6 +6,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Helpers = require(ReplicatedStorage.Shared.Config.Helpers)
 local ItemModels = require(script.Parent.ItemModels)
+local HouseBuilder = require(script.Parent.HouseBuilder)
+local Parts = require(script.Parent.Parts)
+local PetModels = require(script.Parent.PetModels)
+local Pets = require(ReplicatedStorage.Shared.Config.Pets)
 local Sweets = require(ReplicatedStorage.Shared.Config.Sweets)
 local Tags = require(ReplicatedStorage.Shared.Tags)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -27,10 +31,13 @@ export type Studio = {
 	tray: Folder,
 	contents: Folder,
 	helpers: Folder,
+	petPrompt: ProximityPrompt,
+	petHome: CFrame, -- where the pet stands in its bed, looking out of the shop
+	pet: Folder,
 }
 
-local WIDTH, DEPTH, HEIGHT = 36, 28, 14
-local CLICK_DISTANCE = 40
+local CLICK_DISTANCE = 30
+local SPAWN_OFFSET = 32 -- in front of the shop, which is 12 studs from the middle of the garden
 -- Where each helper stands: free corners of the counters, in the order of Helpers.List.
 local HELPER_SPOTS =
 	{ Vector3.new(3.4, 3, 0.7), Vector3.new(10.7, 3, 0.7), Vector3.new(-7, 3, 0.8) }
@@ -44,28 +51,9 @@ local KRAFT = Color3.fromRGB(205, 165, 120)
 local LOCKED = Color3.fromRGB(150, 140, 150)
 local INK = Color3.fromRGB(95, 65, 80)
 
+local block, group, sign = Parts.block, Parts.group, Parts.sign
+
 local StudioBuilder = {}
-
-local function block(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Anchored = true
-	part.Size = size
-	part.CFrame = cf
-	part.Color = color
-	part.Material = Enum.Material.SmoothPlastic
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	part.Parent = parent
-	return part
-end
-
-local function group(name: string, class: "Model" | "Folder", parent: Instance): any
-	local instance = Instance.new(class :: any)
-	instance.Name = name
-	instance.Parent = parent
-	return instance
-end
 
 -- An invisible box that is easier to click than the small things inside it.
 local function clickTarget(parent: Instance, size: Vector3, cf: CFrame): ClickDetector
@@ -78,65 +66,10 @@ local function clickTarget(parent: Instance, size: Vector3, cf: CFrame): ClickDe
 	return click
 end
 
-local function sign(parent: BasePart, text: string): TextLabel
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Back -- the +Z side, towards the player
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 50
-	gui.Parent = parent
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
-	label.TextColor3 = INK
-	label.TextScaled = true
-	label.Text = text
-	label.Parent = gui
-	return label
-end
-
 local function gridOffset(index: number, spacing: number): Vector3
 	local column = (index - 1) % GRID_COLUMNS
 	local row = (index - 1) // GRID_COLUMNS
 	return Vector3.new((column - 1) * spacing, 0, (row - 0.5) * spacing)
-end
-
-local function buildRoom(model: Model, origin: CFrame, ownerName: string)
-	local room = group("Room", "Folder", model)
-	local halfWidth, halfDepth = WIDTH / 2, DEPTH / 2
-	block(
-		room,
-		"Floor",
-		Vector3.new(WIDTH + 2, 0.5, DEPTH + 2),
-		origin * CFrame.new(0, -0.25, 0),
-		WOOD
-	)
-	block(
-		room,
-		"BackWall",
-		Vector3.new(WIDTH + 2, HEIGHT, 1),
-		origin * CFrame.new(0, HEIGHT / 2, -halfDepth - 0.5),
-		PINK
-	)
-	for _, side in { -1, 1 } do
-		block(
-			room,
-			"SideWall",
-			Vector3.new(1, HEIGHT, DEPTH),
-			origin * CFrame.new(side * (halfWidth + 0.5), HEIGHT / 2, 0),
-			CREAM
-		)
-	end
-	local beam = block(
-		room,
-		"ShopSign",
-		Vector3.new(WIDTH + 2, 2.5, 1),
-		origin * CFrame.new(0, HEIGHT + 1.25, halfDepth + 0.5),
-		MINT
-	)
-	sign(beam, `{ownerName}'s Sweet Parcel Shop`)
-	local rug = block(room, "Rug", Vector3.new(14, 0.1, 9), origin * CFrame.new(0, 0.05, 6), MINT)
-	rug.CanCollide = false
 end
 
 local function buildShelves(model: Model, origin: CFrame): { [string]: Shelf }
@@ -151,7 +84,7 @@ local function buildShelves(model: Model, origin: CFrame): { [string]: Shelf }
 			block(rack, "Plate", Vector3.new(7.2, 0.9, 0.2), base * CFrame.new(0, -0.6, 1.6), CREAM)
 		shelves[sweet.key] = {
 			click = clickTarget(rack, Vector3.new(7.6, 4, 3.6), base * CFrame.new(0, 1.2, 0)),
-			label = sign(plate, sweet.name),
+			label = sign(plate, sweet.name, INK),
 			display = group(sweet.key, "Folder", rack),
 			base = base,
 		}
@@ -217,7 +150,7 @@ local function buildComputer(model: Model, origin: CFrame): (ClickDetector, Text
 		CREAM
 	)
 	block(computer, "Mouse", Vector3.new(0.4, 0.2, 0.6), base * CFrame.new(1.5, 0.1, 1), PINK)
-	local screen = sign(display, "")
+	local screen = sign(display, "", INK)
 	screen.TextColor3 = CREAM
 	return clickTarget(computer, Vector3.new(4.4, 3.8, 3.4), base * CFrame.new(0, 1.8, 0)), screen
 end
@@ -238,13 +171,39 @@ local function buildParcel(model: Model, origin: CFrame): (ClickDetector, Model,
 		group("Contents", "Folder", model)
 end
 
-function StudioBuilder.build(origin: CFrame, ownerName: string, parent: Instance): Studio
+local function buildPetBed(model: Model, origin: CFrame): (ProximityPrompt, CFrame)
+	local bed = group("PetBed", "Model", model)
+	local base = origin * CFrame.new(11, 0, 6)
+	local function disc(name: string, width: number, height: number, y: number, color: Color3): Part
+		local part = Parts.disc(bed, name, width, height, base * CFrame.new(0, y, 0), color)
+		part.CanCollide = false
+		return part
+	end
+	local rim = disc("Rim", 5.4, 0.6, 0.3, PINK)
+	disc("Cushion", 4.4, 0.1, 0.62, CREAM)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ObjectText = "Pet bed"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.MaxActivationDistance = 9
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = rim
+	return prompt, base * CFrame.new(0, 0.67, 0) * CFrame.Angles(0, math.rad(180), 0)
+end
+
+function StudioBuilder.build(
+	origin: CFrame,
+	ownerName: string,
+	colors: HouseBuilder.Colors,
+	parent: Instance
+): Studio
 	local model = group("Studio", "Model", parent)
-	buildRoom(model, origin, ownerName)
+	HouseBuilder.build(model, origin, `{ownerName}'s Sweet Parcel Shop`, colors)
 	local shelves = buildShelves(model, origin)
 	local computerClick, screen = buildComputer(model, origin)
 	local jarClick, tray = buildJar(model, origin)
 	local parcelClick, parcel, contents = buildParcel(model, origin)
+
+	local petPrompt, petHome = buildPetBed(model, origin)
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
@@ -254,7 +213,7 @@ function StudioBuilder.build(origin: CFrame, ownerName: string, parent: Instance
 	spawn.Transparency = 1
 	spawn.CanCollide = false
 	spawn.Size = Vector3.new(6, 0.2, 6)
-	spawn.CFrame = origin * CFrame.new(0, 0.1, 7)
+	spawn.CFrame = origin * CFrame.new(0, 0.2, SPAWN_OFFSET)
 	spawn.Parent = model
 
 	return {
@@ -270,6 +229,9 @@ function StudioBuilder.build(origin: CFrame, ownerName: string, parent: Instance
 		tray = tray,
 		contents = contents,
 		helpers = group("Helpers", "Folder", model),
+		petPrompt = petPrompt,
+		petHome = petHome,
+		pet = group("Pet", "Folder", model),
 	}
 end
 
@@ -302,6 +264,19 @@ function StudioBuilder.showHelpers(studio: Studio, owned: { [string]: boolean })
 		if owned[helper.key] and not studio.helpers:FindFirstChild(helper.key) then
 			buildHelper(helper, studio.origin * CFrame.new(HELPER_SPOTS[index]), studio.helpers)
 		end
+	end
+end
+
+-- Puts this pet in the shop in place of any other.
+function StudioBuilder.showPet(studio: Studio, pet: Pets.Pet?, ownerId: number)
+	if pet and studio.pet:FindFirstChild(pet.key) then
+		return
+	end
+	studio.pet:ClearAllChildren()
+	if pet then
+		local model = PetModels.build(pet, studio.petHome, studio.pet)
+		model:SetAttribute("OwnerId", ownerId)
+		model:AddTag(Tags.Pet)
 	end
 end
 
