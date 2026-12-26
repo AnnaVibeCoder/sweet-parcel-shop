@@ -472,7 +472,7 @@ test("the server runs a whole order and refuses other players", function()
 	local inGarden = player.RespawnLocation.CFrame
 	equal(math.round(inGarden.Position.Magnitude), 12)
 	-- Straight ahead of the spawn is the middle of the house.
-	local ahead = (inGarden * roblox.CFrame.new(0, 0, -38)).Position - studio.origin.Position
+	local ahead = (inGarden * roblox.CFrame.new(0, 0, -52)).Position - studio.origin.Position
 	equal(math.round(ahead.Magnitude), 0)
 	position = inShop(0, 7)
 	equal(profiles.load(player), true)

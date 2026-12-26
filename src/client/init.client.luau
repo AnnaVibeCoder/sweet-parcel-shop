@@ -124,6 +124,17 @@ end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitScreen)
 fitScreen()
 
+-- Turns the camera towards the player's house; it keeps looking that way by itself.
+local function lookAt(house: Instance)
+	local camera = Workspace.CurrentCamera
+	local floor = house:FindFirstChild("Floor", true)
+	if camera and floor and floor:IsA("BasePart") then
+		local from = camera.CFrame.Position
+		local away = floor.Position * Vector3.new(1, 0, 1) -- the garden's middle is 0, 0, 0
+		camera.CFrame = CFrame.lookAt(from, from + away.Unit - Vector3.new(0, 0.15, 0))
+	end
+end
+
 -- The daily bonus waits until the player has picked a house.
 local profileNow: Types.ProfileView? = nil
 local hasHouse = false
@@ -131,9 +142,11 @@ local function checkHouse()
 	if not profileNow or hasHouse then
 		return
 	end
-	hasHouse = Street.ownedBy(player.UserId) ~= nil
+	local house = Street.ownedBy(player.UserId)
+	hasHouse = house ~= nil
 	houseView.setOpen(not hasHouse)
-	if hasHouse then
+	if house then
+		lookAt(house)
 		dailyView.update(profileNow)
 		refreshBadges()
 	end

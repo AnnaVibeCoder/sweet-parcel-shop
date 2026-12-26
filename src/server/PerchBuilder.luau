@@ -23,8 +23,8 @@ local PerchBuilder = {}
 -- Returns the prompt, and where the pet sits.
 function PerchBuilder.build(model: Model, origin: CFrame): (ProximityPrompt, CFrame)
 	local perch = Parts.group("Perch", "Model", model)
-	-- Between the side wall and the jar's counter, turned a little towards the middle.
-	local base = origin * CFrame.new(-15.2, 0, -0.6) * CFrame.Angles(0, math.rad(25), 0)
+	-- In the pet corner left of the jar's counter, turned a little towards the middle.
+	local base = origin * CFrame.new(-18.5, 0, -0.6) * CFrame.Angles(0, math.rad(25), 0)
 	local function disc(name: string, width: number, height: number, y: number, color: Color3): Part
 		return Parts.disc(perch, name, width, height, base * CFrame.new(0, y, 0), color)
 	end

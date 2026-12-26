@@ -7,7 +7,7 @@ local Players = game:GetService("Players")
 local Street = require(script.Parent.Street)
 
 local CHECK_SECONDS = 0.15
-local HALF_WIDTH, HALF_DEPTH, HEIGHT = 18, 14.4, 14 -- of the room, see HouseBuilder
+local WALL, HEIGHT = 1.1, 19.6 -- how far the floor reaches under the walls; height of the room
 
 local HouseFade = {}
 
@@ -29,8 +29,8 @@ local function isInside(house: Instance, position: Vector3): boolean
 		return false
 	end
 	local offset = floor.CFrame:PointToObjectSpace(position)
-	return math.abs(offset.X) < HALF_WIDTH
-		and math.abs(offset.Z) < HALF_DEPTH
+	return math.abs(offset.X) < floor.Size.X / 2 - WALL
+		and math.abs(offset.Z) < floor.Size.Z / 2 - WALL
 		and offset.Y > 0
 		and offset.Y < HEIGHT
 end

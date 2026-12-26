@@ -1,5 +1,6 @@
 --!strict
--- The cottage around a shop. The front faces +Z. Inside is a plain room, 36 by 28 studs.
+-- The cottage around a shop. The front faces +Z. Every number here is multiplied by SCALE, so
+-- changing that makes the whole house bigger or smaller; HouseBuilder.Room is the real size.
 -- The folder Shell holds the front wall, the roof and everything near them. Clients hide it
 -- while they are inside (see HouseFade), and it never blocks clicks or the camera.
 
@@ -9,6 +10,7 @@ export type Colors = { roof: Color3, wall: Color3 }
 type Painted = { part: BasePart, isRoof: boolean, shade: number }
 export type House = { painted: { Painted } }
 
+local SCALE = 1.4
 local WIDTH, DEPTH, HEIGHT = 36, 28, 14
 local HALF_WIDTH, HALF_DEPTH = WIDTH / 2, DEPTH / 2
 local FRONT = HALF_DEPTH + 0.5 -- middle of the front wall
@@ -24,7 +26,6 @@ local WINDOW_LOW, WINDOW_HIGH = 2.8, 9.8
 local WHITE = Color3.fromRGB(255, 252, 250)
 local CREAM = Color3.fromRGB(255, 246, 232)
 local WOOD = Color3.fromRGB(226, 184, 140)
-local MINT = Color3.fromRGB(190, 232, 214)
 local INK = Color3.fromRGB(110, 60, 95)
 local GLOW = Color3.fromRGB(225, 185, 125) -- Neon looks brighter than its colour
 local GLOW_WHITE = Color3.fromRGB(200, 185, 195)
@@ -36,6 +37,18 @@ local IRON = Color3.fromRGB(95, 80, 90)
 local Ball, Wedge, Cylinder = Enum.PartType.Ball, Enum.PartType.Wedge, Enum.PartType.Cylinder
 
 local HouseBuilder = {}
+
+-- The inside of the room in studs, from its middle to the walls.
+HouseBuilder.Room = {
+	halfWidth = HALF_WIDTH * SCALE,
+	halfDepth = HALF_DEPTH * SCALE,
+	height = HEIGHT * SCALE,
+}
+
+-- Moves a place away from the middle of the floor as the house grows.
+local function scaled(at: CFrame): CFrame
+	return at + at.Position * (SCALE - 1)
+end
 
 local function turn(x: number, y: number, z: number): CFrame
 	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
@@ -53,7 +66,7 @@ type Kit = {
 local function buildRoom(model: Instance, origin: CFrame, kit: Kit)
 	local room = Parts.group("Room", "Folder", model)
 	local function block(name: string, size: Vector3, at: CFrame, color: Color3): Part
-		return Parts.block(room, name, size, origin * at, color)
+		return Parts.block(room, name, size * SCALE, origin * scaled(at), color)
 	end
 	block("Floor", Vector3.new(WIDTH + 2, 0.5, DEPTH + 2), CFrame.new(0, -0.25, 0), WOOD)
 	local backAt = CFrame.new(0, HEIGHT / 2, -FRONT)
@@ -66,11 +79,9 @@ local function buildRoom(model: Instance, origin: CFrame, kit: Kit)
 		kit.wall(block("Cladding", Vector3.new(0.1, HEIGHT, DEPTH + 2), out, WHITE))
 		-- Low enough to click over from behind, high enough to keep people out.
 		local width = HALF_WIDTH + 1 - DOOR / 2
-		local rail = CFrame.new(side * (DOOR / 2 + width / 2), 1.8, FRONT)
-		block("Rail", Vector3.new(width, 3.6, 1), rail, WHITE).Transparency = 1
+		local rail = CFrame.new(side * (DOOR / 2 + width / 2), 1.3, FRONT)
+		block("Rail", Vector3.new(width, 2.6, 1), rail, WHITE).Transparency = 1
 	end
-	local rug = block("Rug", Vector3.new(14, 0.1, 9), CFrame.new(0, 0.05, 6), MINT)
-	rug.CanCollide = false
 end
 
 local function buildWindow(kit: Kit, x: number)
@@ -336,7 +347,7 @@ local function buildSigns(kit: Kit, ownerSign: string)
 	local logo = Parts.sign(board, "Sweet\nParcel", PINK_GLOW)
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = WHITE
-	stroke.Thickness = 9
+	stroke.Thickness = 9 * SCALE
 	stroke.Parent = logo
 	buildBear(kit, CFrame.new(4, 17, face + 0.1), 3.6)
 	buildAttic(kit, CFrame.new(0, 20.9, face), 2, false)
@@ -350,7 +361,7 @@ local function buildSigns(kit: Kit, ownerSign: string)
 	local owner = Parts.sign(sign, `♥ {ownerSign} ♥`, WHITE)
 	local outline = Instance.new("UIStroke")
 	outline.Color = INK
-	outline.Thickness = 4
+	outline.Thickness = 4 * SCALE
 	outline.Parent = owner
 
 	-- The little sign that hangs over the path on the left.
@@ -404,7 +415,8 @@ local function buildFence(model: Instance, origin: CFrame)
 	local z = FRONT + 8
 	for _, side in { -1, 1 } do
 		local function block(name: string, size: Vector3, x: number, y: number): Part
-			return Parts.block(yard, name, size, origin * CFrame.new(side * x, y, z), WHITE)
+			local at = scaled(CFrame.new(side * x, y, z))
+			return Parts.block(yard, name, size * SCALE, origin * at, WHITE)
 		end
 		for _, x in { 6.3, 17.7 } do
 			block("Post", Vector3.new(1.5, 3, 1.5), x, 1.5)
@@ -434,7 +446,7 @@ function HouseBuilder.build(
 	local painted: { Painted } = {}
 	local kit = {} :: any
 	function kit.add(name: string, size: Vector3, at: CFrame, color: Color3): Part
-		local part = Parts.block(shell, name, size, origin * at, color)
+		local part = Parts.block(shell, name, size * SCALE, origin * scaled(at), color)
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CanTouch = false

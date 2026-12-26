@@ -9,6 +9,7 @@ local Helpers = require(ReplicatedStorage.Shared.Config.Helpers)
 local ItemModels = require(script.Parent.ItemModels)
 local Houses = require(ReplicatedStorage.Shared.Config.Houses)
 local HouseBuilder = require(script.Parent.HouseBuilder)
+local InteriorBuilder = require(script.Parent.InteriorBuilder)
 local Parts = require(script.Parent.Parts)
 local PerchBuilder = require(script.Parent.PerchBuilder)
 local Styles = require(ReplicatedStorage.Shared.Config.Styles)
@@ -29,6 +30,7 @@ type Shelf = {
 export type Studio = {
 	model: Model,
 	origin: CFrame, -- middle of the floor, at floor height
+	stations: CFrame, -- the same, but moved back so the shelves stand against the wall
 	slot: number, -- which of the houses it is in
 	house: HouseBuilder.House,
 	computerClick: ClickDetector,
@@ -45,7 +47,8 @@ export type Studio = {
 	pet: Folder,
 }
 
-local CLICK_DISTANCE = 30
+local CLICK_DISTANCE = 40
+local SHELVES_BACK = 14 -- how far the back of the shelves is behind the middle of the stations
 -- Where each helper stands: free corners of the counters, in the order of Helpers.List.
 local HELPER_SPOTS =
 	{ Vector3.new(3.4, 3, 0.7), Vector3.new(10.7, 3, 0.7), Vector3.new(-7, 3, 0.8) }
@@ -65,6 +68,7 @@ local block, group, sign = Parts.block, Parts.group, Parts.sign
 local StudioBuilder = {}
 
 -- An invisible box that is easier to click than the small things inside it.
+-- Keep it tight: a big one on a counter would cover the shelves behind it.
 local function clickTarget(parent: Instance, size: Vector3, cf: CFrame): ClickDetector
 	local target = block(parent, "ClickTarget", size, cf, CREAM)
 	target.Transparency = 1
@@ -136,7 +140,7 @@ local function buildJar(model: Model, origin: CFrame): (ClickDetector, Folder)
 		ball.CanCollide = false
 	end
 	block(model, "TrayBase", Vector3.new(4.6, 0.2, 3.4), origin * CFrame.new(-4.2, 3.1, -1), CREAM)
-	return clickTarget(jar, Vector3.new(4.4, 4.4, 4.4), center), group("Tray", "Folder", model)
+	return clickTarget(jar, Vector3.new(4, 4, 4), center), group("Tray", "Folder", model)
 end
 
 local function buildComputer(model: Model, origin: CFrame): (ClickDetector, TextLabel)
@@ -177,7 +181,7 @@ local function buildParcel(model: Model, origin: CFrame): (ClickDetector, Model,
 		block(parcel, "Side", Vector3.new(5.4, 0.9, 0.2), z, KRAFT)
 		block(parcel, "Side", Vector3.new(0.2, 0.9, 3.4), x, KRAFT)
 	end
-	return clickTarget(parcel, Vector3.new(6, 3, 4.4), base * CFrame.new(0, 1.4, 0)),
+	return clickTarget(parcel, Vector3.new(5.6, 1.4, 4), base * CFrame.new(0, 0.7, 0)),
 		parcel,
 		group("Contents", "Folder", model)
 end
@@ -209,16 +213,20 @@ function StudioBuilder.build(
 	local model = group("Studio", "Model", parent)
 	local ownerSign = `{ownerName}'s Sweet Parcel Shop`
 	local house = HouseBuilder.build(model, origin, ownerSign, StudioBuilder.houseColors(slot, {}))
-	local shelves = buildShelves(model, origin)
-	local computerClick, screen = buildComputer(model, origin)
-	local jarClick, tray = buildJar(model, origin)
-	local parcelClick, parcel, contents = buildParcel(model, origin)
+	local stations = origin * CFrame.new(0, 0, SHELVES_BACK - HouseBuilder.Room.halfDepth)
+	local shelves = buildShelves(model, stations)
+	local computerClick, screen = buildComputer(model, stations)
+	local jarClick, tray = buildJar(model, stations)
+	local parcelClick, parcel, contents = buildParcel(model, stations)
+	InteriorBuilder.build(model, origin, stations, house)
+	HouseBuilder.paint(house, StudioBuilder.houseColors(slot, {})) -- the decorations too
 
-	local petPrompt, petHome = PerchBuilder.build(model, origin)
+	local petPrompt, petHome = PerchBuilder.build(model, stations)
 
 	return {
 		model = model,
 		origin = origin,
+		stations = stations,
 		slot = slot,
 		house = house,
 		computerClick = computerClick,
@@ -263,7 +271,7 @@ end
 function StudioBuilder.showHelpers(studio: Studio, owned: { [string]: boolean })
 	for index, helper in Helpers.List do
 		if owned[helper.key] and not studio.helpers:FindFirstChild(helper.key) then
-			buildHelper(helper, studio.origin * CFrame.new(HELPER_SPOTS[index]), studio.helpers)
+			buildHelper(helper, studio.stations * CFrame.new(HELPER_SPOTS[index]), studio.helpers)
 		end
 	end
 end
@@ -298,13 +306,14 @@ local function drawTray(studio: Studio, order: Types.Order)
 	studio.tray:ClearAllChildren()
 	for index, candy in order.candies do
 		if not candy.packed then
-			local at = studio.origin
+			local at = studio.stations
 				* CFrame.new(-4.2, 3.7, -1)
 				* CFrame.new(gridOffset(index, 1.3))
 			local color = ItemModels.candyColor(candy.key)
 			local ball = block(studio.tray, "Candy", Vector3.one, at, color)
 			ball.Shape = Enum.PartType.Ball
 			ball.CanCollide = false
+			ball.CanQuery = false -- never in the way of the shelves behind
 			if candy.golden then
 				local sparkle = Instance.new("Sparkles")
 				sparkle.SparkleColor = Color3.fromRGB(255, 205, 80)
@@ -324,7 +333,7 @@ end
 
 local function drawContents(studio: Studio, order: Types.Order, look: Look)
 	local contents = studio.contents
-	local base = studio.origin * CFrame.new(7, 3, -1)
+	local base = studio.stations * CFrame.new(7, 3, -1)
 	contents:ClearAllChildren()
 	paintBox(studio, look)
 

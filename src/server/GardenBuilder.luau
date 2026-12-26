@@ -3,10 +3,10 @@
 
 local Parts = require(script.Parent.Parts)
 
-local LAWN = 70 -- reaches exactly to the four shop floors
+local LAWN = 86 -- reaches exactly to the four shop floors
 local FOUNTAIN_WIDTH = 9
 local PATH_WIDTH = 9
-local CORNER = 24 -- where the trees stand, from the middle
+local CORNER = 26 -- where the trees stand, from the middle
 
 local GRASS = Color3.fromRGB(150, 210, 140)
 local STONE = Color3.fromRGB(245, 230, 215)
