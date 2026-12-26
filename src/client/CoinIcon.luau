@@ -1,6 +1,9 @@
 --!strict
--- The game's coin: gold, with a cream star, a heart and a pink bow. Drawn from simple shapes,
--- so it needs no uploaded image and stays sharp at any size.
+-- The game's coin: gold, with a cream star, a heart and a pink bow.
+
+-- The number Roblox gives art/coin.png once it is uploaded, as "rbxassetid://<number>".
+-- While this is empty, a simpler coin is drawn from shapes instead.
+local IMAGE = ""
 
 local RIM = Color3.fromRGB(255, 226, 135)
 local RIM_SHADE = Color3.fromRGB(243, 165, 75)
@@ -118,6 +121,16 @@ function CoinIcon.new(parent: Instance, position: UDim2, size: number): Frame
 	coin.Position = position
 	coin.Size = UDim2.fromOffset(size, size)
 	coin.BackgroundTransparency = 1
+	coin.Parent = parent
+	if IMAGE ~= "" then
+		local picture = Instance.new("ImageLabel")
+		picture.Name = "Picture"
+		picture.Size = UDim2.fromScale(1, 1)
+		picture.BackgroundTransparency = 1
+		picture.Image = IMAGE
+		picture.Parent = coin
+		return coin
+	end
 
 	local function disc(name: string, width: number, top: Color3, bottom: Color3, edge: Color3)
 		draw(coin, name, {
@@ -139,7 +152,6 @@ function CoinIcon.new(parent: Instance, position: UDim2, size: number): Frame
 	drawSymbol(coin, "★", 0.48, 0.54, 0.64, CREAM, CREAM, 2)
 	drawSymbol(coin, "♥", 0.73, 0.77, 0.3, BOW, BOW_EDGE, 1)
 	drawBow(coin)
-	coin.Parent = parent
 	return coin
 end
 

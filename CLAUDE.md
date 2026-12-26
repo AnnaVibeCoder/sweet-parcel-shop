@@ -14,6 +14,7 @@ Update this map as folders are added:
 - `src/server/` -> `ServerScriptService` (authoritative game state, economy, validation, persistence)
 - `src/client/` -> `StarterPlayerScripts` / `StarterGui` (UI, cameras, input, prediction/cosmetics)
 - `src/shared/` -> `ReplicatedStorage` (pure modules, constants, types, network definitions)
+- `art/` -> not synced to Roblox; pictures to upload to Roblox by hand
 - `tests/` -> not synced to Roblox; run with `lune run tests/run`
 - `aftman.toml` / `rokit.toml` -> CLI toolchain versions
 
