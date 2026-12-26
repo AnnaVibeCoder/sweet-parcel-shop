@@ -16,14 +16,17 @@ export type Profile = {
 	petName: string,
 	petRecent: { string },
 	petRolls: number,
+	petFreeAt: number, -- server time of the last free roll, 0 for never
 	petOrders: number,
 	petFinds: { [string]: boolean },
 	lastClaim: number, -- calendar day of the last daily bonus, 0 for never
 	lastBonusDay: number, -- which of the 7 it was
+	recentPurchases: { string }, -- Robux purchases already given, so none is given twice
 	recentOrders: { string }, -- already paid, so a retried save cannot pay twice
 }
 
 local REMEMBERED_ORDERS = 20
+local REMEMBERED_PURCHASES = 50
 
 local Profile = {}
 
@@ -77,10 +80,12 @@ function Profile.read(raw: any): Profile
 		petName = if type(data.petName) == "string" then data.petName else "",
 		petRecent = textList(data.petRecent),
 		petRolls = count(data.petRolls),
+		petFreeAt = count(data.petFreeAt),
 		petOrders = count(data.petOrders),
 		petFinds = ownedSet(data.petFinds),
 		lastClaim = count(data.lastClaim),
 		lastBonusDay = count(data.lastBonusDay),
+		recentPurchases = textList(data.recentPurchases),
 		recentOrders = textList(data.recentOrders),
 	}
 end
@@ -171,17 +176,11 @@ export type PetRoll = {
 	look: string,
 	name: string, -- only used for the first pet
 	finds: { string }, -- keys of the traits to remember in the collection
-	fromRolls: number, -- stops a retried save from paying for two rolls
-	price: number,
 	keep: number, -- how many looks to remember
 }
 
 -- The first pet moves in at once; later looks wait until the player chooses them.
-function Profile.rollPet(profile: Profile, roll: PetRoll): boolean
-	if profile.petRolls ~= roll.fromRolls or profile.coins < roll.price then
-		return false
-	end
-	profile.coins -= roll.price
+local function addRoll(profile: Profile, roll: PetRoll)
 	profile.petRolls += 1
 	for _, key in roll.finds do
 		profile.petFinds[key] = true
@@ -192,6 +191,28 @@ function Profile.rollPet(profile: Profile, roll: PetRoll): boolean
 	else
 		rememberLook(profile, roll.look, roll.keep)
 	end
+end
+
+-- lastFreeAt is what the player had when it was allowed, so a retried save cannot roll twice.
+function Profile.freeRoll(profile: Profile, roll: PetRoll, lastFreeAt: number, now: number): boolean
+	if profile.petFreeAt ~= lastFreeAt then
+		return false
+	end
+	profile.petFreeAt = math.floor(now)
+	addRoll(profile, roll)
+	return true
+end
+
+-- False only if this purchase was already given.
+function Profile.paidRoll(profile: Profile, roll: PetRoll, purchaseId: string): boolean
+	if table.find(profile.recentPurchases, purchaseId) then
+		return false
+	end
+	table.insert(profile.recentPurchases, purchaseId)
+	if #profile.recentPurchases > REMEMBERED_PURCHASES then
+		table.remove(profile.recentPurchases, 1)
+	end
+	addRoll(profile, roll)
 	return true
 end
 

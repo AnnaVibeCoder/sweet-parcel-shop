@@ -9,7 +9,9 @@ local Net = require(Shared.Net)
 local Pets = require(Shared.Config.Pets)
 local Types = require(Shared.Types)
 
+local Profile = require(script.Parent.Profile)
 local ProfileService = require(script.Parent.ProfileService)
+local PurchaseService = require(script.Parent.PurchaseService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local StudioBuilder = require(script.Parent.StudioBuilder)
 
@@ -49,19 +51,38 @@ function PetService.refresh(player: Player)
 	end
 end
 
--- shownPrice is what the player's button said. Yields.
-function PetService.requestRoll(player: Player, shownPrice: number)
-	if not canUseBed(player) then
-		return
-	end
+local function newRoll(): Profile.PetRoll
 	local look = Pets.roll(function(low: number, high: number): number
 		return random:NextInteger(low, high)
 	end)
-	local name = Pets.Names[random:NextInteger(1, #Pets.Names)]
-	if ProfileService.rollPet(player, look, name, shownPrice) then
-		task.wait(GameConfig.PetRollSeconds) -- so a first pet does not appear too early
-		PetService.refresh(player)
+	local pet = Pets.read(look) :: Pets.Look
+	return {
+		look = look,
+		name = Pets.Names[random:NextInteger(1, #Pets.Names)],
+		finds = { pet.Coat.key, pet.Eyes.key },
+		keep = GameConfig.PetRecent,
+	}
+end
+
+-- Uses the free roll if it is ready, and otherwise offers to buy one. Yields.
+function PetService.requestRoll(player: Player, now: number)
+	local profile = ProfileService.get(player)
+	if not profile or not canUseBed(player) then
+		return
 	end
+	if Pets.freeRollIn(profile.petFreeAt, now) == 0 then
+		if ProfileService.freeRoll(player, newRoll(), now) then
+			task.wait(GameConfig.PetRollSeconds) -- so a first pet does not appear too early
+			PetService.refresh(player)
+		end
+	elseif PurchaseService.canBuyRolls(player) then
+		PurchaseService.promptRoll(player)
+	end
+end
+
+-- See PurchaseService.start. Yields.
+function PetService.givePaidRoll(player: Player, purchaseId: string): boolean
+	return ProfileService.paidRoll(player, newRoll(), purchaseId)
 end
 
 -- Yields.

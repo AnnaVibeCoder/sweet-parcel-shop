@@ -25,7 +25,7 @@ local REMOTE_NAMES: { RemoteName } = {
 	"EquipRequest",
 	"TakeRequest",
 	"ClaimRequest", -- carries nothing
-	"RollRequest",
+	"RollRequest", -- carries nothing
 	"PetRequest",
 	"OrderUpdate",
 	"BoardOpen", -- the player clicked their computer
@@ -97,11 +97,6 @@ local function asPrice(value: unknown): number?
 		return value
 	end
 	return nil
-end
-
--- The price on the player's roll button.
-function Net.parseRoll(payload: unknown): number?
-	return asPrice(payload)
 end
 
 -- The pet look to use.

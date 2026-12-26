@@ -34,6 +34,7 @@ export type ProfileView = {
 	petName: string,
 	petRecent: { string }, -- other looks rolled lately, newest first
 	petRolls: number,
+	petFreeAt: number, -- server time of the last free roll, see Pets.freeRollIn
 	petOrders: number, -- shipped since the player has a pet, which makes it grow
 	petFinds: { [string]: boolean }, -- every coat and eyes ever rolled, by trait key
 	lastClaim: number, -- see Daily

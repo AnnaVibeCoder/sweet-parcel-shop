@@ -27,7 +27,10 @@ return {
 	FreshSeconds = 300, -- how often the Fresh shelf changes
 	FreshOffers = 3,
 	FreshDiscount = 0.25,
-	PetRollPrice = 250, -- after the free first roll
+	PetFreeRollSeconds = 6 * 86400, -- from one free roll to the next
+	PetRollRobux = 25, -- only shown; the real price is set on the product
+	-- The developer product's id. While it is 0, rolls cannot be bought, only waited for.
+	PetRollProductId = 0,
 	PetRollSeconds = 2.6, -- how long a roll takes to show its four traits
 	PetRecent = 3, -- how many earlier looks can still be chosen
 	PetBedDistance = 14, -- studs from the bed within which it can be used

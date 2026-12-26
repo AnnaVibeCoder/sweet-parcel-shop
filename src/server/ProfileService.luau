@@ -55,6 +55,7 @@ local function send(userId: number)
 			petName = profile.petName,
 			petRecent = profile.petRecent,
 			petRolls = profile.petRolls,
+			petFreeAt = profile.petFreeAt,
 			petOrders = profile.petOrders,
 			petFinds = profile.petFinds,
 			lastClaim = profile.lastClaim,
@@ -302,30 +303,24 @@ function ProfileService.claimDaily(player: Player, now: number): (number?, numbe
 	return nil, nil
 end
 
--- Yields. True if the roll was made. name is for the first pet only.
-function ProfileService.rollPet(
-	player: Player,
-	look: string,
-	name: string,
-	shownPrice: number
-): boolean
-	local pet = Pets.read(look)
+-- Yields. True if the player had a free roll and it was used.
+function ProfileService.freeRoll(player: Player, roll: Profile.PetRoll, now: number): boolean
 	return change(player, function(profile)
-		local rolls = profile.petRolls
-		local price = Pets.rollPrice(rolls)
-		return if pet and price <= shownPrice
+		local lastFreeAt = profile.petFreeAt
+		return if Pets.freeRollIn(lastFreeAt, now) == 0
 			then function(current)
-				return Profile.rollPet(current, {
-					look = look,
-					name = name,
-					finds = { pet.Coat.key, pet.Eyes.key },
-					fromRolls = rolls,
-					price = price,
-					keep = GameConfig.PetRecent,
-				})
+				return Profile.freeRoll(current, roll, lastFreeAt, now)
 			end
 			else nil
 	end)
+end
+
+-- Yields. True once the roll is safely saved, also if it already was. Never refused because
+-- something else is being saved: the player has paid.
+function ProfileService.paidRoll(player: Player, roll: Profile.PetRoll, purchaseId: string): boolean
+	return transact(player.UserId, function(profile)
+		return Profile.paidRoll(profile, roll, purchaseId)
+	end) ~= "Failed"
 end
 
 -- Yields. True if the pet changed its look.

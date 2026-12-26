@@ -57,8 +57,10 @@ end, function(styleKey: string)
 	Net.getRemote("EquipRequest"):FireServer(styleKey)
 end)
 local collectionView = CollectionView.new(gui)
-local petView = PetView.new(gui, function(price: number)
-	Net.getRemote("RollRequest"):FireServer(price)
+local petView = PetView.new(gui, serverTime, function(): boolean
+	return player:GetAttribute("CanBuyRolls") == true -- set by the server
+end, function()
+	Net.getRemote("RollRequest"):FireServer()
 end, function(look: string)
 	Net.getRemote("PetRequest"):FireServer(look)
 end)
@@ -156,5 +158,6 @@ while true do
 	task.wait(1)
 	shopView.tick()
 	dailyView.tick()
+	petView.tick()
 	refreshBadges()
 end

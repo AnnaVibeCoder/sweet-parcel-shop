@@ -4,7 +4,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local CoinIcon = require(ReplicatedStorage.Shared.CoinIcon)
+local Format = require(ReplicatedStorage.Shared.Format)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local Pets = require(ReplicatedStorage.Shared.Config.Pets)
 local PetModels = require(ReplicatedStorage.Shared.PetModels)
@@ -13,6 +13,7 @@ local Widgets = require(script.Parent.Widgets)
 
 export type PetView = {
 	update: (Types.ProfileView) -> (),
+	tick: () -> (), -- call about once a second, for the countdown
 	setOpen: (boolean) -> (),
 }
 
@@ -38,7 +39,7 @@ local CARD_WIDTH, CARD_HEIGHT = 244, 62
 local STEP_SECONDS = 0.1
 local STEPS = math.round(GameConfig.PetRollSeconds / STEP_SECONDS)
 local FIRST_REVEAL, REVEAL_EVERY = 8, 5 -- in steps
-local MAX_STEPS = 100 -- gives up if the server never answers
+local ANSWER_SECONDS = 2 -- the roll button sleeps this long while the server answers
 
 local PURPLE = Color3.fromRGB(135, 90, 235)
 local GREEN = Color3.fromRGB(65, 185, 120)
@@ -233,9 +234,62 @@ local function guessTrait(slot: Pets.Slot, step: number): string
 	return traits[(step * 5 + #slot) % #traits + 1].key
 end
 
+-- Every possible trait and its chance. Roblox requires this before a paid roll.
+local function buildDetails(parent: Instance): Frame
+	local details = Instance.new("Frame")
+	details.Name = "Details"
+	details.Size = UDim2.fromScale(1, 1)
+	details.BackgroundColor3 = Widgets.Colors.Panel
+	details.BorderSizePixel = 0
+	details.Visible = false
+	details.ZIndex = 10
+	details.Active = true -- keeps clicks away from what is below
+	details.Parent = parent
+	Widgets.round(details)
+	local title =
+		Widgets.label("Title", UDim2.fromOffset(20, 12), UDim2.fromOffset(600, 34), details, 24)
+	title.Font = Enum.Font.GothamBold
+	title.Text = "What can a roll give?"
+	Widgets.label("Rules", UDim2.fromOffset(20, 48), UDim2.new(1, -40, 0, 40), details, 14).Text = "Every roll, free or bought, gives a cat (50%) or a dog (50%) and one trait from each list, "
+		.. `with these chances. Your last {GameConfig.PetRecent} other looks are kept.`
+	for index, slot in Pets.Slots do
+		local x = 20 + (index - 1) * 188
+		local heading = Widgets.label(
+			`{slot}Heading`,
+			UDim2.fromOffset(x, 100),
+			UDim2.fromOffset(176, 24),
+			details,
+			17
+		)
+		heading.Font = Enum.Font.GothamBold
+		heading.Text = if slot == "Heart"
+			then "Character ♥"
+			elseif slot == "Star" then "Character ★"
+			else KINDS[slot]
+		for row, trait in Pets.Traits[slot] do
+			local line = Widgets.label(
+				`{slot}{row}`,
+				UDim2.fromOffset(x, 100 + row * 30),
+				UDim2.fromOffset(176, 28),
+				details,
+				15
+			)
+			line.TextColor3 = Widgets.RarityColors[trait.rarity]
+			line.Font = Enum.Font.GothamBold
+			line.Text = `{trait.key}: {trait.chance}%`
+		end
+	end
+	Widgets.closeButton(details)
+	return details
+end
+
+-- canBuy says whether this player may buy rolls. onRoll uses the free roll or asks to buy one;
+-- the server decides which.
 function PetView.new(
 	parent: Instance,
-	onRoll: (price: number) -> (),
+	now: () -> number,
+	canBuy: () -> boolean,
+	onRoll: () -> (),
 	onUse: (look: string) -> ()
 ): PetView
 	local panel = Widgets.panel(
@@ -314,16 +368,28 @@ function PetView.new(
 
 	local buttonSize = UDim2.fromOffset(CARD_WIDTH, 60)
 	local roll = Widgets.button("Roll", UDim2.fromOffset(RIGHT, 298), buttonSize, panel, 22)
-	local rollCoin = CoinIcon.new(roll, UDim2.fromOffset(14, 11), 38)
 	local use =
 		Widgets.button("Use", UDim2.fromOffset(RIGHT + CARD_WIDTH + 14, 298), buttonSize, panel, 22)
 	local hint =
-		Widgets.label("Hint", UDim2.fromOffset(RIGHT, 364), UDim2.fromOffset(502, 24), panel, 14)
+		Widgets.label("Hint", UDim2.fromOffset(RIGHT, 364), UDim2.fromOffset(390, 24), panel, 14)
+	local details = buildDetails(panel)
+	local showDetails = Widgets.button(
+		"DetailsButton",
+		UDim2.fromOffset(WIDTH - 122, 364),
+		UDim2.fromOffset(106, 28),
+		panel,
+		14
+	)
+	showDetails.Text = "Details"
+	showDetails.Activated:Connect(function()
+		details.Visible = true
+	end)
 
 	local profile: Types.ProfileView? = nil
 	local chosen = "" -- the look on show
 	local newest = "" -- the look rolled last while this screen was used
 	local isRolling = false
+	local isAsking = false -- waiting for the server, or for a purchase
 	local shownRolls: number? = nil -- rolls already revealed
 
 	local function renderGrowth(own: Types.ProfileView)
@@ -343,6 +409,21 @@ function PetView.new(
 			fill.Size = UDim2.fromScale(1, 1)
 			count.Text = tostring(own.petOrders)
 		end
+	end
+
+	-- The roll button and the line below it, which change as time passes.
+	local function renderRollButton(own: Types.ProfileView)
+		local wait = Pets.freeRollIn(own.petFreeAt, now())
+		local isFree = wait == 0
+		roll.Text = if isFree
+			then "Roll for free"
+			elseif canBuy() then `Roll: {GameConfig.PetRollRobux} Robux`
+			else `Free in {Format.wait(wait)}`
+		Widgets.setEnabled(roll, not isAsking and (isFree or canBuy()), PURPLE)
+		hint.Text = if own.petLook == ""
+			then "Roll to meet your first cat or dog!"
+			elseif isFree then "Your free roll is ready!"
+			else `Next free roll in {Format.wait(wait)}`
 	end
 
 	local function render()
@@ -376,17 +457,10 @@ function PetView.new(
 			end
 		end
 
-		local price = Pets.rollPrice(own.petRolls)
-		roll.Text = if price == 0 then "Roll for free" else `Roll: {price}`
-		rollCoin.Visible = price > 0
-		Widgets.setEnabled(roll, own.coins >= price, PURPLE)
+		renderRollButton(own)
 		local isYours = chosen == own.petLook
 		use.Text = if pet and isYours then "Your look" else "Use this look"
 		Widgets.setEnabled(use, pet ~= nil and not isYours, GREEN)
-		hint.Text = if not pet
-			then "Roll to meet your first cat or dog!"
-			elseif isYours then "Ship orders to help your pet grow."
-			else "Like it? Use this look, or keep the one you have."
 	end
 
 	-- Shows the traits found so far and flickers through names for the rest.
@@ -403,53 +477,44 @@ function PetView.new(
 		end
 	end
 
-	-- The look the server rolled, or "" while waiting for it.
-	local function rolledLook(): string
-		local own = profile
-		if not own or own.petRolls <= (shownRolls or 0) then
-			return ""
-		end
-		return own.petRecent[1] or own.petLook
-	end
-
-	local arrivedAt: number? = nil
-	local function spin(step: number)
-		local look = rolledLook()
-		if look ~= "" and not arrivedAt then
-			arrivedAt = step
-		end
-		local start = math.max(FIRST_REVEAL, arrivedAt or 0)
-		if (look ~= "" and step >= start + STEPS - FIRST_REVEAL) or step > MAX_STEPS then
+	local function spin(look: string, step: number)
+		if step >= STEPS then
 			isRolling = false
-			if look ~= "" then
-				chosen, newest = look, look
-			end
-			shownRolls = if profile then profile.petRolls else shownRolls
+			chosen, newest = look, look
 			render()
 			return
 		end
-		local revealed = if look == ""
-			then 0
-			else math.clamp((step - start) // REVEAL_EVERY + 1, 0, #Pets.Slots)
-		renderRoll(look, if step < start then 0 else revealed, step)
-		task.delay(STEP_SECONDS, spin, step + 1)
+		local revealed = (step - FIRST_REVEAL) // REVEAL_EVERY + 1
+		renderRoll(look, math.clamp(revealed, 0, #Pets.Slots), step)
+		task.delay(STEP_SECONDS, spin, look, step + 1)
 	end
 
-	roll.Activated:Connect(function()
-		local own = profile
-		if not roll.Active or not own then
-			return
-		end
+	-- A new roll has arrived, free or bought: show it bit by bit.
+	local function startRoll(own: Types.ProfileView)
 		isRolling = true
-		arrivedAt = nil
+		details.Visible = false
 		Widgets.setEnabled(roll, false)
 		Widgets.setEnabled(use, false)
 		for _, thumb in thumbs do
 			thumb.button.Active = false
 		end
 		hint.Text = "Rolling..."
-		onRoll(Pets.rollPrice(own.petRolls))
-		spin(1)
+		spin(own.petRecent[1] or own.petLook, 1)
+	end
+
+	roll.Activated:Connect(function()
+		if not roll.Active then
+			return
+		end
+		isAsking = true
+		Widgets.setEnabled(roll, false)
+		onRoll()
+		task.delay(ANSWER_SECONDS, function()
+			isAsking = false
+			if profile and not isRolling then
+				renderRollButton(profile)
+			end
+		end)
 	end)
 	use.Activated:Connect(function()
 		if use.Active then
@@ -471,13 +536,22 @@ function PetView.new(
 	return {
 		update = function(own: Types.ProfileView)
 			profile = own
-			if not isRolling then
-				shownRolls = own.petRolls
+			local isNewRoll = shownRolls ~= nil and own.petRolls > shownRolls
+			shownRolls = own.petRolls
+			if isNewRoll and not isRolling then
+				startRoll(own)
+			elseif not isRolling then
 				render()
+			end
+		end,
+		tick = function()
+			if profile and panel.Visible and not isRolling then
+				renderRollButton(profile)
 			end
 		end,
 		setOpen = function(open: boolean)
 			panel.Visible = open
+			details.Visible = false
 		end,
 	}
 end

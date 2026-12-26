@@ -209,9 +209,11 @@ function Pets.roll(random: Random): string
 	return table.concat(parts, ":")
 end
 
--- The first roll is free.
-function Pets.rollPrice(rollsSoFar: number): number
-	return if rollsSoFar == 0 then 0 else GameConfig.PetRollPrice
+-- Seconds until the next free roll, 0 when it is ready. lastFreeAt is 0 before the first.
+function Pets.freeRollIn(lastFreeAt: number, now: number): number
+	return if lastFreeAt == 0
+		then 0
+		else math.max(0, lastFreeAt + GameConfig.PetFreeRollSeconds - now)
 end
 
 -- The pet's level after that many orders, and the one after it (nil when fully grown).

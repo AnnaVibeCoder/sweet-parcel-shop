@@ -19,7 +19,7 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
 - Helpers, their pay and prices: `src/shared/Config/Helpers.luau` (time away: `GameConfig.luau`)
 - Garden, houses and their colours: `src/server/GardenBuilder.luau`, `src/server/HouseBuilder.luau`
 - Pets, their traits, odds and growth: `src/shared/Config/Pets.luau` (shapes: `src/shared/PetModels.luau`,
-  roll price: `GameConfig.luau`)
+  free-roll time: `GameConfig.luau`)
 - Fresh deals: the `Fresh` numbers in `GameConfig.luau`; rarity odds are in `src/shared/Stock.luau`
 - Pay, streaks, customer names: `src/shared/Config/GameConfig.luau`
 - Coin picture: `art/coin.png`. To change it, upload a new one to Roblox and put its number in
@@ -29,3 +29,13 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
 ## Check it
 
 `stylua --check src tests`, `selene src` and `lune run tests/run`
+
+## Sell pet rolls
+
+1. Publish the game, then create a developer product for 25 Robux in the Creator Hub
+   (Monetization, Developer Products). Leave it unlisted, so nobody can buy it without first
+   seeing the chances in the game.
+2. Put its id in `PetRollProductId` in `src/shared/Config/GameConfig.luau`, and publish again.
+
+Until then, players only get their free roll every 6 days. If you change the price, change
+`PetRollRobux` too.

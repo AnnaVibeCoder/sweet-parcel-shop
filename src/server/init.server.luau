@@ -10,6 +10,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local OrderService = require(script.OrderService)
 local PetService = require(script.PetService)
 local ProfileService = require(script.ProfileService)
+local PurchaseService = require(script.PurchaseService)
 local RateLimiter = require(script.RateLimiter)
 local StudioService = require(script.StudioService)
 
@@ -20,6 +21,7 @@ local buyLimiter = RateLimiter.new(3, 2)
 
 Net.createRemotes()
 ProfileService.start()
+PurchaseService.start(PetService.givePaidRoll)
 StudioService.start()
 
 -- Take, swap and label requests are rate limited inside OrderService, together with clicks.
@@ -61,11 +63,8 @@ Net.getRemote("TakeRequest").OnServerEvent:Connect(function(player: Player, payl
 end)
 
 -- PetService limits these itself.
-Net.getRemote("RollRequest").OnServerEvent:Connect(function(player: Player, payload: unknown)
-	local price = Net.parseRoll(payload)
-	if price then
-		PetService.requestRoll(player, price)
-	end
+Net.getRemote("RollRequest").OnServerEvent:Connect(function(player: Player)
+	PetService.requestRoll(player, Workspace:GetServerTimeNow())
 end)
 
 Net.getRemote("PetRequest").OnServerEvent:Connect(function(player: Player, payload: unknown)
@@ -105,6 +104,7 @@ local function addPlayer(player: Player)
 	if loaded then
 		OrderService.addPlayer(player, studio)
 		PetService.addPlayer(player, studio)
+		task.spawn(PurchaseService.addPlayer, player)
 		OrderService.notify(player, "Info", "Welcome! Your shop has your name on it.")
 		payHelpers(player)
 	else

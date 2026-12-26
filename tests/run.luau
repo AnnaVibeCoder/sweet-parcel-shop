@@ -320,35 +320,30 @@ test("pets have four traits with fair odds, and the first roll is free", functio
 		equal(Pets.read(bad), nil)
 	end
 	equal(#Pets.roll(highest) <= 64, true) -- Net refuses longer texts
-	for _, bad in { "0", -1, 0 / 0, {} } :: { any } do
-		equal(Net.parseRoll(bad), nil)
-	end
 end)
 
 test("rolled looks wait to be chosen, and pets grow with orders", function()
-	local function rolled(look: string, fromRolls: number, price: number): any
-		return {
-			look = look,
-			name = "Waffles",
-			finds = { look },
-			fromRolls = fromRolls,
-			price = price,
-			keep = 3,
-		}
+	local function rolled(look: string): any
+		return { look = look, name = "Waffles", finds = { look }, keep = 3 }
 	end
-	local profile = Profile.read({ coins = 1100 })
+	local profile = Profile.read({ coins = 100 })
 	Profile.addReward(profile, "before", 0)
 	equal(profile.petOrders, 0) -- nobody to grow yet
-	equal(Pets.rollPrice(profile.petRolls), 0)
-	equal(Profile.rollPet(profile, rolled("A", 0, 0)), true)
-	equal(Profile.rollPet(profile, rolled("A", 0, 0)), false) -- a retried save
+	equal(Pets.freeRollIn(profile.petFreeAt, 5000), 0)
+	equal(Profile.freeRoll(profile, rolled("A"), 0, 5000.5), true)
+	equal(Profile.freeRoll(profile, rolled("A"), 0, 5000.5), false) -- a retried save
 	equal(profile.petLook, "A") -- the first one moves right in
 	equal(profile.petName, "Waffles")
-	equal(Pets.rollPrice(profile.petRolls), 250)
-	for index, look in { "B", "C", "D", "E" } do
-		equal(Profile.rollPet(profile, rolled(look, index, 250)), true)
+	local sixDays = 6 * 86400
+	equal(Pets.freeRollIn(profile.petFreeAt, 5000), sixDays)
+	equal(Pets.freeRollIn(profile.petFreeAt, 5000 + sixDays - 1), 1)
+	equal(Pets.freeRollIn(profile.petFreeAt, 5000 + sixDays), 0)
+	for _, look in { "B", "C", "D" } do
+		equal(Profile.paidRoll(profile, rolled(look), `purchase {look}`), true)
 	end
-	equal(Profile.rollPet(profile, rolled("F", 5, 250)), false) -- cannot afford it
+	equal(Profile.paidRoll(profile, rolled("X"), "purchase D"), false) -- already given
+	equal(profile.petFreeAt, 5000) -- buying does not move the free roll
+	equal(Profile.freeRoll(profile, rolled("E"), 5000, 5000 + sixDays), true)
 	equal(profile.petLook, "A")
 	equal(table.concat(profile.petRecent, " "), "E D C")
 	equal(Profile.choosePet(profile, "B"), false) -- too long ago
@@ -362,6 +357,8 @@ test("rolled looks wait to be chosen, and pets grow with orders", function()
 	equal(saved.petRolls, 5)
 	equal(saved.petOrders, 1)
 	equal(saved.coins, 100)
+	equal(#saved.recentPurchases, 3)
+	equal(saved.petFreeAt, 5000 + sixDays)
 
 	local level, nextLevel = Pets.level(8)
 	equal(level.name, "Junior")
@@ -390,7 +387,21 @@ end
 test("the server runs a whole order and refuses other players", function()
 	local sent: { [string]: any } = {}
 	local nextId, opened = 0, 0
-	local player: any = { UserId = 1, DisplayName = "Tester" }
+	local attributes: { [string]: any } = {}
+	local player: any = {
+		UserId = 1,
+		DisplayName = "Tester",
+		GetAttribute = function(_, name)
+			return attributes[name]
+		end,
+		SetAttribute = function(_, name, value)
+			attributes[name] = value
+		end,
+	}
+	local market: any = { prompts = {}, restricted = false }
+	market.PromptProductPurchase = function(_, _, productId)
+		table.insert(market.prompts, productId)
+	end
 	local other: any = { UserId = 2, DisplayName = "Visitor" }
 	local position = roblox.CFrame.new(0, 3, 7)
 	player.Character = {
@@ -402,6 +413,12 @@ test("the server runs a whole order and refuses other players", function()
 	local workspace = roblox.Instance.new("Folder")
 	local load = FakeRoblox.newLoader({
 		DataStoreService = {},
+		MarketplaceService = market,
+		PolicyService = {
+			GetPolicyInfoForPlayerAsync = function()
+				return { ArePaidRandomItemsRestricted = market.restricted }
+			end,
+		},
 		HttpService = {
 			GenerateGUID = function()
 				nextId += 1
@@ -563,27 +580,51 @@ test("the server runs a whole order and refuses other players", function()
 	studio.petPrompt.Triggered:Fire(other)
 	equal(petsOpened, 0)
 	equal(sent.Notice.text, "This is Tester's pet bed!")
+	local start = 1_000_000
 	position = inShop(12, 7)
-	pets.requestRoll(player, 0)
+	pets.requestRoll(player, start)
 	equal(sent.ProfileUpdate.petRolls, 0)
 	position = inShop(-11, 4)
 	studio.petPrompt.Triggered:Fire(player)
 	equal(petsOpened, 1)
-	local beforeRoll = sent.ProfileUpdate.coins
-	pets.requestRoll(player, 0)
+	pets.requestRoll(player, start)
 	local firstLook = sent.ProfileUpdate.petLook
-	equal(sent.ProfileUpdate.coins, beforeRoll)
 	equal(sent.ProfileUpdate.petRolls, 1)
 	equal(petLook(), firstLook)
 	equal(studio.petPrompt.ObjectText, sent.ProfileUpdate.petName)
+
+	-- Later rolls: bought where that is allowed, or free after six days.
+	local purchases = load("src/server/PurchaseService")
+	purchases.start(pets.givePaidRoll)
 	task.wait(1)
-	pets.requestRoll(player, 0) -- only the first is free
+	pets.requestRoll(player, start + 60)
+	equal(#market.prompts, 0) -- no product yet
+	load("src/shared/Config/GameConfig").PetRollProductId = 777
+	market.restricted = true
+	purchases.addPlayer(player)
+	pets.requestRoll(player, start + 60)
+	equal(#market.prompts, 0) -- not allowed for this player
+	market.restricted = false
+	purchases.addPlayer(player)
+	task.wait(1)
+	pets.requestRoll(player, start + 60)
+	equal(#market.prompts, 1)
+	equal(market.prompts[1], 777)
+	equal(sent.ProfileUpdate.petRolls, 1) -- nothing before it is paid
+	local function receipt(productId: number, purchaseId: string): string
+		local info = { PlayerId = 1, ProductId = productId, PurchaseId = purchaseId }
+		return market.ProcessReceipt(info).Name
+	end
+	equal(receipt(778, "p0"), "NotProcessedYet")
 	equal(sent.ProfileUpdate.petRolls, 1)
-	pets.requestRoll(player, 250)
+	equal(receipt(777, "p1"), "PurchaseGranted")
+	equal(receipt(777, "p1"), "PurchaseGranted") -- Roblox may ask twice
 	equal(sent.ProfileUpdate.petRolls, 2)
-	equal(sent.ProfileUpdate.coins, beforeRoll - 250)
 	equal(petLook(), firstLook) -- until the new look is chosen
 	task.wait(1)
+	pets.requestRoll(player, start + 6 * 86400)
+	equal(sent.ProfileUpdate.petRolls, 3)
+	equal(#market.prompts, 1)
 	pets.requestChoose(player, "Cat:Stardust:Starry:Heroic:Lucky") -- never rolled
 	equal(petLook(), firstLook)
 	local secondLook = sent.ProfileUpdate.petRecent[1]
@@ -600,7 +641,6 @@ test("the server runs a whole order and refuses other players", function()
 			end
 		end
 	end
-	profiles.get(player).coins += 250
 
 	-- A Fresh deal really charges the lower price.
 	local deal, dealTime
@@ -745,19 +785,24 @@ test("the screens show orders and send the right requests", function()
 	collection.update(menuProfile)
 	equal(find("CollectionPanel"):FindFirstChild("Title").Text, "Collection: 11 of 40")
 
-	local rolledFor, used
-	local petView = load("src/client/PetView").new(parent, function(price)
-		rolledFor = price
+	local rolls, used = 0, nil
+	local petTime, mayBuy = 1_000_000, false
+	local petView = load("src/client/PetView").new(parent, function()
+		return petTime
+	end, function()
+		return mayBuy
+	end, function()
+		rolls += 1
 	end, function(look)
 		used = look
 	end)
-	local function pets(look: string, recent: { string }, rolls: number, coins: number?): any
+	local function pets(look: string, recent: { string }, count: number): any
 		return {
-			coins = coins or 100,
 			petLook = look,
 			petName = "Waffles",
 			petRecent = recent,
-			petRolls = rolls,
+			petRolls = count,
+			petFreeAt = if count == 0 then 0 else 1_000_000,
 			petOrders = 12,
 		}
 	end
@@ -774,28 +819,33 @@ test("the screens show orders and send the right requests", function()
 	equal(find("Use").Active, false)
 	table.clear(delayed)
 	find("Roll").Activated:Fire()
-	find("Roll").Activated:Fire() -- already rolling
-	equal(rolledFor, 0)
-	equal(#delayed, 1)
+	find("Roll").Activated:Fire() -- still asking
+	equal(rolls, 1)
 	petView.update(pets(first, {}, 1))
 	equal(find("CoatCard"):FindFirstChild("Icon").Text, "?") -- no peeking
 	runTimers()
 	equal(find("PetPanel"):FindFirstChild("Title").Text, "Waffles")
 	equal(find("CoatCard"):FindFirstChild("Name").Text, "Vanilla")
 	equal(find("CoatCard"):FindFirstChild("Rarity").Text, "Common")
-	equal(find("Bonus").Text ~= "", true)
 	equal(find("Count").Text, "12 / 24")
 	equal(find("Use").Text, "Your look")
-	equal(find("Roll").Text, "Roll: 250")
-	equal(find("Roll").Active, false) -- cannot afford it
+	equal(find("Roll").Text, "Free in 6d 0h") -- this player may not buy
+	equal(find("Roll").Active, false)
 
-	petView.update(pets(first, {}, 1, 900))
+	mayBuy = true
+	petTime += 3600
+	petView.tick()
+	equal(find("Roll").Text, "Roll: 25 Robux")
+	equal(find("Hint").Text, "Next free roll in 5d 23h")
+	find("DetailsButton").Activated:Fire()
+	equal(find("Details").Visible, true)
+	equal(find("Coat8").Text, "Stardust: 3%")
+	find("Details"):FindFirstChild("X").Activated:Fire()
 	find("Roll").Activated:Fire()
-	equal(rolledFor, 250)
-	for _ = 1, 3 do -- the server is slow
-		table.remove(delayed, 1)()
-	end
-	petView.update(pets(first, { second }, 2, 650))
+	equal(rolls, 2)
+	runTimers() -- the player closed the purchase window
+	equal(find("Roll").Active, true)
+	petView.update(pets(first, { second }, 2)) -- bought after all
 	runTimers()
 	equal(find("CoatCard"):FindFirstChild("Name").Text, "Stardust")
 	equal(find("StarCard"):FindFirstChild("Rarity").Text, "Legendary")
@@ -808,7 +858,10 @@ test("the screens show orders and send the right requests", function()
 	find("Look2").Activated:Fire()
 	find("Use").Activated:Fire()
 	equal(used, second)
-	petView.update(pets(second, { first }, 2, 650))
+	petTime += 6 * 86400
+	petView.tick()
+	equal(find("Roll").Text, "Roll for free")
+	petView.update(pets(second, { first }, 2))
 	equal(find("Use").Text, "Your look")
 
 	orderView.update({ order = nil, board = {}, streak = 0 })
