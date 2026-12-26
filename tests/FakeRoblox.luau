@@ -60,7 +60,16 @@ function FakeRoblox.newLoader(services: { [string]: any }): (path: string) -> an
 	local cache: { [string]: any } = {}
 	local load: (string) -> any
 
+	local storage = roblox.Instance.new("Folder")
+	local models = roblox.Instance.new("Folder")
+	models.Name = "Models"
+	models.Parent = storage
+	for _, file in fs.readDir("assets/models") do
+		roblox.deserializeModel(fs.readFile(`assets/models/{file}`))[1].Parent = models
+	end
+
 	local all = table.clone(services)
+	all.ServerStorage = storage
 	all.ReplicatedStorage = { Shared = modulePath("src/shared") }
 	local environment: { [string]: any } = {
 		game = {

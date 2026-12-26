@@ -295,7 +295,7 @@ function StudioBuilder.showShelves(studio: Studio, owned: { [string]: boolean })
 			local treat = ItemModels.build(sweet.key, at, 1.15, shelf.display)
 			if not unlocked then
 				for _, part in treat:GetChildren() do
-					(part :: Part).Color = LOCKED
+					(part :: BasePart).Color = LOCKED
 				end
 			end
 		end

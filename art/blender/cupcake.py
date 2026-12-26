@@ -16,7 +16,7 @@ from mathutils.bvhtree import BVHTree
 
 CRUST = (222, 170, 110)
 SPONGE = (240, 200, 140)
-MINT = (127, 220, 190)
+MINT = (130, 220, 180)
 CHERRY = (225, 50, 75)
 STEM = (105, 165, 105)
 WHITE = (255, 255, 255)

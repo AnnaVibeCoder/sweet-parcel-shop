@@ -13,7 +13,7 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
 
 ## Change it
 
-- Treats and their prices: `src/shared/Config/Sweets.luau` (shapes: `src/server/ItemModels.luau`)
+- Treats and their prices: `src/shared/Config/Sweets.luau` (simple shapes: `src/server/ItemModels.luau`)
 - Upgrades: `src/shared/Config/Upgrades.luau`
 - Boxes, tissue, tape, room lights, roof and wall paint: `src/shared/Config/Styles.luau`
 - Helpers, their pay and prices: `src/shared/Config/Helpers.luau` (time away: `GameConfig.luau`)
@@ -27,7 +27,8 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
 - Coin picture: `art/coin.png`. To change it, upload a new one to Roblox and put its number in
   `src/shared/CoinIcon.luau`
 - Detailed models: the Blender scripts in `art/blender/`, one per model. How to run one is written at
-  its top. Not in the game yet: each model has to be uploaded to Roblox first
+  its top. `tools/take-model.luau` says how to get a model into the game. The finished ones are in
+  `assets/models/`
 - Sounds: `src/client/Sounds.luau`
 
 ## Check it

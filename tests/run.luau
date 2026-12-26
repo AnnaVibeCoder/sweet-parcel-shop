@@ -969,6 +969,25 @@ test("the screens show orders and send the right requests", function()
 	equal(find("Intro").Text, "25% off! New finds in 4:59")
 end)
 
+test("detailed treats stand where they are put and never catch clicks", function()
+	local items = FakeRoblox.newLoader({})("src/server/ItemModels")
+	local parent = roblox.Instance.new("Folder")
+	for _, file in fs.readDir("assets/models") do
+		local key = string.gsub(file, "%.rbxm$", "")
+		assert(Sweets.find(key), `{key} is not a treat`)
+		local model = items.build(key, roblox.CFrame.new(5, 10, -3), 2, parent)
+		equal(model.Parent, parent)
+		local bottom = math.huge
+		for _, part in model:GetChildren() do
+			local at = part.CFrame.Position
+			bottom = math.min(bottom, at.Y - part.Size.Y / 2)
+			assert(math.abs(at.X - 5) < 0.5 and math.abs(at.Z + 3) < 0.5, `{part.Name} is off`)
+			equal(part.CanQuery or part.CanCollide or not part.Anchored, false)
+		end
+		assert(math.abs(bottom - 10) < 0.01, `{key} floats or sinks`)
+	end
+end)
+
 test("guests do not see the button on someone else's pet perch", function()
 	local workspace = roblox.Instance.new("Folder")
 	local load = FakeRoblox.newLoader({ Workspace = workspace, task = {} })
