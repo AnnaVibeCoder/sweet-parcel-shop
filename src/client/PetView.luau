@@ -3,6 +3,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CoinIcon = require(ReplicatedStorage.Shared.CoinIcon)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local Pets = require(ReplicatedStorage.Shared.Config.Pets)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -111,6 +112,8 @@ function PetView.new(
 	local roll =
 		Widgets.button("Roll", UDim2.fromOffset(160, 120), UDim2.fromOffset(230, 50), panel, 20)
 
+	local rollCoin = CoinIcon.new(roll, UDim2.fromOffset(18, 7), 36)
+
 	local sections: { Frame } = {}
 	for side, trait in Pets.Traits do
 		sections[side] = buildSection(side, trait, panel)
@@ -168,7 +171,8 @@ function PetView.new(
 			message.Text = "Roll again for a new pet, or pick one to bring out."
 		end
 		shownRolls = own.petRolls
-		roll.Text = if price == 0 then "Roll for free" else `Roll: {price} coins`
+		roll.Text = if price == 0 then "Roll for free" else `Roll: {price}`
+		rollCoin.Visible = price > 0
 		Widgets.setEnabled(roll, own.coins >= price, Widgets.Colors.Buy)
 		renderPets(own)
 	end

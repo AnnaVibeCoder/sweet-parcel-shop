@@ -3,6 +3,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CoinIcon = require(ReplicatedStorage.Shared.CoinIcon)
 local Daily = require(ReplicatedStorage.Shared.Daily)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -51,7 +52,12 @@ function DailyView.new(parent: Instance, now: () -> number, onClaim: () -> ()): 
 		box.BackgroundTransparency = 0
 		box.TextXAlignment = Enum.TextXAlignment.Center
 		box.Font = Enum.Font.GothamBold
-		box.Text = `Day {day}\n{coins}\ncoins`
+		box.TextYAlignment = Enum.TextYAlignment.Top
+		box.Text = `Day {day}\n{coins}`
+		local padding = Instance.new("UIPadding")
+		padding.PaddingTop = UDim.new(0, 7)
+		padding.Parent = box
+		CoinIcon.new(box, UDim2.new(0.5, -17, 1, -38), 34)
 		Widgets.round(box)
 		boxes[day] = box
 	end

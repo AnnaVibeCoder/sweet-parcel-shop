@@ -4,6 +4,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CoinIcon = require(ReplicatedStorage.Shared.CoinIcon)
 local Helpers = require(ReplicatedStorage.Shared.Config.Helpers)
 local ItemModels = require(script.Parent.ItemModels)
 local HouseBuilder = require(script.Parent.HouseBuilder)
@@ -16,7 +17,13 @@ local Types = require(ReplicatedStorage.Shared.Types)
 
 export type Look = { box: Color3, tissue: Color3, tape: Color3 }
 
-type Shelf = { click: ClickDetector, label: TextLabel, display: Folder, base: CFrame }
+type Shelf = {
+	click: ClickDetector,
+	label: TextLabel,
+	coin: ImageLabel,
+	display: Folder,
+	base: CFrame,
+}
 
 export type Studio = {
 	model: Model,
@@ -41,6 +48,7 @@ local SPAWN_OFFSET = 32 -- in front of the shop, which is 12 studs from the midd
 -- Where each helper stands: free corners of the counters, in the order of Helpers.List.
 local HELPER_SPOTS =
 	{ Vector3.new(3.4, 3, 0.7), Vector3.new(10.7, 3, 0.7), Vector3.new(-7, 3, 0.8) }
+local SIGN_COIN = 43 -- pixels, on signs 45 pixels high
 local GRID_COLUMNS = 3 -- candies on the tray and treats in the box
 
 local PINK = Color3.fromRGB(255, 205, 220)
@@ -82,9 +90,11 @@ local function buildShelves(model: Model, origin: CFrame): { [string]: Shelf }
 		block(rack, "Board", Vector3.new(7.6, 0.4, 3), base * CFrame.new(0, -0.2, 0), WOOD)
 		local plate =
 			block(rack, "Plate", Vector3.new(7.2, 0.9, 0.2), base * CFrame.new(0, -0.6, 1.6), CREAM)
+		local label = sign(plate, sweet.name, INK)
 		shelves[sweet.key] = {
 			click = clickTarget(rack, Vector3.new(7.6, 4, 3.6), base * CFrame.new(0, 1.2, 0)),
-			label = sign(plate, sweet.name, INK),
+			label = label,
+			coin = CoinIcon.new(label.Parent :: SurfaceGui, UDim2.fromOffset(14, 1), SIGN_COIN),
 			display = group(sweet.key, "Folder", rack),
 			base = base,
 		}
@@ -284,7 +294,11 @@ function StudioBuilder.showShelves(studio: Studio, owned: { [string]: boolean })
 	for _, sweet in Sweets.List do
 		local shelf = studio.shelves[sweet.key]
 		local unlocked = Sweets.isUnlocked(sweet, owned)
-		shelf.label.Text = if unlocked then sweet.name else `Locked: {sweet.price} coins`
+		shelf.label.Text = if unlocked then sweet.name else `Locked: {sweet.price}`
+		shelf.coin.Visible = not unlocked
+		local margin = if unlocked then 0 else SIGN_COIN + 18 -- keeps the text off the coin
+		shelf.label.Position = UDim2.fromOffset(margin, 0)
+		shelf.label.Size = UDim2.new(1, -margin, 1, 0)
 		shelf.display:ClearAllChildren()
 		for _, x in { -2.3, 0, 2.3 } do
 			local at = shelf.base * CFrame.new(x, 0, 0)

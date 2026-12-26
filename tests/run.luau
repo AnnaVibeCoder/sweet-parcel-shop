@@ -565,7 +565,9 @@ test("the server runs a whole order and refuses other players", function()
 	equal(profiles.buy(player, deal, dealTime), true)
 	equal(sent.ProfileUpdate.coins, before - 60)
 	equal(studio.shelves.Donut.label.Text, "Blueberry Donut")
-	equal(studio.shelves.Cake.label.Text, "Locked: 3500 coins")
+	equal(studio.shelves.Cake.label.Text, "Locked: 3500")
+	equal(studio.shelves.Cake.coin.Visible, true)
+	equal(studio.shelves.Donut.coin.Visible, false)
 
 	local guests: { any } = {}
 	for index = 1, 4 do
@@ -616,7 +618,8 @@ test("the screens show orders and send the right requests", function()
 	end, function(key)
 		equipped = key
 	end)
-	load("src/client/Toast").new(parent).show({ kind = "Info", text = "Hi" })
+	load("src/client/Toast").new(parent).show({ kind = "Shipped", text = "Hi", coins = 5 })
+	equal((parent:FindFirstChild("Toast") :: any):FindFirstChild("Text").Text, "Hi +5")
 	load("src/client/Widgets").setScale(0.5)
 
 	local function find(name: string): any
@@ -716,7 +719,7 @@ test("the screens show orders and send the right requests", function()
 		table.remove(delayed, 1)()
 	end
 	equal(find("Message").Text, "You rolled 3: Patchwork Dog!")
-	equal(find("Roll").Text, "Roll: 250 coins")
+	equal(find("Roll").Text, "Roll: 250")
 	equal(find("Roll").Active, false) -- cannot afford it
 	petView.update(pets({ DogPattern = true, CatEyes = true }, "DogPattern", 1))
 	find("DogPattern").Activated:Fire() -- already out
@@ -774,10 +777,10 @@ test("the screens show orders and send the right requests", function()
 	find("Room").Activated:Fire()
 	equal(buttonFor("Morning Sun").Text, "Using")
 	find("ShopPanel"):FindFirstChild("Upgrades").Activated:Fire()
-	equal(buttonFor("Bigger Scoop").Text, "200 coins")
+	equal(buttonFor("Bigger Scoop").Text, "200")
 	find("ShopPanel"):FindFirstChild("Helpers").Activated:Fire()
 	equal(buttonFor("Ginger the Cookie").Text, "Hired")
-	equal(buttonFor("Mochi the Dumpling").Text, "1500 coins")
+	equal(buttonFor("Mochi the Dumpling").Text, "1500")
 	find("Fresh").Activated:Fire()
 	equal(find("Intro").Text, "25% off! New finds in 5:00")
 	equal(find("Row3").Visible, true)

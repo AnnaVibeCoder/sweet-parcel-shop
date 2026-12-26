@@ -3,6 +3,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CoinIcon = require(ReplicatedStorage.Shared.CoinIcon)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local Sweets = require(ReplicatedStorage.Shared.Config.Sweets)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -33,7 +34,8 @@ local function buildCard(index: number, parent: Instance): Card
 	local name = Widgets.label("Customer", UDim2.fromOffset(10, 6), width, frame, 17)
 	name.Font = Enum.Font.GothamBold
 	local wish = Widgets.label("Wish", UDim2.fromOffset(10, 30), width, frame, 14)
-	local pay = Widgets.label("Pay", UDim2.fromOffset(10, 54), width, frame, 14)
+	local pay = Widgets.label("Pay", UDim2.fromOffset(38, 54), width, frame, 14)
+	CoinIcon.new(frame, UDim2.fromOffset(8, 53), 26)
 	pay.Font = Enum.Font.GothamBold
 	local take =
 		Widgets.button("Take", UDim2.new(1, -82, 0, 20), UDim2.fromOffset(72, 44), frame, 16)

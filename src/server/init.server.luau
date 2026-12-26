@@ -79,7 +79,7 @@ Net.getRemote("ClaimRequest").OnServerEvent:Connect(function(player: Player)
 	if buyLimiter.allow(player, os.clock()) then
 		local day, coins = ProfileService.claimDaily(player, Workspace:GetServerTimeNow())
 		if day then
-			OrderService.notify(player, "Shipped", `Day {day} bonus! +{coins} coins`)
+			OrderService.notify(player, "Shipped", `Day {day} bonus!`, coins)
 		end
 	end
 end)
@@ -88,7 +88,7 @@ end)
 local function payHelpers(player: Player)
 	local coins, wasAway = ProfileService.payHelpers(player, Workspace:GetServerTimeNow())
 	if coins > 0 and wasAway then
-		OrderService.notify(player, "Shipped", `Welcome back! Helpers earned +{coins} coins`)
+		OrderService.notify(player, "Shipped", "Welcome back! Helpers earned", coins)
 	end
 end
 

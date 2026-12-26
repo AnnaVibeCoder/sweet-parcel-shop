@@ -3,6 +3,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CoinIcon = require(ReplicatedStorage.Shared.CoinIcon)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local Helpers = require(ReplicatedStorage.Shared.Config.Helpers)
 local Stock = require(ReplicatedStorage.Shared.Stock)
@@ -38,6 +39,7 @@ type Row = {
 	title: TextLabel,
 	detail: TextLabel,
 	button: TextButton,
+	coin: ImageLabel, -- on the button, next to a price
 	press: (() -> ())?,
 }
 
@@ -89,6 +91,7 @@ local function buildRow(index: number, parent: Instance): Row
 		title = title,
 		detail = detail,
 		button = button,
+		coin = CoinIcon.new(button, UDim2.fromOffset(14, 5), 32),
 		press = nil,
 	}
 	button.Activated:Connect(function()
@@ -117,6 +120,7 @@ local function showCard(row: Row, card: Card)
 	row.button.Text = card.button
 	row.press = card.press
 	local isSale = card.price ~= nil
+	row.coin.Visible = isSale
 	Widgets.setEnabled(
 		row.button,
 		card.press ~= nil,
@@ -179,7 +183,7 @@ function ShopView.new(
 				onBuy({ kind = kind, key = key, price = shownPrice })
 			end
 			else nil
-		return `{shownPrice} coins`, press
+		return tostring(shownPrice), press
 	end
 
 	local function sweetCard(sweet: Sweets.Sweet, own: Types.ProfileView): Card

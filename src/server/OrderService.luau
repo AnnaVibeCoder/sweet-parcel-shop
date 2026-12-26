@@ -35,8 +35,8 @@ local function roll(low: number, high: number): number
 	return random:NextInteger(low, high)
 end
 
-local function notify(player: Player, kind: Types.NoticeKind, text: string)
-	local notice: Types.Notice = { kind = kind, text = text }
+local function notify(player: Player, kind: Types.NoticeKind, text: string, coins: number?)
+	local notice: Types.Notice = { kind = kind, text = text, coins = coins }
 	Net.getRemote("Notice"):FireClient(player, notice)
 end
 
@@ -149,11 +149,7 @@ local function ship(
 	local coins = OrderLogic.payout(order, session.streak, levels)
 	show(player, session)
 	if ProfileService.rewardOrder(player, order.id, coins) then
-		notify(
-			player,
-			"Shipped",
-			`{if isPerfect then "Perfect parcel" else "Shipped"}! +{coins} coins`
-		)
+		notify(player, "Shipped", if isPerfect then "Perfect parcel!" else "Shipped!", coins)
 	else
 		notify(player, "Mistake", "Your coins couldn't be saved. Please try again later.")
 	end
@@ -251,8 +247,8 @@ function OrderService.refreshShop(player: Player)
 	end
 end
 
-function OrderService.notify(player: Player, kind: Types.NoticeKind, text: string)
-	notify(player, kind, text)
+function OrderService.notify(player: Player, kind: Types.NoticeKind, text: string, coins: number?)
+	notify(player, kind, text, coins)
 end
 
 function OrderService.removePlayer(player: Player)

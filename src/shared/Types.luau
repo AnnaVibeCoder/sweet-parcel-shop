@@ -38,7 +38,8 @@ export type ProfileView = {
 }
 
 export type NoticeKind = "Scoop" | "Pack" | "Wrap" | "Mistake" | "Shipped" | "Info"
-export type Notice = { kind: NoticeKind, text: string }
+-- coins, if any, are shown after the text with the coin picture.
+export type Notice = { kind: NoticeKind, text: string, coins: number? }
 
 export type Rarity = "Common" | "Rare" | "Legendary"
 export type StyleKind = "Box" | "Tissue" | "Tape" | "Room"

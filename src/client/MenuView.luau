@@ -4,11 +4,11 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CoinIcon = require(ReplicatedStorage.Shared.CoinIcon)
 local Format = require(ReplicatedStorage.Shared.Format)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
-local CoinIcon = require(script.Parent.CoinIcon)
 local Widgets = require(script.Parent.Widgets)
 
 export type Item = "Shop" | "Style" | "Upgrades" | "Collection" | "Rewards"
