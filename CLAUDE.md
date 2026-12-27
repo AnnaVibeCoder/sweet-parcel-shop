@@ -13,6 +13,7 @@ Project guidelines for developing this Roblox game with Claude Code.
 Update this map as folders are added:
 - `src/server/` -> `ServerScriptService` (authoritative game state, economy, validation, persistence)
 - `assets/models/` -> `ServerStorage.Models` (treats made in Blender; made by `tools/take-model.luau`, never by hand)
+- `assets/Cottage.rbxm` -> `ServerStorage.Cottage` (the cottage's detailed pieces, made the same way)
 - `tools/` -> not synced to Roblox; run with Lune
 - `src/client/` -> `StarterPlayerScripts` / `StarterGui` (UI, cameras, input, prediction/cosmetics)
 - `src/shared/` -> `ReplicatedStorage` (pure modules, constants, types, network definitions)

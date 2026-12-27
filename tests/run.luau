@@ -1005,6 +1005,21 @@ test("detailed treats stand where they are put and never catch clicks", function
 	end
 end)
 
+test("the detailed roof and arches turn and change colour with the house", function()
+	local builder = FakeRoblox.newLoader({})("src/server/HouseBuilder")
+	local parent = roblox.Instance.new("Folder")
+	local red, blue = roblox.Color3.new(0.5, 0, 0), roblox.Color3.new(0, 0, 0.5)
+	local origin = roblox.CFrame.new(64, 0, 0) * roblox.CFrame.Angles(0, math.rad(-90), 0)
+	local house = builder.build(parent, origin, "Test", { roof = red, wall = blue })
+	local shell = parent:FindFirstChild("Shell")
+	equal(math.round(shell:FindFirstChild("TilesDark").Color.R * 1000), 485)
+	equal(shell:FindFirstChild("ArchWall").Color, blue)
+	builder.paint(house, { roof = blue, wall = red })
+	equal(shell:FindFirstChild("ArchWall").Color, red)
+	-- The front faces the garden, so the window frames are nearer to it than the house is.
+	assert(shell:FindFirstChild("Trim").CFrame.X < 45, "the frames are on the wrong side")
+end)
+
 test("guests do not see the button on someone else's pet perch", function()
 	local workspace = roblox.Instance.new("Folder")
 	local load = FakeRoblox.newLoader({ Workspace = workspace, task = {} })

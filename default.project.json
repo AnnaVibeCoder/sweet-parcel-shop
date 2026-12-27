@@ -4,7 +4,10 @@
     "$className": "DataModel",
     "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
     "ServerScriptService": { "Server": { "$path": "src/server" } },
-    "ServerStorage": { "Models": { "$path": "assets/models" } },
+    "ServerStorage": {
+      "Models": { "$path": "assets/models" },
+      "Cottage": { "$path": "assets/Cottage.rbxm" }
+    },
     "StarterPlayer": {
       "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
     },

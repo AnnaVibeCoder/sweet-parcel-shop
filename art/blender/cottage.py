@@ -1,11 +1,12 @@
-"""Draws the cottage with detailed tiles, windows, a door and flowers, next to today's cottage.
+"""Models the cottage's detailed tiles, windows, door and flowers.
 
-First write the parts of the game's house, then run this:
-    lune run tools/dump-house house.json 1
-    blender -b -P art/blender/cottage.py -- house.json OUTPUT_FOLDER
-It writes before.png, after.png and close.png. Everything is measured like in the game: studs,
-Y up, the front faces +Z. The detailed pieces go exactly where the simple parts were, so they
-can take their places in the game one by one.
+    blender -b -P art/blender/cottage.py -- OUTPUT_FOLDER [pictures]
+It writes cottage.fbx, with one object for every colour, and cottage-centres.json, which tells
+tools/take-model.luau where each object belongs. With "pictures" it also draws the house before
+and after. Everything is measured like in the game: studs, Y up, the front faces +Z.
+
+cottage.json holds the parts of the simple cottage the game had before. The details go exactly
+where its simple tiles, frames and plants were.
 """
 
 import json
@@ -72,6 +73,7 @@ def place(name, mesh, at, paint, collection):
         mesh.materials.append(None)
     made.material_slots[0].link = "OBJECT"
     made.material_slots[0].material = paint
+    made["group"] = name
     collection.objects.link(made)
     mesh.calc_loop_triangles()
     triangles[name] = triangles.get(name, 0) + len(mesh.loop_triangles)
@@ -172,7 +174,8 @@ def tile_rows(part, collection):
             faces.append(tuple(start + n + i for i in range(n)))
     mesh = new_mesh("RoofTiles", verts, faces)
     mesh.validate()
-    place("RoofTiles", mesh, at, material(part["color"], roughness=0.5), collection)
+    name = "TilesLight" if part["color"][1] > 0.51 else "TilesDark"
+    place(name, mesh, at, material(part["color"], roughness=0.5), collection)
 
 
 def ridge(start, end, paint, collection):
@@ -353,8 +356,12 @@ def leafy_ball(name, count, size):
             root + long * length * 0.45 - wide * width + way * 0.1,
             root + long * length * 0.5 + way * 0.05,
         ]
-        faces += [(start, start + 1, start + 4), (start + 1, start + 2, start + 4),
-                  (start + 2, start + 3, start + 4), (start + 3, start, start + 4)]
+        around_leaf = [(start + a, start + b, start + 4) for a, b in ((0, 1), (1, 2), (2, 3), (3, 0))]
+        # The front of every leaf has to look away from the bush.
+        p, q, r = (verts[i] for i in around_leaf[1])
+        if (q - p).cross(r - p).dot(way) < 0:
+            around_leaf = [face[::-1] for face in around_leaf]
+        faces += around_leaf
     return new_mesh(name, verts, faces)
 
 
@@ -396,7 +403,7 @@ def plants(parts, collection):
     def flower(spot, facing, size, index):
         at = Matrix.Translation(spot) @ facing.to_track_quat("Z", "Y").to_matrix().to_4x4()
         at = at @ Matrix.Rotation(random.uniform(0, 1), 4, "Z") @ Matrix.Scale(size, 4)
-        place("Petals", petals, at, material(PETALS[index % 4], roughness=0.7), collection)
+        place(f"Petals{index % 4 + 1}", petals, at, material(PETALS[index % 4], roughness=0.7), collection)
         place("FlowerHeart", heart, at @ Matrix.Translation((0, 0, 0.17)), material(CENTRE), collection)
 
     count = 0
@@ -407,7 +414,7 @@ def plants(parts, collection):
             base = Matrix.Translation(spot) @ Matrix.Rotation(random.uniform(0, 6), 4, "Y") @ Matrix.Scale(size * 1.06, 4)
             place("LeafCore", ball, base, shade, collection)
             place("Leaves", leaves if is_bush else trimmed, base, green, collection)
-            place("Leaves", dark if is_bush else trimmed, base @ Matrix.Rotation(1, 4, "Y"), light, collection)
+            place("LeavesLight", dark if is_bush else trimmed, base @ Matrix.Rotation(1, 4, "Y"), light, collection)
             if is_bush:
                 for _ in range(2):
                     way = Vector((random.uniform(-0.8, 0.8), random.uniform(0.1, 0.9), 0.8)).normalized()
@@ -501,14 +508,72 @@ def picture(path, camera_from, towards, lens):
     bpy.ops.render.render(write_still=True)
 
 
+# --- For Roblox ---
+
+TRIM = {"WindowFrame", "WindowBar", "WindowSill", "WindowBracket", "Keystone", "DoorFrame", "GableCap"}
+FACING = {"Leaves", "LeavesLight", "Petals1", "Petals2", "Petals3", "Petals4"}  # already right
+
+
+def export(folder, collection):
+    groups = {}
+    for item in list(collection.objects):
+        name = "Trim" if item["group"] in TRIM else item["group"]
+        groups.setdefault(name, []).append(item)
+        item.name = "Used"  # so the joined object can have the name to itself
+    centres, joined = {}, []
+    bpy.ops.object.select_all(action="DESELECT")
+    for name, items in sorted(groups.items()):
+        verts, faces, smooth = [], [], []
+        for item in items:
+            start = len(verts)
+            verts += [item.matrix_world @ v.co for v in item.data.vertices]
+            for face in item.data.polygons:
+                faces.append(tuple(start + i for i in face.vertices))
+                smooth.append(face.use_smooth)
+        mesh = new_mesh(name, verts, faces)
+        mesh.polygons.foreach_set("use_smooth", smooth)
+        made = bpy.data.objects.new(name, mesh)
+        bpy.context.scene.collection.objects.link(made)
+        made.select_set(True)
+        bpy.context.view_layer.objects.active = made
+        if name not in FACING:
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_all(action="SELECT")
+            bpy.ops.mesh.normals_make_consistent(inside=False)
+            bpy.ops.object.mode_set(mode="OBJECT")
+        made.select_set(False)
+        joined.append(made)
+        low = [min(v[i] for v in verts) for i in range(3)]
+        high = [max(v[i] for v in verts) for i in range(3)]
+        x, y, z = ((a + b) / 2 for a, b in zip(low, high))
+        wide, deep, tall = (b - a for a, b in zip(low, high))
+        centres[name] = {"at": [x, z, -y], "size": [wide, tall, deep]}
+        mesh.calc_loop_triangles()
+        print(f"{name}: {len(mesh.loop_triangles)} triangles")
+    for made in joined:
+        made.select_set(True)
+    bpy.ops.export_scene.fbx(
+        filepath=str(folder / "cottage.fbx"),
+        use_selection=True,
+        global_scale=0.01,  # studs, not centimetres: a mesh cannot be over 2048 studs wide
+        object_types={"MESH"},
+        mesh_smooth_type="FACE",
+        bake_anim=False,
+    )
+    for made in joined:
+        bpy.data.objects.remove(made)
+    (folder / "cottage-centres.json").write_text(json.dumps(centres, indent=1))
+
+
 def is_window_bar(part):
     return part["name"] == "Bar" and part["at"][1] < 11 * SCALE and part["at"][2] < 25
 
 
 def main():
-    source, folder = (Path(value).resolve() for value in sys.argv[sys.argv.index("--") + 1 :][:2])
+    options = sys.argv[sys.argv.index("--") + 1 :]
+    folder = Path(options[0]).resolve()
     folder.mkdir(parents=True, exist_ok=True)
-    house = json.loads(source.read_text())
+    house = json.loads((Path(__file__).parent / "cottage.json").read_text())
     parts = house["parts"]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     set_up_scene()
@@ -539,16 +604,18 @@ def main():
     gable_cap(0, 24.4, 18.95, 1.7, after)
     doorway(wall, after)
     plants(parts, after)
-    for name, count in sorted(triangles.items()):
-        print(f"{name}: {count} triangles")
-    print(f"TOTAL new: {sum(triangles.values())} triangles")
+    print(f"TOTAL: {sum(triangles.values())} triangles")
+    bpy.context.view_layer.update()
+    export(folder, after)
+    if "pictures" not in options:
+        return
 
     far = ((-46, 27, 96), (0, 15, 4), 50)
     groups["After"].hide_render = True
-    picture(folder / "before.png", *far)
+    picture(folder / "cottage-before.png", *far)
     groups["After"].hide_render, groups["Before"].hide_render = False, True
-    picture(folder / "after.png", *far)
-    picture(folder / "close.png", (-25, 13, 48), (-14.5, 7.5, 20), 42)
+    picture(folder / "cottage-after.png", *far)
+    picture(folder / "cottage-close.png", (-25, 13, 48), (-14.5, 7.5, 20), 42)
 
 
 main()

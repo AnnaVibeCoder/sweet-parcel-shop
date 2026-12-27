@@ -3,6 +3,11 @@
 -- changing that makes the whole house bigger or smaller; HouseBuilder.Room is the real size.
 -- The folder Shell holds the front wall, the roof and everything near them. Clients hide it
 -- while they are inside (see HouseFade), and it never blocks clicks or the camera.
+-- The roof tiles, window and door frames, leaves and flowers are meshes from assets/Cottage.rbxm
+-- (made by art/blender/cottage.py). They were modelled for these numbers, SCALE included, so
+-- moving a window or the roof means making them again.
+
+local ServerStorage = game:GetService("ServerStorage")
 
 local Parts = require(script.Parent.Parts)
 
@@ -31,10 +36,11 @@ local GLOW = Color3.fromRGB(225, 185, 125) -- Neon looks brighter than its colou
 local GLOW_WHITE = Color3.fromRGB(200, 185, 195)
 local GLASS = Color3.fromRGB(255, 244, 225)
 local PINK_GLOW = Color3.fromRGB(245, 150, 200)
-local LEAF = Color3.fromRGB(105, 165, 105)
-local BLOOM = Color3.fromRGB(250, 165, 195)
 local IRON = Color3.fromRGB(95, 80, 90)
-local Ball, Wedge, Cylinder = Enum.PartType.Ball, Enum.PartType.Wedge, Enum.PartType.Cylinder
+local Wedge, Cylinder = Enum.PartType.Wedge, Enum.PartType.Cylinder
+
+-- How much lighter or darker than the roof these meshes are.
+local ROOF_SHADES: { [string]: number } = { TilesLight = 1.03, TilesDark = 0.97, Ridge = 0.93 }
 
 local HouseBuilder = {}
 
@@ -59,8 +65,8 @@ type Kit = {
 	add: (name: string, size: Vector3, at: CFrame, color: Color3) -> Part,
 	glow: (name: string, size: Vector3, at: CFrame, color: Color3) -> Part,
 	round: (name: string, width: number, depth: number, at: CFrame, color: Color3) -> Part,
-	roof: (part: Part, shade: number?) -> Part, -- marks it to be painted in the roof colour
-	wall: (part: Part, shade: number?) -> Part,
+	roof: <T>(part: T, shade: number?) -> T, -- marks it to be painted in the roof colour
+	wall: <T>(part: T, shade: number?) -> T,
 }
 
 local function buildRoom(model: Instance, origin: CFrame, kit: Kit)
@@ -89,32 +95,6 @@ local function buildWindow(kit: Kit, x: number)
 	local middle = CFrame.new(x, (WINDOW_LOW + WINDOW_HIGH) / 2, FRONT)
 	local glass = kit.add("Glass", Vector3.new(WINDOW_WIDTH, height, 0.2), middle, GLASS)
 	glass.Transparency = 0.75
-	for _, side in { -1, 1 } do
-		local post = middle * CFrame.new(side * WINDOW_WIDTH / 2, 0, 0.35)
-		kit.add("Frame", Vector3.new(0.6, height + 0.6, 0.7), post, WHITE)
-		-- Corner pieces turn the square top into an arch.
-		local corner = middle
-			* CFrame.new(side * (WINDOW_WIDTH / 2 - 1.3), height / 2 - 0.7, 0.05)
-			* turn(180, side * 90, 0)
-		kit.wall(kit.add("Arch", Vector3.new(0.9, 1.4, 2.6), corner, WHITE)).Shape = Wedge
-		local slope = middle
-			* CFrame.new(side * (WINDOW_WIDTH / 2 - 1.3), height / 2 - 0.7, 0.4)
-			* turn(0, 0, side * -28.3)
-		kit.add("Frame", Vector3.new(3, 0.4, 0.6), slope, WHITE)
-		kit.add(
-			"Bar",
-			Vector3.new(0.2, height, 0.3),
-			middle * CFrame.new(side * 1.5, 0, 0.2),
-			WHITE
-		)
-	end
-	for _, y in { -height / 2, height / 2 } do
-		local bar = Vector3.new(WINDOW_WIDTH + 1.2, 0.6, 0.8)
-		kit.add("Frame", bar, middle * CFrame.new(0, y, 0.4), WHITE)
-	end
-	for _, y in { -1.1, 1.4 } do
-		kit.add("Bar", Vector3.new(WINDOW_WIDTH, 0.2, 0.3), middle * CFrame.new(0, y, 0.2), WHITE)
-	end
 end
 
 local function buildFront(kit: Kit)
@@ -134,23 +114,7 @@ local function buildFront(kit: Kit)
 		part(far, outer, WINDOW_LOW, WINDOW_HIGH)
 		buildWindow(kit, side * WINDOW_X)
 
-		-- The doorway: a glowing edge, an arch and an open glass door.
-		local edge = CFrame.new(side * (DOOR / 2 + 0.1), WINDOW_HIGH / 2 - 0.6, FRONT + 0.6)
-		kit.add("DoorFrame", Vector3.new(0.9, WINDOW_HIGH - 1.2, 0.5), edge, WHITE)
-		kit.glow(
-			"DoorGlow",
-			Vector3.new(0.25, WINDOW_HIGH - 1.4, 0.3),
-			edge * CFrame.new(0, 0, 0.3),
-			GLOW
-		)
-		local corner = CFrame.new(side * (DOOR / 2 - 1.5), WINDOW_HIGH - 0.8, FRONT + 0.05)
-			* turn(180, side * 90, 0)
-		kit.wall(kit.add("Arch", Vector3.new(0.9, 1.6, 3), corner, WHITE)).Shape = Wedge
-		local slope = CFrame.new(side * (DOOR / 2 - 1.45), WINDOW_HIGH - 0.75, FRONT + 0.6)
-			* turn(0, 0, side * -28)
-		kit.add("DoorFrame", Vector3.new(3.6, 0.8, 0.5), slope, WHITE)
-		kit.glow("DoorGlow", Vector3.new(3.5, 0.25, 0.3), slope * CFrame.new(0, 0, 0.3), GLOW)
-
+		-- An open glass door.
 		local hinge = CFrame.new(side * (DOOR / 2 - 0.3), 4.2, FRONT + 0.5) * turn(0, side * 68, 0)
 		local door = hinge * CFrame.new(side * -1.7, 0, 0)
 		local pane = kit.add("DoorGlass", Vector3.new(2.6, 6.6, 0.12), door, GLASS)
@@ -189,26 +153,14 @@ local function buildFront(kit: Kit)
 		kit.add("LanternCap", Vector3.new(1, 0.25, 1), lamp * CFrame.new(0, 0.65, 0), IRON)
 		kit.add("LanternCap", Vector3.new(0.9, 0.2, 0.9), lamp * CFrame.new(0, -0.6, 0), IRON)
 	end
-	local top = CFrame.new(0, WINDOW_HIGH, FRONT + 0.6)
-	kit.add("DoorFrame", Vector3.new(4.6, 0.8, 0.5), top, WHITE)
-	kit.glow("DoorGlow", Vector3.new(4.5, 0.25, 0.3), top * CFrame.new(0, 0, 0.3), GLOW)
 end
 
--- A sloped roof from the ridge down to a straight edge, with rows of tiles.
+-- A sloped roof from the ridge down to a straight edge. The tiles on it are a mesh.
 -- top is the middle of the ridge; the slope runs down towards its +Z.
 local function buildSlope(kit: Kit, top: CFrame, width: number, reach: number, drop: number)
 	local length = math.sqrt(reach * reach + drop * drop)
 	local slope = top * CFrame.Angles(math.atan2(drop, reach), 0, 0) * CFrame.new(0, 0, length / 2)
 	kit.roof(kit.add("Roof", Vector3.new(width, 0.7, length + 0.4), slope, WHITE))
-	local rows = math.floor(length / 2.4)
-	for row = 1, rows do
-		local at = slope
-			* CFrame.new(0, 0.42, -length / 2 + (row - 0.35) * length / rows)
-			* turn(4, 0, 0)
-		local shade = if row % 2 == 0 then 0.97 else 1.03
-		local size = Vector3.new(width + 0.1, 0.3, length / rows)
-		kit.roof(kit.add("Tiles", size, at, WHITE), shade)
-	end
 end
 
 local function buildRoof(kit: Kit)
@@ -222,15 +174,6 @@ local function buildRoof(kit: Kit)
 				Wedge
 		end
 	end
-	kit.roof(
-		kit.add(
-			"RidgeCap",
-			Vector3.new(WIDTH + 5.2, 0.8, 1.2),
-			CFrame.new(0, RIDGE + 0.35, 0),
-			WHITE
-		),
-		0.9
-	)
 	local eave = CFrame.new(0, EAVE - 0.3, OVERHANG + 0.1)
 	kit.add("Eave", Vector3.new(WIDTH + 5, 0.8, 0.5), eave, WHITE)
 	kit.glow("EaveGlow", Vector3.new(WIDTH + 4.6, 0.22, 0.3), eave * CFrame.new(0, -0.5, 0), GLOW)
@@ -260,15 +203,6 @@ local function buildGable(
 			* CFrame.new(side * 0.35, 0, 0)
 		local size = Vector3.new(length + 1.4, 0.7, depth)
 		kit.roof(kit.add("Roof", size, slope * CFrame.new(0, 0, 0.7 - depth / 2), WHITE))
-		local rows = math.max(2, math.floor(length / 2.4))
-		for row = 1, rows do
-			local along = -size.X / 2 + (row - 0.5) * size.X / rows
-			local at = slope
-				* CFrame.new(side * along, 0.42, 0.7 - depth / 2)
-				* turn(0, 0, side * -4)
-			local tile = Vector3.new(size.X / rows, 0.3, depth + 0.05)
-			kit.roof(kit.add("Tiles", tile, at, WHITE), if row % 2 == 0 then 0.97 else 1.03)
-		end
 		local board = slope * CFrame.new(0, -trim / 2 - 0.2, 0.75)
 		kit.add("Trim", Vector3.new(length + 0.5, trim, 0.4), board, WHITE)
 		kit.glow(
@@ -378,16 +312,6 @@ local function buildPlants(kit: Kit)
 	for _, side in { -1, 1 } do
 		local bed = CFrame.new(side * WINDOW_X, 0, FRONT + 1.9)
 		kit.add("Planter", Vector3.new(9.4, 1.1, 1.8), bed * CFrame.new(0, 0.55, 0), WHITE)
-		for index = 1, 8 do
-			local x = (index - 4.5) * 1.15
-			local bush =
-				kit.add("Bush", Vector3.new(1.5, 1.5, 1.5), bed * CFrame.new(x, 1.35, 0), LEAF)
-			bush.Shape = Ball
-			for _, bloom in { { 0.25, 2.05, 0.35 }, { -0.35, 1.7, 0.65 } } do
-				local at = bed * CFrame.new(x + bloom[1], bloom[2], bloom[3])
-				kit.add("Bloom", Vector3.new(0.75, 0.75, 0.75), at, BLOOM).Shape = Ball
-			end
-		end
 		for _, x in { DOOR / 2 + 1.4, HALF_WIDTH - 0.2 } do
 			local pot = CFrame.new(side * x, 0, FRONT + 3)
 			local base = kit.add(
@@ -397,10 +321,6 @@ local function buildPlants(kit: Kit)
 				WHITE
 			)
 			base.Shape = Cylinder
-			for layer, width in { 2.1, 1.65, 1.1 } do
-				local tree = pot * CFrame.new(0, 1.4 + layer * 1.05, 0)
-				kit.add("Topiary", Vector3.new(width, width, width), tree, LEAF).Shape = Ball
-			end
 		end
 	end
 	local mat = kit.roof(
@@ -408,6 +328,20 @@ local function buildPlants(kit: Kit)
 		1.08
 	)
 	mat.Shape = Enum.PartType.Block
+end
+
+local function buildDetails(shell: Instance, origin: CFrame, kit: Kit)
+	for _, item in ServerStorage.Cottage:GetChildren() do
+		local part = item:Clone() :: MeshPart
+		part.CFrame = origin * part.CFrame
+		part.CastShadow = false
+		part.Parent = shell
+		if ROOF_SHADES[part.Name] then
+			kit.roof(part, ROOF_SHADES[part.Name])
+		elseif part.Name == "ArchWall" then
+			kit.wall(part)
+		end
+	end
 end
 
 local function buildFence(model: Instance, origin: CFrame)
@@ -464,12 +398,12 @@ function HouseBuilder.build(
 		part.Shape = Cylinder
 		return part
 	end
-	function kit.roof(part: Part, shade: number?): Part
-		table.insert(painted, { part = part, isRoof = true, shade = shade or 1 })
+	function kit.roof<T>(part: T, shade: number?): T
+		table.insert(painted, { part = part :: any, isRoof = true, shade = shade or 1 })
 		return part
 	end
-	function kit.wall(part: Part, shade: number?): Part
-		table.insert(painted, { part = part, isRoof = false, shade = shade or 1 })
+	function kit.wall<T>(part: T, shade: number?): T
+		table.insert(painted, { part = part :: any, isRoof = false, shade = shade or 1 })
 		return part
 	end
 
@@ -493,6 +427,7 @@ function HouseBuilder.build(
 	end
 	buildSigns(kit, ownerSign)
 	buildPlants(kit)
+	buildDetails(shell, origin, kit)
 	buildFence(parent, origin)
 
 	local house: House = { painted = painted }
