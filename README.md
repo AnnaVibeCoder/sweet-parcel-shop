@@ -30,8 +30,8 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
   its top. `tools/take-model.luau` says how to get a model into the game. The finished ones are in
   `assets/models/`, and the cottage's tiles, frames and flowers in `assets/Cottage.rbxm`
 - Garden models: `art/sculta/`, made with Sculta (https://github.com/wrong-nebula/sculta). Draw one with
-  `sculta eval --scene --render tree.png --view quad tree.sculta`. Not in the game yet; `garden.png` shows
-  them together
+  `sculta eval --scene --render tree.png --view quad tree.sculta`. `tools/pack-garden.luau`
+  joins them into one file for Studio; the finished ones are in `assets/Garden.rbxm`
 - Sounds: `src/client/Sounds.luau`
 
 ## Check it

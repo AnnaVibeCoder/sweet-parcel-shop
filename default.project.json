@@ -6,7 +6,8 @@
     "ServerScriptService": { "Server": { "$path": "src/server" } },
     "ServerStorage": {
       "Models": { "$path": "assets/models" },
-      "Cottage": { "$path": "assets/Cottage.rbxm" }
+      "Cottage": { "$path": "assets/Cottage.rbxm" },
+      "Garden": { "$path": "assets/Garden.rbxm" }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": { "Client": { "$path": "src/client" } }

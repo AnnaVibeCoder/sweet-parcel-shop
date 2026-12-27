@@ -1,7 +1,8 @@
 --!strict
 -- Takes a model that was imported in Studio out of the saved place file, and makes it ready for
 -- the game: small, coloured, and measured from 0, 0, 0. Steps for a new model:
---   1. Run its Blender script in art/blender, and import the .fbx in Studio (File, Import).
+--   1. Make its file: run its Blender script in art/blender, or tools/pack-garden for the garden.
+--      Import that file in Studio (File, Import).
 --   2. Save the place in Studio, then run: lune run tools/take-model cupcake
 --   3. Build the place again with Rojo.
 
@@ -15,7 +16,8 @@ type Recipe = {
 	file: string,
 	scale: number, -- how many times too big it arrives; Blender's normal files are in centimetres
 	centres: string?, -- where each piece belongs; without it the lowest piece stands on 0, 0, 0
-	colors: { [string]: Rgb }, -- by the name of the object in Blender
+	colors: { [string]: Rgb }, -- by the name of the mesh, without its group
+	isGrouped: boolean?, -- names like Tree_bark become the piece "bark" of the model "Tree"
 	glows: { [string]: boolean }?,
 }
 
@@ -58,6 +60,30 @@ local RECIPES: { [string]: Recipe } = {
 		},
 		glows = { DoorGlow = true },
 	},
+	garden = {
+		file = "assets/Garden.rbxm",
+		scale = 1,
+		centres = "art/sculta/garden-centres.json",
+		isGrouped = true,
+		colors = {
+			stone = { 247, 232, 222 },
+			pink_stone = { 250, 194, 214 },
+			heart = { 242, 107, 158 },
+			water = { 115, 204, 242 },
+			bark = { 153, 107, 82 },
+			blossom = { 250, 178, 209 },
+			blossom_light = { 255, 209, 227 },
+			blossom_white = { 255, 242, 247 },
+			wood = { 237, 184, 128 },
+			iron = { 255, 247, 245 },
+			soil = { 140, 102, 84 },
+			leaf = LEAF,
+			leaf_light = { 140, 196, 125 },
+			petal_pink = { 250, 128, 178 },
+			petal_yellow = { 255, 209, 107 },
+			petal_white = { 255, 247, 247 },
+		},
+	},
 }
 
 local source = process.args[1]
@@ -67,9 +93,18 @@ local model = place:GetService("Workspace"):FindFirstChild(source) :: any
 assert(model, `there is no {source} in the saved place`)
 local centres = if recipe.centres then serde.decode("json", fs.readFile(recipe.centres)) else nil
 
+local parts: { any } = {}
+for _, part in model:GetDescendants() do
+	if part:IsA("BasePart") then
+		assert(part.ClassName == "MeshPart", `{part.Name} is not a mesh`)
+		part.Name = string.match(part.Name, "^[^.]+") -- Blender may add .001 to a name
+		table.insert(parts, part)
+	end
+end
+
 local function lowestPoint(): any
 	local foot: any = nil
-	for _, part in model:GetChildren() do
+	for _, part in parts do
 		if
 			not foot
 			or part.CFrame.Position.Y - part.Size.Y / 2
@@ -81,26 +116,27 @@ local function lowestPoint(): any
 	return foot.CFrame.Position - roblox.Vector3.new(0, foot.Size.Y / 2, 0)
 end
 
-for _, part in model:GetChildren() do
-	part.Name = string.match(part.Name, "^[^.]+") -- Blender may add .001 to a name
-end
 local origin = lowestPoint()
 local result = roblox.Instance.new("Model") :: any
 result.Name = string.match(recipe.file, "(%w+)%.rbxm$")
-for name in recipe.colors do
-	assert(model:FindFirstChild(name), `{name} was not imported`)
+for name in centres or recipe.colors do
+	assert(model:FindFirstChild(name, true), `{name} was not imported`)
 end
-for _, part in model:GetChildren() do
-	assert(part.ClassName == "MeshPart", `{part.Name} is not a mesh`)
-	local color = assert(recipe.colors[part.Name], `{part.Name} has no colour`)
+for _, part in parts do
+	local group, name = "", part.Name
+	if recipe.isGrouped then
+		group, name = string.match(part.Name, "^(%a+)_(.+)$")
+	end
+	local color = assert(recipe.colors[name], `{part.Name} has no colour`)
 	local copy = part:Clone()
+	copy.Name = name
 	copy.Size = part.Size / recipe.scale
 	local at = (part.CFrame.Position - origin) / recipe.scale
 	if centres then
 		local centre = centres[part.Name]
 		at = roblox.Vector3.new(table.unpack(centre.at))
 		local difference = (copy.Size - roblox.Vector3.new(table.unpack(centre.size))).Magnitude
-		assert(difference < 0.05, `{part.Name} has another size than in Blender: {copy.Size}`)
+		assert(difference < 0.05, `{part.Name} has another size than when it was made: {copy.Size}`)
 	end
 	copy.CFrame = part.CFrame - part.CFrame.Position + at
 	if centres then
@@ -116,10 +152,15 @@ for _, part in model:GetChildren() do
 	copy.CanQuery = false -- never in the way of clicks
 	copy.CanTouch = false
 	-- Petals and leaves are thin sheets, and Roblox normally skips the back of a sheet.
-	copy.DoubleSided = string.find(part.Name, "^Petals") ~= nil
-		or string.find(part.Name, "^Leaves") ~= nil
+	copy.DoubleSided = string.find(name, "^Petals") ~= nil or string.find(name, "^Leaves") ~= nil
 	copy.CollisionFidelity = roblox.Enum.CollisionFidelity.Box
-	copy.Parent = result
+	local parent = if group == "" then result else result:FindFirstChild(group)
+	if not parent then
+		parent = roblox.Instance.new("Model") :: any
+		parent.Name = group
+		parent.Parent = result
+	end
+	copy.Parent = parent
 	print(part.Name, copy.CFrame, part.MeshId)
 end
 fs.writeFile(recipe.file, roblox.serializeModel({ result }))

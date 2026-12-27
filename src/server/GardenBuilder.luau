@@ -1,75 +1,86 @@
 --!strict
--- The shared garden between the houses: lawn, paths, fountain, trees and flowers.
+-- The shared garden between the houses: lawn, paths, fountain, trees, flowers and benches.
+-- The models come from assets/Garden.rbxm, made from art/sculta. Players walk through their
+-- meshes, so simple invisible parts stand in for what should stop them.
+
+local ServerStorage = game:GetService("ServerStorage")
 
 local Parts = require(script.Parent.Parts)
 
 local LAWN = 86 -- reaches exactly to the four shop floors
-local FOUNTAIN_WIDTH = 9
 local PATH_WIDTH = 9
 local CORNER = 26 -- where the trees stand, from the middle
+local BENCH_DISTANCE = 14.5
+local SPAWN_DISTANCE = 18 -- from the middle; nearer, the camera would be inside the fountain
 
 local GRASS = Color3.fromRGB(150, 210, 140)
 local STONE = Color3.fromRGB(245, 230, 215)
-local WATER = Color3.fromRGB(120, 205, 240)
-local BARK = Color3.fromRGB(165, 115, 80)
-local LEAVES = Color3.fromRGB(120, 190, 120)
-local WOOD = Color3.fromRGB(226, 184, 140)
-local SPAWN_DISTANCE = 12 -- from the middle
-local PETALS = {
-	Color3.fromRGB(255, 140, 185),
-	Color3.fromRGB(255, 215, 100),
-	Color3.fromRGB(190, 150, 240),
-	Color3.fromRGB(255, 255, 255),
-}
+local DROPS = Color3.fromRGB(215, 242, 255)
 
 local GardenBuilder = {}
 
-local function ball(parent: Instance, name: string, width: number, at: CFrame, color: Color3): Part
-	local part = Parts.block(parent, name, Vector3.new(width, width, width), at, color)
-	part.Shape = Enum.PartType.Ball
-	part.CanCollide = false
-	return part
+local function copyModel(garden: Instance, name: string, at: CFrame, castsShadow: boolean)
+	local model = ServerStorage.Garden:FindFirstChild(name):Clone()
+	for _, item in model:GetChildren() do
+		local part = item :: MeshPart
+		part.CFrame = at * part.CFrame
+		part.CastShadow = castsShadow
+	end
+	model.Parent = garden
+end
+
+local function hide(part: Part)
+	part.Transparency = 1
+	part.CastShadow = false
+end
+
+-- Small drops that jump up where the water lands.
+local function addSplash(garden: Instance)
+	local surface =
+		Parts.block(garden, "Splash", Vector3.new(6.6, 0.1, 6.6), CFrame.new(0, 1.5, 0), DROPS)
+	hide(surface)
+	surface.CanCollide = false
+	surface.CanQuery = false
+	local drops = Instance.new("ParticleEmitter")
+	drops.Rate = 16
+	drops.Lifetime = NumberRange.new(0.4, 0.8)
+	drops.Speed = NumberRange.new(2, 4)
+	drops.SpreadAngle = Vector2.new(25, 25)
+	drops.Acceleration = Vector3.new(0, -9, 0)
+	drops.Size = NumberSequence.new(0.35, 0.05)
+	drops.Color = ColorSequence.new(DROPS)
+	drops.Parent = surface
 end
 
 local function buildFountain(garden: Instance)
-	local function disc(name: string, width: number, height: number, y: number, color: Color3): Part
-		return Parts.disc(garden, name, width, height, CFrame.new(0, y, 0), color)
-	end
-	disc("Basin", FOUNTAIN_WIDTH, 1.4, 0.7, STONE)
-	disc("Water", FOUNTAIN_WIDTH - 1.4, 0.1, 1.42, WATER)
-	disc("Column", 1.2, 4, 2, STONE)
-	disc("Bowl", 4, 0.5, 4, STONE)
-	disc("BowlWater", 3.4, 0.1, 4.27, WATER)
-	ball(garden, "Drop", 1.2, CFrame.new(0, 4.9, 0), WATER)
+	copyModel(garden, "Fountain", CFrame.new(), true)
+	hide(Parts.disc(garden, "BasinWall", 10, 1.65, CFrame.new(0, 0.82, 0), STONE))
+	hide(Parts.disc(garden, "BowlWall", 4, 4, CFrame.new(0, 3.6, 0), STONE))
+	addSplash(garden)
 end
 
-local function buildCorner(garden: Instance, turn: CFrame)
+local function buildCorner(garden: Instance, index: number, turn: CFrame)
 	local spot = turn * CFrame.new(CORNER, 0, CORNER)
-	Parts.block(garden, "Trunk", Vector3.new(1.4, 6, 1.4), spot * CFrame.new(0, 3, 0), BARK)
-	ball(garden, "Leaves", 7, spot * CFrame.new(0, 8, 0), LEAVES)
-	ball(garden, "Leaves", 5, spot * CFrame.new(2.4, 6.8, 1), LEAVES)
-	ball(garden, "Leaves", 5, spot * CFrame.new(-2, 7, -1.6), LEAVES)
-	for index = 1, 8 do
-		local angle = index / 8 * math.pi * 2
-		local at = spot * CFrame.new(math.cos(angle) * 4, 0, math.sin(angle) * 4)
-		local stem = Vector3.new(0.15, 1, 0.15)
-		Parts.block(garden, "Stem", stem, at * CFrame.new(0, 0.5, 0), LEAVES).CanCollide = false
-		ball(garden, "Flower", 0.8, at * CFrame.new(0, 1.2, 0), PETALS[index % #PETALS + 1])
-	end
-	-- A bench beside the round path, facing the fountain.
-	local bench = turn * CFrame.Angles(0, math.rad(45), 0) * CFrame.new(0, 0, 14)
-	Parts.block(garden, "Bench", Vector3.new(5, 0.4, 1.6), bench * CFrame.new(0, 1.4, 0), WOOD)
-	Parts.block(
+	copyModel(garden, "FlowerBed", spot, false)
+	-- Each tree is turned another way, so they do not look the same.
+	copyModel(
 		garden,
-		"BenchBack",
-		Vector3.new(5, 1.4, 0.3),
-		bench * CFrame.new(0, 2.5, 0.8),
-		WOOD
+		"Tree",
+		spot * CFrame.Angles(0, index * 1.9, 0) + Vector3.new(0, 0.2, 0),
+		true
 	)
-	for _, x in { -2, 2 } do
-		local leg = bench * CFrame.new(x, 0.6, 0)
-		Parts.block(garden, "BenchLeg", Vector3.new(0.4, 1.2, 1.4), leg, BARK)
-	end
+	hide(Parts.disc(garden, "TrunkWall", 1.8, 7, spot * CFrame.new(0, 3.5, 0), STONE))
+
+	-- A bench beside the round path, facing the fountain.
+	local bench = turn
+		* CFrame.Angles(0, math.rad(45), 0)
+		* CFrame.new(0, 0, BENCH_DISTANCE)
+		* CFrame.Angles(0, math.pi, 0)
+	copyModel(garden, "Bench", bench, true)
+	-- The back reaches the ground: players climb over ledges as if they were ladders.
+	local seat, back = Vector3.new(5.8, 1.6, 2.4), Vector3.new(5.8, 3.8, 0.4)
+	hide(Parts.block(garden, "BenchSeat", seat, bench * CFrame.new(0, 0.8, 0.2), STONE))
+	hide(Parts.block(garden, "BenchBack", back, bench * CFrame.new(0, 1.9, -1.05), STONE))
 end
 
 -- An invisible pad that faces the house on its side of the garden.
@@ -101,7 +112,7 @@ function GardenBuilder.build(parent: Instance): { SpawnLocation }
 	local spawns: { SpawnLocation } = {}
 	for index = 1, 4 do
 		local turn = CFrame.Angles(0, math.rad(90 * (index - 1)), 0)
-		buildCorner(garden, turn)
+		buildCorner(garden, index, turn)
 		spawns[index] = buildSpawn(garden, turn)
 	end
 	return spawns

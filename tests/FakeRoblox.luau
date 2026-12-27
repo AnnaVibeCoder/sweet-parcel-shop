@@ -68,7 +68,9 @@ function FakeRoblox.newLoader(services: { [string]: any }): (path: string) -> an
 		roblox.deserializeModel(fs.readFile(`assets/models/{file}`))[1].Parent = models
 	end
 
-	roblox.deserializeModel(fs.readFile("assets/Cottage.rbxm"))[1].Parent = storage
+	for _, name in { "Cottage", "Garden" } do
+		roblox.deserializeModel(fs.readFile(`assets/{name}.rbxm`))[1].Parent = storage
+	end
 
 	local all = table.clone(services)
 	all.ServerStorage = storage

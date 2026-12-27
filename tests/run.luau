@@ -468,11 +468,11 @@ test("the server runs a whole order and refuses other players", function()
 	local function inShop(x: number, z: number): any
 		return studio.origin * roblox.CFrame.new(x, 3, z)
 	end
-	-- Spawns in the garden, 12 studs from the middle, too far away to work.
+	-- Spawns in the garden, 18 studs from the middle, too far away to work.
 	local inGarden = player.RespawnLocation.CFrame
-	equal(math.round(inGarden.Position.Magnitude), 12)
+	equal(math.round(inGarden.Position.Magnitude), 18)
 	-- Straight ahead of the spawn is the middle of the house.
-	local ahead = (inGarden * roblox.CFrame.new(0, 0, -52)).Position - studio.origin.Position
+	local ahead = (inGarden * roblox.CFrame.new(0, 0, -46)).Position - studio.origin.Position
 	equal(math.round(ahead.Magnitude), 0)
 	position = inShop(0, 7)
 	equal(profiles.load(player), true)
@@ -1018,6 +1018,26 @@ test("the detailed roof and arches turn and change colour with the house", funct
 	equal(shell:FindFirstChild("ArchWall").Color, red)
 	-- The front faces the garden, so the window frames are nearer to it than the house is.
 	assert(shell:FindFirstChild("Trim").CFrame.X < 45, "the frames are on the wrong side")
+end)
+
+test("the garden's benches face the fountain, and trees stand on the lawn", function()
+	local parent = roblox.Instance.new("Folder")
+	FakeRoblox.newLoader({})("src/server/GardenBuilder").build(parent)
+	local benches, trees = 0, 0
+	for _, item in parent:FindFirstChild("Garden"):GetChildren() do
+		if item.Name == "BenchBack" then
+			benches += 1
+			-- The back is further from the middle than the seat is.
+			assert(item.CFrame.Position.Magnitude > 15, "a bench faces away from the fountain")
+		elseif item.Name == "Tree" then
+			trees += 1
+			local bark = item:FindFirstChild("bark")
+			local foot = bark.CFrame.Y - bark.Size.Y / 2
+			assert(foot > -0.3 and foot < 0.4, `a tree stands at {foot}`)
+		end
+	end
+	equal(benches, 4)
+	equal(trees, 4)
 end)
 
 test("guests do not see the button on someone else's pet perch", function()

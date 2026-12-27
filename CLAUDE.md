@@ -14,10 +14,11 @@ Update this map as folders are added:
 - `src/server/` -> `ServerScriptService` (authoritative game state, economy, validation, persistence)
 - `assets/models/` -> `ServerStorage.Models` (treats made in Blender; made by `tools/take-model.luau`, never by hand)
 - `assets/Cottage.rbxm` -> `ServerStorage.Cottage` (the cottage's detailed pieces, made the same way)
+- `assets/Garden.rbxm` -> `ServerStorage.Garden` (fountain, tree, bench and flower bed from `art/sculta/`)
 - `tools/` -> not synced to Roblox; run with Lune
 - `src/client/` -> `StarterPlayerScripts` / `StarterGui` (UI, cameras, input, prediction/cosmetics)
 - `src/shared/` -> `ReplicatedStorage` (pure modules, constants, types, network definitions)
-- `art/` -> not synced to Roblox; pictures to upload by hand, and Blender models in `art/blender/`
+- `art/` -> not synced to Roblox; pictures to upload by hand, Blender models in `art/blender/`, Sculta models in `art/sculta/`
 - `tests/` -> not synced to Roblox; run with `lune run tests/run`
 - `aftman.toml` / `rokit.toml` -> CLI toolchain versions
 
