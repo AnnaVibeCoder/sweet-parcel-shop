@@ -1,0 +1,60 @@
+# The garden's fountain. One unit is one stud; Z is up. It stands on z = 0 and is 10 studs wide.
+
+# A round outline with soft scallops, like a flower seen from above.
+def petals(r, z, wave, count, segs) = [((r + wave * cos(count * 2 * pi * i / segs)) * cos(2 * pi * i / segs), (r + wave * cos(count * 2 * pi * i / segs)) * sin(2 * pi * i / segs), z + wave * 0.5 * cos(count * 2 * pi * i / segs)) for i in range(segs)]
+def heart2d(s, segs=28) = [(s * 16 * sin(2 * pi * i / segs) ** 3 / 16, s * (13 * cos(2 * pi * i / segs) - 5 * cos(4 * pi * i / segs) - 2 * cos(6 * pi * i / segs) - cos(8 * pi * i / segs)) / 16) for i in range(segs)]
+
+stone = revolve([
+  (0, 0), (4.9, 0), (5.0, 0.12), (5.0, 0.3), (4.75, 0.42), (4.6, 0.55), (4.6, 1.05), (4.72, 1.18),
+  (4.95, 1.25), (5.05, 1.38), (5.05, 1.52), (4.95, 1.65), (4.4, 1.65), (4.28, 1.55), (4.2, 0.5), (0, 0.5)
+], segs=40)
+  | mat("stone", color=(0.97, 0.91, 0.87), roughness=0.75)
+
+column = revolve([
+  (0, 0.45), (1.35, 0.45), (1.35, 0.8), (1.1, 0.95), (0.75, 1.15), (0.55, 1.5), (0.5, 1.9), (0.62, 2.3),
+  (0.85, 2.6), (0.85, 2.8), (0.6, 2.95), (0.5, 3.1), (0.75, 3.25), (0, 3.25)
+], segs=20)
+  | mat("stone", color=(0.97, 0.91, 0.87), roughness=0.75)
+
+bowl = sheet([
+  petals(0.5, 3.1, 0, 10, 60), petals(1.3, 3.2, 0.02, 10, 60), petals(2.0, 3.42, 0.06, 10, 60),
+  petals(2.45, 3.75, 0.12, 10, 60), petals(2.7, 4.05, 0.2, 10, 60)
+], t=0.16, closed=true)
+  | mat("pink_stone", color=(0.98, 0.76, 0.84), roughness=0.6)
+
+top_column = revolve([
+  (0, 3.5), (0.75, 3.5), (0.75, 3.75), (0.45, 3.95), (0.32, 4.3), (0.32, 4.7), (0.5, 5.0), (0.3, 5.15), (0, 5.15)
+], segs=16)
+  | mat("stone", color=(0.97, 0.91, 0.87), roughness=0.75)
+
+top_bowl = sheet([
+  petals(0.3, 5.05, 0, 8, 48), petals(0.75, 5.12, 0.02, 8, 48), petals(1.12, 5.35, 0.05, 8, 48),
+  petals(1.36, 5.62, 0.11, 8, 48)
+], t=0.12, closed=true)
+  | mat("pink_stone", color=(0.98, 0.76, 0.84), roughness=0.6)
+
+def slab(s, t) = extrude2d(heart2d(s), -t, t, plane="xz")
+# Three slices make it round and puffy.
+_heart = union([slab(0.78, 0.1), slab(0.7, 0.2), slab(0.54, 0.27)])
+heart = _heart | move(0, 0, 6.5)
+  | mat("heart", color=(0.95, 0.42, 0.62), roughness=0.3)
+_small_heart = slab(0.3, 0.08) | mat("heart", color=(0.95, 0.42, 0.62), roughness=0.3)
+hearts = inst(_small_heart, at=[(4.62 * sin(pi * i / 6), -4.62 * cos(pi * i / 6), 0.8) for i in range(12)], rot=[(0, 0, 30 * i) for i in range(12)], name="small_heart")
+heart_foot = cyl(0.14, 0.7, segs=10, at=(0, 0, 5.55))
+  | mat("stone", color=(0.97, 0.91, 0.87), roughness=0.75)
+
+_ripple = [(0, 1.36), (0.9, 1.36), (1.2, 1.42), (1.5, 1.36), (2.3, 1.36), (2.6, 1.41), (2.9, 1.36), (4.3, 1.36), (4.3, 1.1), (0, 1.1)]
+water = revolve(_ripple, segs=40)
+  | mat("water", color=(0.45, 0.8, 0.95), roughness=0.1)
+bowl_water = cyl(2.35, 0.2, segs=32, at=(0, 0, 3.78))
+  | mat("water", color=(0.45, 0.8, 0.95), roughness=0.1)
+top_water = cyl(1.15, 0.12, segs=24, at=(0, 0, 5.46))
+  | mat("water", color=(0.45, 0.8, 0.95), roughness=0.1)
+
+# Streams that fall from the dips in one bowl to the next.
+_long = sweep(circle2d(0.13, segs=6), bezier([(2.2, 0, 3.86), (2.85, 0, 4.05), (3.3, 0, 3.1), (3.4, 0, 1.3)], segs=9))
+  | mat("water", color=(0.45, 0.8, 0.95), roughness=0.1)
+_short = sweep(circle2d(0.09, segs=6), bezier([(1.05, 0, 5.5), (1.4, 0, 5.68), (1.75, 0, 5.0), (1.8, 0, 3.8)], segs=8))
+  | mat("water", color=(0.45, 0.8, 0.95), roughness=0.1)
+streams = inst(_long, at=[(0, 0, 0) for i in range(10)], rot=[(0, 0, 36 * i + 18) for i in range(10)], name="stream")
+short_streams = inst(_short, at=[(0, 0, 0) for i in range(8)], rot=[(0, 0, 45 * i + 22.5) for i in range(8)], name="short_stream")

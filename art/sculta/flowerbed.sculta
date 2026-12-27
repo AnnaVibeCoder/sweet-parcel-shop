@@ -1,0 +1,32 @@
+# The round flower bed under a tree: 9 studs wide, on z = 0, with a hole in the flowers for the trunk.
+
+_stone = box(1.35, 0.62, 0.62) | bevel(all, 0.14, segs=2) | mat("stone", color=(0.97, 0.91, 0.87), roughness=0.8)
+edging = inst(_stone, at=[(4.1 * cos(2 * pi * i / 18), 4.1 * sin(2 * pi * i / 18), 0.27) for i in range(18)], rot=[(0, 0, 20 * i + 90) for i in range(18)], name="edging")
+soil = revolve([(0, 0), (3.95, 0), (3.95, 0.3), (2.5, 0.42), (0, 0.5)], segs=28) | mat("soil", color=(0.55, 0.4, 0.33), roughness=1)
+
+def ring(n, r, z, shift=0) = [(r * cos(2 * pi * (i + shift) / n), r * sin(2 * pi * (i + shift) / n), z) for i in range(n)]
+def turns(n, shift=0) = [(0, 0, 360 * (i + shift) / n) for i in range(n)]
+
+# Tulips: a stem with two leaves, and a cup with three points.
+_leaf = sweep(ellipse2d(0.05, 0.2, segs=6), bezier([(0.05, 0, 0), (0.3, 0, 0.4), (0.38, 0, 0.8), (0.62, 0, 1.05)], segs=5), scale_end=0.1)
+_stem = union([cyl(0.06, 1.5, segs=6, z0=0), _leaf, _leaf | rot(0, 0, 160) | scale(0.85, 0.85, 0.8)]) | mat("leaf", color=(0.41, 0.65, 0.41), roughness=0.8)
+def cup(r, z, wave) = [((r) * cos(2 * pi * i / 18), (r) * sin(2 * pi * i / 18), z + wave * cos(6 * pi * i / 18)) for i in range(18)]
+def tulip() = sheet([cup(0.08, 1.45, 0), cup(0.3, 1.52, 0), cup(0.38, 1.78, 0), cup(0.34, 2.05, 0.04), cup(0.27, 2.25, 0.13)], t=0.05, closed=true)
+_tulip_pink = tulip() | mat("petal_pink", color=(0.98, 0.5, 0.7), roughness=0.6)
+_tulip_yellow = tulip() | mat("petal_yellow", color=(1.0, 0.82, 0.42), roughness=0.6)
+tulip_stems = inst(_stem, at=ring(12, 2.95, 0.3), rot=turns(12, 0.3), name="tulip_stem")
+tulips_pink = inst(_tulip_pink, at=ring(6, 2.95, 0.3), rot=turns(6), name="tulip_pink")
+tulips_yellow = inst(_tulip_yellow, at=ring(6, 2.95, 0.3, 0.5), rot=turns(6, 0.5), name="tulip_yellow")
+
+# Daisies between them, lower and tilted outwards.
+_edge = [(0.36 * (1 + 0.3 * cos(2 * pi * i / 4)) * cos(2 * pi * i / 28), 0.36 * (1 + 0.3 * cos(2 * pi * i / 4)) * sin(2 * pi * i / 28)) for i in range(28)]
+_daisy = extrude2d(_edge, 0, 0.07) | mat("petal_white", color=(1.0, 0.97, 0.97), roughness=0.7)
+_middle = icosphere(0.15, subdiv=1) | scale(1, 1, 0.7) | move(0, 0, 0.08) | mat("petal_yellow", color=(1.0, 0.82, 0.42), roughness=0.6)
+_low_stem = cyl(0.045, 0.7, segs=5, z0=0) | mat("leaf", color=(0.41, 0.65, 0.41), roughness=0.8)
+daisies = inst(_daisy, at=ring(12, 3.55, 0.95, 0.5), rot=[(0, 32, 30 * (i + 0.5)) for i in range(12)], name="daisy")
+daisy_middles = inst(_middle, at=ring(12, 3.55, 0.95, 0.5), rot=[(0, 32, 30 * (i + 0.5)) for i in range(12)], name="daisy_middle")
+daisy_stems = inst(_low_stem, at=ring(12, 3.5, 0.28, 0.5), rot=turns(12), name="daisy_stem")
+
+# Soft green tufts that cover the soil.
+_tuft = icosphere(0.5, subdiv=1) | scale(1.1, 1.1, 0.6) | mat("leaf_light", color=(0.55, 0.77, 0.49), roughness=0.9)
+tufts = inst(_tuft, at=ring(12, 3.25, 0.32, 0.5) + ring(9, 2.2, 0.42), name="tuft")

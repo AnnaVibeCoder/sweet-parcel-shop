@@ -1,0 +1,27 @@
+# A garden bench, 6 studs wide, with curly iron ends and a heart in its back.
+# One unit is one stud; it stands on z = 0. You sit facing -y.
+
+def heart2d(s, segs=28) = [(s * 16 * sin(2 * pi * i / segs) ** 3 / 16, s * (13 * cos(2 * pi * i / segs) - 5 * cos(4 * pi * i / segs) - 2 * cos(6 * pi * i / segs) - cos(8 * pi * i / segs)) / 16) for i in range(segs)]
+
+_slat = box(5.6, 0.42, 0.16) | bevel(all, 0.04) | mat("wood", color=(0.93, 0.72, 0.5), roughness=0.7)
+seat = inst(_slat, at=[(0, -0.95, 1.55), (0, -0.47, 1.5), (0, 0.01, 1.48), (0, 0.49, 1.5)], rot=[(6, 0, 0), (3, 0, 0), (0, 0, 0), (-4, 0, 0)], name="seat_slat")
+
+# The back: one board with a wavy top and a heart cut out of it.
+_top = [(2.8 - 5.6 * i / 24, 3.55 + 0.35 * cos(pi * (2.8 - 5.6 * i / 24) / 2.8)) for i in range(25)]
+_back = extrude2d([(-2.8, 2.1), (2.8, 2.1)] + _top, -0.09, 0.09, plane="xz")
+  | cut(extrude2d([(x, z + 3.0) for (x, z) in heart2d(0.55)], -1, 1, plane="xz"))
+back = _back | rot(-12, 0, 0) | move(0, 0.36, 0.02)
+  | mat("wood", color=(0.93, 0.72, 0.5), roughness=0.7)
+rim = sweep(circle2d(0.13, segs=8), [(x, 0, z) for (x, z) in _top], cap="round") | rot(-12, 0, 0) | move(0, 0.36, 0.06)
+  | mat("iron", color=(1.0, 0.97, 0.96), roughness=0.4)
+
+# An iron end: front leg, arm with a curl, back leg.
+_leg = sweep(circle2d(0.13, segs=8), bezier([(0, -1.5, 0), (0, -0.7, 0.8), (0, -1.35, 1.3), (0, -1.2, 2.35)], segs=10), cap="round")
+# The arm ends in a curl that gets tighter.
+_curl_front = [(0, -1.45 - 0.42 * sin(a / 10) * (1 - a / 75), 2.0 + 0.42 * cos(a / 10) * (1 - a / 75)) for a in range(0, 48, 5)]
+_arm = sweep(circle2d(0.11, segs=8), [(0, 0.95, 2.75), (0, 0.3, 2.72), (0, -0.4, 2.6), (0, -1.0, 2.46)] + _curl_front, cap="round")
+_post = sweep(circle2d(0.14, segs=8), [(0, 1.45, 0), (0, 0.85, 1.0), (0, 0.72, 1.6), (0, 0.95, 2.75), (0, 1.15, 3.7)], cap="round")
+_bar = sweep(circle2d(0.12, segs=8), [(0, -1.2, 1.4), (0, -0.4, 1.36), (0, 0.75, 1.38)], cap="round")
+_curl = sweep(circle2d(0.08, segs=6), [(0, 0.75 * cos(a / 10) * (1 - a / 60) - 0.2, 0.84 + 0.5 * sin(a / 10) * (1 - a / 60)) for a in range(0, 52, 4)], cap="round")
+_end = union([_leg, _arm, _post, _bar, _curl]) | mat("iron", color=(1.0, 0.97, 0.96), roughness=0.4)
+ends = inst(_end, at=[(-2.75, 0, 0), (2.75, 0, 0)], rot=[(0, 0, 0), (0, 0, 0)], name="iron_end")

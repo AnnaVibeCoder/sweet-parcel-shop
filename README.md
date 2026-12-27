@@ -29,6 +29,9 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
 - Detailed models: the Blender scripts in `art/blender/`, one per model. How to run one is written at
   its top. `tools/take-model.luau` says how to get a model into the game. The finished ones are in
   `assets/models/`, and the cottage's tiles, frames and flowers in `assets/Cottage.rbxm`
+- Garden models: `art/sculta/`, made with Sculta (https://github.com/wrong-nebula/sculta). Draw one with
+  `sculta eval --scene --render tree.png --view quad tree.sculta`. Not in the game yet; `garden.png` shows
+  them together
 - Sounds: `src/client/Sounds.luau`
 
 ## Check it
