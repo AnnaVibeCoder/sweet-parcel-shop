@@ -715,7 +715,7 @@ test("the server runs a whole order and refuses other players", function()
 	player.Character.WaitForChild = function() end
 	player.CharacterAdded:Fire(player.Character) -- a new body gets the parcel again
 	assert(body:FindFirstChild("Carried"), "the parcel is lost with the old body")
-	local atMailbox = studio.origin * roblox.CFrame.new(5, 3, 34)
+	local atMailbox = studio.origin * roblox.CFrame.new(-4, 3, 41)
 	studio.mailbox.prompt.Triggered:Fire(player) -- from inside the shop
 	equal(order.stage, "Post")
 	position = atMailbox
@@ -1576,7 +1576,7 @@ test("hints point at the next thing to use, and at the right treat", function()
 	equal(goal.CFrame.X, studio.model:FindFirstChild("Doorway").CFrame.X)
 	root.CFrame = roblox.CFrame.new(0, 3, 30)
 	show(parcel, true, 3)
-	assert(math.abs(goal.CFrame.X - 7.7) < 0.1, "the path does not lead to the mailbox")
+	assert(math.abs(goal.CFrame.X + 8.2) < 0.1, "the path does not lead to the mailbox")
 	show(nil, false, 3) -- hints are off
 	equal(arrow.Enabled, false)
 	equal(path.Enabled, false)
@@ -1867,6 +1867,20 @@ test("the houses, their fences and the garden do not stand in each other", funct
 	end
 	equal(#houses, 4)
 	equal(#beds, 12 + 4 * 8) -- in the garden, and beside the houses
+	-- The mailbox stands beside the path, clear of the flowers and the gate.
+	local distance = load("src/server/GardenBuilder").HOUSE_DISTANCE
+	local yard = roblox.Instance.new("Folder")
+	local at = roblox.CFrame.new(0, 0, -distance)
+	local studio = load("src/server/StudioBuilder").build(at, 1, "Ann", yard)
+	local mailbox = studio.model:FindFirstChild("Mailbox"):FindFirstChild("ClickTarget")
+	local low, high = edges(mailbox)
+	assert(low.X > 5.5 or high.X < -5.5, "the mailbox is on the path")
+	for _, bed in beds do
+		assert(not overlap(mailbox, bed), "the mailbox is in a flower bed")
+	end
+	for _, part in studio.model:FindFirstChild("Fence"):GetChildren() do
+		assert(not overlap(mailbox, part), "the mailbox is in the fence")
+	end
 	for index, bed in beds do
 		local bottom = bed.CFrame.Y - bed.Size.Y / 2
 		assert(bottom > -0.5 and bottom < 0.1, `a flower bed lies at {bottom}`)

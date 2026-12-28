@@ -91,8 +91,9 @@ local SCOOP = CFrame.new(ROOM.halfWidth - 3, 0, 0.9) * TO_LEFT
 local PET_TOWER = CFrame.new(-14.5, 0, ROOM.halfDepth - 2.9) * CFrame.Angles(0, math.rad(180), 0)
 local DESK = CFrame.new(-ROOM.halfWidth, 0, HouseBuilder.SideWindows.middles[3]) * TO_RIGHT
 local JARS = CFrame.new(24.2, 0, 3 - ROOM.halfDepth) -- on the back wall, beside the shelves
--- In the front yard, beside the path, from the middle of the floor. Its front looks at the door.
-local MAILBOX = CFrame.new(7.7, 0, 34.5) * CFrame.Angles(0, math.rad(-150), 0)
+-- Just outside the gate, between the path and the flower bed, from the middle of the floor. Its
+-- front looks at the door.
+local MAILBOX = CFrame.new(-8.2, 0, 43) * CFrame.Angles(0, math.rad(150), 0)
 local PARCEL = CFrame.new(0, 3, -1) -- from the middle of the packing table; on its top
 
 local CREAM = Color3.fromRGB(255, 246, 232)
