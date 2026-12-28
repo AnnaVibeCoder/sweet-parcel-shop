@@ -390,7 +390,7 @@ end
 -- The real server modules, with a pretend player clicking through a whole order.
 test("the server runs a whole order and refuses other players", function()
 	local sent: { [string]: any } = {}
-	local nextId, opened = 0, 0
+	local nextId, opened, scoopsOpened = 0, 0, 0
 	local attributes: { [string]: any } = {}
 	local player: any = {
 		UserId = 1,
@@ -448,6 +448,7 @@ test("the server runs a whole order and refuses other players", function()
 			FireClient = function(_, _, payload: any)
 				sent[name] = payload
 				opened += if name == "BoardOpen" then 1 else 0
+				scoopsOpened += if name == "ScoopOpen" then 1 else 0
 			end,
 		}
 	end
@@ -499,8 +500,10 @@ test("the server runs a whole order and refuses other players", function()
 	press:Fire(player)
 	equal(opened, 2)
 	task.wait(0.6) -- the server limits how fast anyone can act
-	studio.jarClick.MouseClick:Fire(player) -- no order yet
+	orders.requestScoop(player) -- no order yet
 	equal(sent.OrderUpdate.order, nil)
+	studio.scoop.prompt.Triggered:Fire(player)
+	equal(scoopsOpened, 0)
 	orders.requestTake(player, "nonsense")
 	equal(sent.OrderUpdate.order, nil)
 	orders.requestTake(player, "order2")
@@ -514,14 +517,20 @@ test("the server runs a whole order and refuses other players", function()
 	orders.requestTake(player, "order1") -- one at a time
 	equal(sent.OrderUpdate.order.id, "order2")
 
-	studio.jarClick.MouseClick:Fire(other)
+	studio.scoop.prompt.Triggered:Fire(other)
+	studio.scoop.click.MouseClick:Fire(other)
+	equal(scoopsOpened, 0)
+	studio.scoop.prompt.Triggered:Fire(player)
+	equal(scoopsOpened, 1)
+	task.wait(0.6) -- the server limits how fast anyone can act
+	orders.requestScoop(other)
 	equal(sent.OrderUpdate.order.stage, "Scoop")
 	position = roblox.CFrame.new(500, 3, 0)
-	studio.jarClick.MouseClick:Fire(player)
+	orders.requestScoop(player)
 	equal(sent.OrderUpdate.order.stage, "Scoop")
 	position = inShop(0, 7)
 
-	studio.jarClick.MouseClick:Fire(player)
+	orders.requestScoop(player)
 	local order = sent.OrderUpdate.order
 	equal(order.stage, "Gather")
 	equal(#studio.tray:GetChildren(), 3)
@@ -769,19 +778,37 @@ test("the screens show orders and send the right requests", function()
 	end
 	local order = scooped({})
 	local taken
+	local app
+	local timesOff = 0
 	local boardView = load("src/client/BoardView").new(parent, function(id)
 		taken = id
+	end, function(name)
+		app = name
+	end, function()
+		timesOff += 1
 	end)
 	boardView.update({ order, OrderLogic.new("b", STARTERS, {}, lowest) })
 	equal(find("OrderBoard").Visible, false) -- waits for the computer
 	boardView.setOpen(true)
 	equal(find("OrderBoard").Visible, true)
 	equal(find("Offer3").Visible, false)
-	equal(find("Offer2"):FindFirstChild("Pay").Text, "Legendary · pays 5x")
+	equal(find("Offer2"):FindFirstChild("Rarity").Text, "Legendary")
+	equal(find("Offer2"):FindFirstChild("Pay").Text, "pays 5x")
+	equal(find("Badge").Text, "2")
+	find("PetApp").Activated:Fire()
+	equal(app, "Pet")
+	equal(find("OrderBoard").Visible, false)
+	equal(timesOff, 1)
+	boardView.setOpen(true)
+	find("Off").Activated:Fire()
+	equal(boardView.isOpen(), false)
+	boardView.setOpen(true)
 	find("Offer2"):FindFirstChild("Take").Activated:Fire()
 	equal(taken, "b")
 	boardView.update(nil)
 	equal(find("OrderBoard").Visible, false)
+	boardView.update(nil)
+	equal(timesOff, 3)
 
 	local taken2 = true
 	local chosenHouse
@@ -1027,6 +1054,59 @@ test("the screens show orders and send the right requests", function()
 	time += GameConfig.FreshSeconds + 1
 	shopView.tick()
 	equal(find("Intro").Text, "25% off! New finds in 4:59")
+end)
+
+test("stirring in circles fills the ring, and jumping about does not", function()
+	local Stir = require("../src/shared/Stir")
+	local progress, angle, steps = 0, 0, 0
+	while progress < 1 and steps < 1000 do
+		progress = Stir.move(progress, angle, angle + 0.2)
+		angle += 0.2
+		steps += 1
+	end
+	assert(angle > 2 * math.pi and angle < 5 * math.pi, `it took {angle} radians`)
+	assert(Stir.move(0, 0, math.pi) < 0.1, "one jump across the cup counted as stirring")
+	assert(Stir.move(0, 0.1, -0.1) > 0, "the other way round does not count")
+	-- From just under half a circle to just over it is a small step.
+	assert(math.abs(Stir.between(3.1, -3.1)) < 0.1, "the angle jumps on the left of the cup")
+	equal(Stir.move(1, 0, 1), 1)
+	equal(Stir.hold(0.9, 10), 1)
+end)
+
+test("the cup holds only colors the player can scoop, and beads land in the tray", function()
+	local load = FakeRoblox.newLoader({ Workspace = roblox.Instance.new("Folder") })
+	local parent = roblox.Instance.new("Folder")
+	local builder = load("src/server/StudioBuilder")
+	local studio = builder.build(roblox.CFrame.new(5, 0, 9), 1, "Ann", parent)
+	local layout = load("src/shared/ScoopLayout")
+	local function colorCount(owned: any): number
+		builder.showShelves(studio, owned)
+		local seen, count = {}, 0
+		for _, bead in studio.scoop.beads do
+			local key = tostring(bead.Color)
+			count += if seen[key] then 0 else 1
+			seen[key] = true
+		end
+		return count
+	end
+	equal(colorCount({}), 3)
+	equal(colorCount({ Donut = true }), 4)
+	local most = GameConfig.BaseOrderSize + 3
+	for index = 1, most do
+		local offset = layout.trayBead(index) - layout.TRAY
+		assert(math.abs(offset.X) < 1.8 and math.abs(offset.Z) < 0.95, `bead {index} misses`)
+	end
+	-- Nothing of the station or the desk reaches through a wall or up to the ceiling.
+	local room = load("src/server/HouseBuilder").Room
+	for _, name in { "ScoopStation", "Cup", "Desk", "Computer" } do
+		for _, part in studio.model:FindFirstChild(name):GetDescendants() do
+			if part:IsA("BasePart") then
+				local at = studio.origin:PointToObjectSpace(part.CFrame.Position)
+				local isIn = math.abs(at.X) < room.halfWidth and math.abs(at.Z) < room.halfDepth
+				assert(isIn and at.Y > 0 and at.Y < 14, `{name}'s {part.Name} is at {at}`)
+			end
+		end
+	end
 end)
 
 test("detailed treats stand where they are put and never catch clicks", function()
@@ -1284,13 +1364,15 @@ test("only the owner sees the E buttons in a shop", function()
 	studio.model:SetAttribute("Slot", 1)
 	studio.model:SetAttribute("OwnerId", 7)
 	local street = load("src/client/Street")
-	street.showPrompts(8, false)
+	street.showPrompts(8, nil)
 	equal(studio.petPrompt.Enabled, false)
 	equal(studio.computer.prompt.Enabled, false)
-	street.showPrompts(7, false)
+	street.showPrompts(7, nil)
 	equal(studio.petPrompt.Enabled, true)
 	equal(studio.computer.prompt.Enabled, true)
-	street.showPrompts(7, true) -- packing
+	equal(studio.scoop.prompt.Enabled, false)
+	street.showPrompts(7, "Scoop")
+	equal(studio.scoop.prompt.Enabled, true)
 	equal(studio.petPrompt.Enabled, true)
 	equal(studio.computer.prompt.Enabled, false)
 end)

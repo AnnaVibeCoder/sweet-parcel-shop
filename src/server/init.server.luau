@@ -56,7 +56,7 @@ Net.getRemote("HouseRequest").OnServerEvent:Connect(function(player: Player, pay
 	end
 end)
 
--- Take, swap and label requests are rate limited inside OrderService, together with clicks.
+-- Take, scoop, swap and label requests are rate limited inside OrderService, together with clicks.
 Net.getRemote("SwapRequest").OnServerEvent:Connect(function(player: Player, payload: unknown)
 	local index = Net.parseSwap(payload)
 	if index then
@@ -92,6 +92,10 @@ Net.getRemote("TakeRequest").OnServerEvent:Connect(function(player: Player, payl
 	if id then
 		OrderService.requestTake(player, id)
 	end
+end)
+
+Net.getRemote("ScoopRequest").OnServerEvent:Connect(function(player: Player)
+	OrderService.requestScoop(player)
 end)
 
 -- PetService limits these itself.

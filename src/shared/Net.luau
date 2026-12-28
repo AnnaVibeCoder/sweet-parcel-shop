@@ -10,11 +10,13 @@ export type RemoteName =
 	| "BuyRequest"
 	| "EquipRequest"
 	| "TakeRequest"
+	| "ScoopRequest"
 	| "ClaimRequest"
 	| "RollRequest"
 	| "PetRequest"
 	| "OrderUpdate"
 	| "BoardOpen"
+	| "ScoopOpen"
 	| "PetOpen"
 	| "ProfileUpdate"
 	| "Notice"
@@ -26,11 +28,13 @@ local REMOTE_NAMES: { RemoteName } = {
 	"BuyRequest",
 	"EquipRequest",
 	"TakeRequest",
+	"ScoopRequest", -- carries nothing
 	"ClaimRequest", -- carries nothing
 	"RollRequest", -- carries nothing
 	"PetRequest",
 	"OrderUpdate",
 	"BoardOpen", -- the player used their computer
+	"ScoopOpen", -- the player used their cup of beads
 	"PetOpen", -- the player pressed E at their pet bed
 	"ProfileUpdate",
 	"Notice",

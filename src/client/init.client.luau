@@ -12,7 +12,9 @@ local Stock = require(ReplicatedStorage.Shared.Stock)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local BoardView = require(script.BoardView)
+local CloseUp = require(script.CloseUp)
 local CollectionView = require(script.CollectionView)
+local ComputerClock = require(script.ComputerClock)
 local DailyView = require(script.DailyView)
 local HouseCamera = require(script.HouseCamera)
 local HouseView = require(script.HouseView)
@@ -22,6 +24,7 @@ local OrderView = require(script.OrderView)
 local PetMotion = require(script.PetMotion)
 local PetView = require(script.PetView)
 local RoomLight = require(script.RoomLight)
+local ScoopView = require(script.ScoopView)
 local ShopView = require(script.ShopView)
 local Sounds = require(script.Sounds)
 local StationHighlight = require(script.StationHighlight)
@@ -31,6 +34,7 @@ local Widgets = require(script.Widgets)
 
 local DESIGN_HEIGHT = 640
 local DESIGN_WIDTH = 1100
+local COMPUTER_SECONDS = 0.45 -- the camera flies to the computer before its screen opens
 
 local player = Players.LocalPlayer
 
@@ -44,8 +48,38 @@ local function serverTime(): number
 	return Workspace:GetServerTimeNow()
 end
 
-local boardView = BoardView.new(gui, function(orderId: string)
+-- These two cover everything, also behind Roblox's own buttons.
+local function newCover(name: string): ScreenGui
+	local cover = Instance.new("ScreenGui")
+	cover.Name = name
+	cover.ResetOnSpawn = false
+	cover.IgnoreGuiInset = true
+	cover.DisplayOrder = 5
+	cover.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	cover.Parent = gui.Parent
+	return cover
+end
+
+local openPet: () -> ()
+local openCollection: () -> ()
+local computerOpenings = 0 -- so that leaving also stops one that is on its way
+local function onComputerOff()
+	computerOpenings += 1
+	CloseUp.stop()
+end
+local boardView = BoardView.new(newCover("ComputerScreen"), function(orderId: string)
 	Net.getRemote("TakeRequest"):FireServer(orderId)
+end, function(app: BoardView.App)
+	if app == "Pet" then
+		openPet()
+	else
+		openCollection()
+	end
+end, onComputerOff)
+local scoopView = ScoopView.new(newCover("ScoopScreen"), function()
+	Net.getRemote("ScoopRequest"):FireServer()
+end, function()
+	gui.Enabled = true
 end)
 local dailyView = DailyView.new(gui, serverTime, function()
 	Net.getRemote("ClaimRequest"):FireServer()
@@ -55,7 +89,6 @@ local orderView = OrderView.new(gui, function(index: number)
 end, function(address: string)
 	Net.getRemote("LabelRequest"):FireServer(address)
 end)
-local openPet: () -> ()
 local shopView = ShopView.new(gui, serverTime, function(request: Types.BuyRequest)
 	Net.getRemote("BuyRequest"):FireServer(request)
 end, function(styleKey: string)
@@ -91,11 +124,11 @@ local SHOP_TABS: { [string]: ShopView.Tab } =
 	{ Shop = "Fresh", Style = "Packing", Upgrades = "Upgrades" }
 local menuView: MenuView.MenuView
 local function openItem(item: MenuView.Item)
-	if not hasHouse then
+	if not hasHouse or scoopView.isOpen() then
 		return
 	end
 	local tab = SHOP_TABS[item]
-	local openCollection = item == "Collection" and not collectionView.isOpen()
+	local showCollection = item == "Collection" and not collectionView.isOpen()
 	local openRewards = item == "Rewards" and not dailyView.isOpen()
 	local isClosingShop = item == "Shop" and shopView.currentTab() ~= nil
 	if tab and shopView.currentTab() ~= tab and not isClosingShop then
@@ -105,7 +138,7 @@ local function openItem(item: MenuView.Item)
 	end
 	boardView.setOpen(false)
 	petView.setOpen(false)
-	collectionView.setOpen(openCollection)
+	collectionView.setOpen(showCollection)
 	dailyView.setOpen(openRewards)
 	if item == "Shop" then
 		seenStock = Stock.period(serverTime())
@@ -113,6 +146,9 @@ local function openItem(item: MenuView.Item)
 	end
 end
 menuView = MenuView.new(gui, openItem)
+function openCollection()
+	openItem("Collection")
+end
 
 UserInputService.InputBegan:Connect(function(input: InputObject, isTaken: boolean)
 	local item = MenuView.Keys[input.KeyCode.Name]
@@ -130,7 +166,7 @@ local function refreshBadges()
 	menuView.setNew("Shop", hasFresh and Stock.period(serverTime()) ~= seenStock)
 	menuView.setNew("Rewards", dailyView.isReady())
 end
-local highlightStation = StationHighlight.new(player.UserId)
+local highlightStation = StationHighlight.new(player.UserId, gui.Parent :: Instance)
 
 local function fitScreen()
 	local size = gui.AbsoluteSize
@@ -169,13 +205,17 @@ local function checkHouse()
 end
 
 local stage: Types.Stage? = nil
+local function showStage()
+	highlightStation(stage, scoopView.isOpen())
+	Street.showPrompts(player.UserId, stage)
+end
 Net.getRemote("OrderUpdate").OnClientEvent:Connect(function(state: Types.OrderUpdate)
 	orderView.update(state)
 	boardView.update(state.board)
 	menuView.setStreak(state.streak)
 	stage = if state.order then state.order.stage else nil
-	highlightStation(stage)
-	Street.showPrompts(player.UserId, stage ~= nil)
+	scoopView.update(state.order)
+	showStage()
 	checkHouse()
 end)
 
@@ -184,7 +224,38 @@ Net.getRemote("BoardOpen").OnClientEvent:Connect(function()
 	collectionView.setOpen(false)
 	dailyView.setOpen(false)
 	petView.setOpen(false)
-	boardView.setOpen(true)
+	local house = Street.ownedBy(player.UserId)
+	local display = house and house:FindFirstChild("Display", true)
+	if boardView.isOpen() or not display or not display:IsA("BasePart") then
+		return
+	end
+	computerOpenings += 1
+	local mine = computerOpenings
+	CloseUp.show(display.CFrame * CFrame.new(0, 0, 3.4))
+	task.delay(COMPUTER_SECONDS, function()
+		if mine ~= computerOpenings then
+			return
+		end
+		if stage then -- an order was taken in the meantime
+			onComputerOff()
+		else
+			boardView.tick()
+			boardView.setOpen(true)
+		end
+	end)
+end)
+
+Net.getRemote("ScoopOpen").OnClientEvent:Connect(function()
+	local house = Street.ownedBy(player.UserId)
+	if house and stage == "Scoop" and not scoopView.isOpen() then
+		shopView.close()
+		collectionView.setOpen(false)
+		dailyView.setOpen(false)
+		petView.setOpen(false)
+		scoopView.open(house)
+		gui.Enabled = not scoopView.isOpen()
+		showStage()
+	end
 end)
 
 Net.getRemote("PetOpen").OnClientEvent:Connect(openPet)
@@ -199,6 +270,7 @@ Net.getRemote("ProfileUpdate").OnClientEvent:Connect(function(profile: Types.Pro
 	collectionView.update(profile)
 	petView.update(profile)
 	menuView.update(profile)
+	boardView.setCoins(profile.coins)
 	refreshBadges()
 	RoomLight.show(profile.equipped)
 end)
@@ -214,7 +286,8 @@ while true do
 	dailyView.tick()
 	petView.tick()
 	checkHouse()
-	Street.showPrompts(player.UserId, stage ~= nil)
-	highlightStation(stage)
+	boardView.tick()
+	ComputerClock.tick()
+	showStage()
 	refreshBadges()
 end

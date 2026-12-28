@@ -1,7 +1,10 @@
 --!strict
 -- Finds the houses around the garden, by the attributes StudioService gives them.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+
+local Types = require(ReplicatedStorage.Shared.Types)
 
 local Street = {}
 
@@ -38,9 +41,9 @@ function Street.isFree(slot: number): boolean
 	return house ~= nil and house:GetAttribute("OwnerId") == nil
 end
 
--- Only the owner sees the E buttons on the pet perch and the computer; guests cannot use them
--- anyway. The computer's is away while its owner packs, as there is nothing to pick then.
-function Street.showPrompts(userId: number, isPacking: boolean)
+-- Only the owner sees the E buttons in a shop; guests cannot use them anyway. The computer's
+-- is there between orders, and the one at the cup of beads when it is time to scoop.
+function Street.showPrompts(userId: number, stage: Types.Stage?)
 	for _, house in Street.houses() do
 		local isMine = house:GetAttribute("OwnerId") == userId
 		local function show(name: string, isWanted: boolean)
@@ -51,7 +54,8 @@ function Street.showPrompts(userId: number, isPacking: boolean)
 			end
 		end
 		show("Perch", true)
-		show("Computer", not isPacking)
+		show("Computer", stage == nil)
+		show("Cup", stage == "Scoop")
 	end
 end
 

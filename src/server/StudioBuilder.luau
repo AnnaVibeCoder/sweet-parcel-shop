@@ -1,6 +1,6 @@
 --!strict
 -- Builds one player's shop and redraws the parts of it that change during an order.
--- The open front faces +Z. The client finds Computer, Jar, Shelves and Parcel by name to highlight them.
+-- The open front faces +Z. The client finds Computer, Cup, Shelves and Parcel by name to highlight them.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,6 +13,8 @@ local HouseBuilder = require(script.Parent.HouseBuilder)
 local InteriorBuilder = require(script.Parent.InteriorBuilder)
 local Parts = require(script.Parent.Parts)
 local PerchBuilder = require(script.Parent.PerchBuilder)
+local ScoopBuilder = require(script.Parent.ScoopBuilder)
+local ScoopLayout = require(ReplicatedStorage.Shared.ScoopLayout)
 local Styles = require(ReplicatedStorage.Shared.Config.Styles)
 local Sweets = require(ReplicatedStorage.Shared.Config.Sweets)
 local Tags = require(ReplicatedStorage.Shared.Tags)
@@ -35,7 +37,7 @@ export type Studio = {
 	slot: number, -- which of the houses it is in
 	house: HouseBuilder.House,
 	computer: ComputerBuilder.Computer,
-	jarClick: ClickDetector,
+	scoop: ScoopBuilder.Station,
 	parcelClick: ClickDetector,
 	parcel: Model,
 	shelves: { [string]: Shelf },
@@ -51,11 +53,16 @@ local CLICK_DISTANCE = 40
 local SHELVES_BACK = 14 -- how far the back of the shelves is behind the middle of the stations
 -- Where each helper stands: free corners of the counters, in the order of Helpers.List.
 local HELPER_SPOTS =
-	{ Vector3.new(3.4, 3, 0.7), Vector3.new(10.7, 3, 0.7), Vector3.new(-7, 3, 0.8) }
+	{ Vector3.new(-4.6, 3, 0.7), Vector3.new(4.6, 3, 0.7), Vector3.new(-4.9, 3, -1.9) }
 local SIGN_COIN = 43 -- pixels, on signs 45 pixels high
-local GRID_COLUMNS = 3 -- candies on the tray and treats in the box
+local GRID_COLUMNS = 3 -- treats in the box
+-- Both stand against a wall: the desk under the middle window on the right, from the middle of
+-- the floor, and the beads in the back corner beside the shelves, from the stations.
+local DESK = CFrame.new(HouseBuilder.Room.halfWidth, 0, HouseBuilder.SideWindows.middles[2])
+	* CFrame.Angles(0, math.rad(-90), 0)
+local SCOOP = CFrame.new(24.2, 0, 3 - SHELVES_BACK)
+local PARCEL = CFrame.new(0, 3, -1) -- from the stations; the middle of the packing table's top
 
-local PINK = Color3.fromRGB(255, 205, 220)
 local CREAM = Color3.fromRGB(255, 246, 232)
 local WOOD = Color3.fromRGB(226, 184, 140)
 local MINT = Color3.fromRGB(190, 232, 214)
@@ -107,46 +114,10 @@ local function buildShelves(model: Model, origin: CFrame): { [string]: Shelf }
 	return shelves
 end
 
-local function buildJar(model: Model, origin: CFrame): (ClickDetector, Folder)
-	block(model, "JarCounter", Vector3.new(11, 3, 5), origin * CFrame.new(-7, 1.5, -1), PINK)
-	local jar = group("Jar", "Model", model)
-	local center = origin * CFrame.new(-9.7, 5, -1)
-	local glass = block(
-		jar,
-		"Glass",
-		Vector3.new(4, 4, 4),
-		center * CFrame.Angles(0, 0, math.rad(90)),
-		Color3.fromRGB(225, 245, 255)
-	)
-	glass.Shape = Enum.PartType.Cylinder
-	glass.Transparency = 0.7
-	for index = 1, 24 do
-		local sweet = Sweets.List[(index - 1) % #Sweets.List + 1]
-		local angle = index * 2.4
-		local radius = 0.35 + 0.95 * ((index * 7) % 10) / 10
-		local ball = block(
-			jar,
-			"Candy",
-			Vector3.new(0.9, 0.9, 0.9),
-			center
-				* CFrame.new(
-					math.cos(angle) * radius,
-					-1.5 + ((index - 1) // 6) * 0.65,
-					math.sin(angle) * radius
-				),
-			ItemModels.candyColor(sweet.key)
-		)
-		ball.Shape = Enum.PartType.Ball
-		ball.CanCollide = false
-	end
-	block(model, "TrayBase", Vector3.new(4.6, 0.2, 3.4), origin * CFrame.new(-4.2, 3.1, -1), CREAM)
-	return clickTarget(jar, Vector3.new(4, 4, 4), center), group("Tray", "Folder", model)
-end
-
 local function buildParcel(model: Model, origin: CFrame): (ClickDetector, Model, Folder)
-	block(model, "PackingTable", Vector3.new(9, 3, 5), origin * CFrame.new(7, 1.5, -1), MINT)
+	block(model, "PackingTable", Vector3.new(13, 3, 5), origin * CFrame.new(0, 1.5, -1), MINT)
 	local parcel = group("Parcel", "Model", model)
-	local base = origin * CFrame.new(7, 3, -1)
+	local base = origin * PARCEL
 	block(parcel, "Bottom", Vector3.new(5.4, 0.2, 3.8), base * CFrame.new(0, 0.1, 0), KRAFT)
 	for _, side in { -1, 1 } do
 		local z = base * CFrame.new(0, 0.55, side * 1.8)
@@ -188,9 +159,8 @@ function StudioBuilder.build(
 	local house = HouseBuilder.build(model, origin, ownerSign, StudioBuilder.houseColors(slot, {}))
 	local stations = origin * CFrame.new(0, 0, SHELVES_BACK - HouseBuilder.Room.halfDepth)
 	local shelves = buildShelves(model, stations)
-	block(model, "Desk", Vector3.new(8, 3, 5), stations * CFrame.new(16.4, 1.5, -1), WOOD)
-	local computer = ComputerBuilder.build(model, stations * CFrame.new(16.4, 3.02, -1))
-	local jarClick, tray = buildJar(model, stations)
+	local computer = ComputerBuilder.build(model, origin * DESK)
+	local scoop = ScoopBuilder.build(model, stations * SCOOP)
 	local parcelClick, parcel, contents = buildParcel(model, stations)
 	InteriorBuilder.build(model, origin, stations, house)
 	HouseBuilder.paint(house, StudioBuilder.houseColors(slot, {})) -- the decorations too
@@ -204,11 +174,11 @@ function StudioBuilder.build(
 		slot = slot,
 		house = house,
 		computer = computer,
-		jarClick = jarClick,
+		scoop = scoop,
 		parcelClick = parcelClick,
 		parcel = parcel,
 		shelves = shelves,
-		tray = tray,
+		tray = group("Tray", "Folder", model),
 		contents = contents,
 		helpers = group("Helpers", "Folder", model),
 		petPrompt = petPrompt,
@@ -254,6 +224,7 @@ function StudioBuilder.showPet(studio: Studio, look: string, name: string, order
 end
 
 function StudioBuilder.showShelves(studio: Studio, owned: { [string]: boolean })
+	ScoopBuilder.showColors(studio.scoop, owned)
 	for _, sweet in Sweets.List do
 		local shelf = studio.shelves[sweet.key]
 		local unlocked = Sweets.isUnlocked(sweet, owned)
@@ -279,11 +250,9 @@ local function drawTray(studio: Studio, order: Types.Order)
 	studio.tray:ClearAllChildren()
 	for index, candy in order.candies do
 		if not candy.packed then
-			local at = studio.stations
-				* CFrame.new(-4.2, 3.7, -1)
-				* CFrame.new(gridOffset(index, 1.3))
+			local at = studio.scoop.origin * CFrame.new(ScoopLayout.trayBead(index))
 			local color = ItemModels.candyColor(candy.key)
-			local ball = block(studio.tray, "Candy", Vector3.one, at, color)
+			local ball = block(studio.tray, "Bead", Vector3.one * ScoopLayout.BEAD, at, color)
 			ball.Shape = Enum.PartType.Ball
 			ball.CanCollide = false
 			ball.CanQuery = false -- never in the way of the shelves behind
@@ -306,7 +275,7 @@ end
 
 local function drawContents(studio: Studio, order: Types.Order, look: Look)
 	local contents = studio.contents
-	local base = studio.stations * CFrame.new(7, 3, -1)
+	local base = studio.stations * PARCEL
 	contents:ClearAllChildren()
 	paintBox(studio, look)
 
@@ -349,12 +318,14 @@ local function screenText(board: { Types.Order }): string
 			end
 		end
 	end
-	return `{#board} new orders`
+	return `{#board} new orders waiting`
 end
 
 -- Between orders: an empty tray, an open, empty box, and orders waiting on the computer.
 function StudioBuilder.showEmpty(studio: Studio, board: { Types.Order }, look: Look)
 	studio.computer.screen.Text = screenText(board)
+	studio.computer.count.Text = tostring(#board)
+	studio.computer.bubble.Enabled = #board > 0
 	studio.tray:ClearAllChildren()
 	studio.contents:ClearAllChildren()
 	paintBox(studio, look)
@@ -362,6 +333,7 @@ end
 
 function StudioBuilder.showOrder(studio: Studio, order: Types.Order, look: Look)
 	studio.computer.screen.Text = "Packing..."
+	studio.computer.bubble.Enabled = false
 	drawTray(studio, order)
 	drawContents(studio, order, look)
 end

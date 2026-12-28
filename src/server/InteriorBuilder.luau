@@ -27,7 +27,6 @@ local WOOD = Color3.fromRGB(226, 184, 140)
 local SEAM = Color3.fromRGB(208, 164, 122)
 local GOLD = Color3.fromRGB(235, 190, 110)
 local GLOW = Color3.fromRGB(235, 200, 145) -- Neon looks brighter than its colour
-local SKY = Color3.fromRGB(196, 228, 250)
 local LEAF = Color3.fromRGB(105, 165, 105)
 local LEAF_LIGHT = Color3.fromRGB(140, 195, 125)
 local BLOOM = Color3.fromRGB(250, 165, 195)
@@ -378,36 +377,6 @@ local function buildWallSign(kit: Kit)
 	stroke.Parent = label
 end
 
--- A tall cabinet with jars of sweets, behind the computer.
-local function buildCabinet(kit: Kit, x: number)
-	local base = CFrame.new(x, 0, BACK + 1.3)
-	kit.solid("Cabinet", Vector3.new(6.4, 2.8, 2.4), base * CFrame.new(0, 1.4, 0), WHITE)
-	kit.add("CabinetBack", Vector3.new(6.4, 8.4, 0.3), base * CFrame.new(0, 7, -1), CREAM)
-	for _, side in { -1, 1 } do
-		local post = base * CFrame.new(side * 3.05, 7, 0)
-		kit.add("CabinetSide", Vector3.new(0.3, 8.4, 2.2), post, WHITE)
-		local door = base * CFrame.new(side * 1.5, 1.4, 1.22)
-		kit.roof(kit.add("CabinetDoor", Vector3.new(2.7, 2.2, 0.1), door, PINK), 1.1)
-		kit.ball("Handle", 0.35, door * CFrame.new(side * -1.05, 0, 0.12), GOLD)
-	end
-	kit.roof(
-		kit.add("CabinetTop", Vector3.new(7, 0.5, 2.8), base * CFrame.new(0, 11.4, 0), PINK),
-		1.1
-	)
-	local colors = { BLOOM, MINT, SKY, GLOW, PINK }
-	for row = 0, 2 do
-		local y = 2.9 + row * 2.8
-		kit.add("CabinetShelf", Vector3.new(6, 0.2, 2.1), base * CFrame.new(0, y, 0), WHITE)
-		for index = -1, 1 do
-			local jar = base * CFrame.new(index * 1.9, y + 0.8, 0.2)
-			local color = colors[(row * 2 + index + 1) % #colors + 1]
-			kit.disc("Jar", 1.3, 1.4, jar, color)
-			kit.disc("JarLabel", 1.34, 0.5, jar, WHITE)
-			kit.disc("JarLid", 1.1, 0.3, jar * CFrame.new(0, 0.8, 0), GOLD)
-		end
-	end
-end
-
 -- Around the pet's perch: a rug, a bowl and a ball.
 local function buildPetCorner(kit: Kit)
 	local middle = CFrame.new(-22.2, 0, -0.4)
@@ -547,13 +516,8 @@ function InteriorBuilder.build(
 
 	buildShelfWall(stations)
 	buildWallSign(stations)
-	dressCounter(stations, -7, 11, -3.5, 1.5)
-	dressCounter(stations, 7, 9, -3.5, 1.5)
-	dressCounter(stations, 16.4, 8, -3.5, 1.5)
+	dressCounter(stations, 0, 13, -3.5, 1.5)
 	buildBeam(stations, LAMP_BEAM, { -12, 12 }, 8)
-	for _, x in { 20.6, 27.1 } do
-		buildCabinet(stations, x)
-	end
 	buildPetCorner(stations)
 
 	buildSurfaces(room)

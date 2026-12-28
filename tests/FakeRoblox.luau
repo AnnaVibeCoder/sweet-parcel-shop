@@ -101,6 +101,7 @@ function FakeRoblox.newLoader(services: { [string]: any }): (path: string) -> an
 	for _, name in
 		{
 			"ColorSequence",
+			"ColorSequenceKeypoint",
 			"NumberRange",
 			"NumberSequence",
 			"Instance",

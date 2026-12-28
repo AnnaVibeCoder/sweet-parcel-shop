@@ -1,5 +1,5 @@
 --!strict
--- The order card: who it is for, what to do next, and the scooped candies.
+-- The order card: who it is for, what to do next, and the scooped beads.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -11,7 +11,7 @@ local Widgets = require(script.Parent.Widgets)
 export type OrderView = { update: (Types.OrderUpdate) -> () }
 
 local INSTRUCTIONS: { [Types.Stage]: string } = {
-	Scoop = "Click the candy jar to scoop.",
+	Scoop = "Press E at the big cup of beads.",
 	Gather = "Click the matching treats on the shelves.",
 	Tissue = "Click the box to tuck in the tissue.",
 	Tape = "Click the box to tape it shut.",

@@ -1,6 +1,6 @@
 --!strict
--- Runs each player's current order in their own shop. Clicks on the jar, shelves and box,
--- and E at the computer, arrive on the server by themselves; everything else through checked remotes.
+-- Runs each player's current order in their own shop. Clicks on the shelves and box,
+-- and E at the computer and the cup of beads, arrive on the server by themselves; everything else through checked remotes.
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -106,10 +106,27 @@ local function act(player: Player, action: Action)
 	action(session, session.order, Sweets.unlockedKeys(profile.sweets), profile.levels)
 end
 
-local function scoop(player: Player)
+-- Shows the cup close up. The player stirs it there, and then asks for the beads.
+local function useCup(player: Player)
+	local session = sessions[player]
+	if not session or not limiter.allow(player, os.clock()) then
+		return
+	end
+	if not isInOwnShop(player, session) then
+		notify(player, "Info", "Step inside your shop first!")
+	elseif not session.order then
+		notify(player, "Info", "Take an order at the computer first!")
+	elseif session.order.stage ~= "Scoop" then
+		notify(player, "Info", "You already have your beads!")
+	else
+		Net.getRemote("ScoopOpen"):FireClient(player)
+	end
+end
+
+function OrderService.requestScoop(player: Player)
 	act(player, function(session, order, unlocked, levels)
 		if OrderLogic.scoop(order, unlocked, levels, roll) == "Ok" then
-			notify(player, "Scoop", "Candies scooped! Pick the matching treats.")
+			notify(player, "Scoop", "Beads scooped! Pick the matching treats.")
 			show(player, session)
 		end
 	end)
@@ -228,13 +245,19 @@ function OrderService.addPlayer(player: Player, studio: StudioBuilder.Studio)
 			end
 		end)
 	end
-	onOwnerClick(studio.computer.click, useComputer)
-	studio.computer.prompt.Triggered:Connect(function(visitor: Player)
-		if visitor == player then
-			useComputer(player)
-		end
-	end)
-	onOwnerClick(studio.jarClick, scoop)
+	for _, station in
+		{
+			{ click = studio.computer.click, prompt = studio.computer.prompt, use = useComputer },
+			{ click = studio.scoop.click, prompt = studio.scoop.prompt, use = useCup },
+		}
+	do
+		onOwnerClick(station.click, station.use)
+		station.prompt.Triggered:Connect(function(visitor: Player)
+			if visitor == player then
+				station.use(player)
+			end
+		end)
+	end
 	onOwnerClick(studio.parcelClick, wrap)
 	for key, shelf in studio.shelves do
 		onOwnerClick(shelf.click, function()
