@@ -1,5 +1,5 @@
 --!strict
--- The pet perch: opening it with E, rolling a look, and choosing which look to keep.
+-- The player's pet: opening its screen with E, rolling a look, and choosing which look to keep.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -26,18 +26,10 @@ local function notify(player: Player, kind: Types.NoticeKind, text: string)
 	Net.getRemote("Notice"):FireClient(player, notice)
 end
 
--- Every request goes through here: rate limited, and only next to the player's own bed.
-local function canUseBed(player: Player): boolean
-	local studio, character = studios[player], player.Character
-	if not studio or not character or not limiter.allow(player, os.clock()) then
-		return false
-	end
-	local offset = character:GetPivot().Position - studio.petHome.Position
-	if offset.Magnitude > GameConfig.PetBedDistance then
-		notify(player, "Info", "Go back to the pet bed first!")
-		return false
-	end
-	return true
+-- Every request goes through here: rate limited, and only for players with a shop. The screen
+-- also opens from the shop menu and from the walking pet, so it does not matter where they are.
+local function canUsePet(player: Player): boolean
+	return studios[player] ~= nil and limiter.allow(player, os.clock())
 end
 
 -- Redraws the pet. Does nothing once the player has left.
@@ -67,7 +59,7 @@ end
 -- Uses the free roll if it is ready, and otherwise offers to buy one. Yields.
 function PetService.requestRoll(player: Player, now: number)
 	local profile = ProfileService.get(player)
-	if not profile or not canUseBed(player) then
+	if not profile or not canUsePet(player) then
 		return
 	end
 	if Pets.freeRollIn(profile.petFreeAt, now) == 0 then
@@ -87,7 +79,7 @@ end
 
 -- Yields.
 function PetService.requestChoose(player: Player, look: string)
-	if canUseBed(player) and ProfileService.choosePet(player, look) then
+	if canUsePet(player) and ProfileService.choosePet(player, look) then
 		PetService.refresh(player)
 		notify(player, "Info", "What a lovely new look!")
 	end
@@ -102,7 +94,7 @@ function PetService.addPlayer(player: Player, studio: StudioBuilder.Studio)
 			if limiter.allow(visitor, os.clock()) then
 				notify(visitor, "Info", `This is {player.DisplayName}'s pet bed!`)
 			end
-		elseif canUseBed(player) then
+		elseif canUsePet(player) then
 			Net.getRemote("PetOpen"):FireClient(player)
 		end
 	end)

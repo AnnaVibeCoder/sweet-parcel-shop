@@ -608,10 +608,8 @@ test("the server runs a whole order and refuses other players", function()
 	equal(petsOpened, 0)
 	equal(sent.Notice.text, "This is Tester's pet bed!")
 	local start = 1_000_000
-	position = inShop(12, 7)
-	pets.requestRoll(player, start)
+	pets.requestRoll(other, start) -- has no shop
 	equal(sent.ProfileUpdate.petRolls, 0)
-	position = inShop(-14, 1)
 	studio.petPrompt.Triggered:Fire(player)
 	equal(petsOpened, 1)
 	pets.requestRoll(player, start)
@@ -706,6 +704,7 @@ end)
 test("the screens show orders and send the right requests", function()
 	local delayed: { () -> () } = {}
 	local load = FakeRoblox.newLoader({
+		TweenService = {},
 		task = {
 			delay = function(_, action, ...)
 				local arguments = { ... }
@@ -717,6 +716,7 @@ test("the screens show orders and send the right requests", function()
 	})
 	local parent = roblox.Instance.new("ScreenGui")
 	local swapped, labelled, bought, equipped
+	local petOpens = 0
 	local time = quietTime({ "Donut", "Cake" })
 	local orderView = load("src/client/OrderView").new(parent, function(index)
 		swapped = index
@@ -729,6 +729,8 @@ test("the screens show orders and send the right requests", function()
 		bought = request
 	end, function(key)
 		equipped = key
+	end, function()
+		petOpens += 1
 	end)
 	load("src/client/Toast").new(parent).show({ kind = "Shipped", text = "Hi", coins = 5 })
 	equal((parent:FindFirstChild("Toast") :: any):FindFirstChild("Text").Text, "Hi +5")
@@ -951,7 +953,11 @@ test("the screens show orders and send the right requests", function()
 		styles = { SkyBox = true },
 		helpers = { Ginger = true },
 		equipped = { Box = "SkyBox" },
+		petLook = "Dog:Stardust:Starry:Heroic:Lucky",
+		petName = "Waffles",
+		petOrders = 8,
 	})
+	equal(find("Balance").Text, "160")
 	shopView.openTab("Fresh")
 	equal(shopView.currentTab(), "Fresh")
 	find("Treats").Activated:Fire()
@@ -977,7 +983,16 @@ test("the screens show orders and send the right requests", function()
 	find("ShopPanel"):FindFirstChild("Helpers").Activated:Fire()
 	equal(buttonFor("Ginger the Cookie").Text, "Hired")
 	equal(buttonFor("Mochi the Dumpling").Text, "1500")
+	-- The player's own dog, a cat and a dog; each opens the pet screen.
+	find("ShopPanel"):FindFirstChild("Pets").Activated:Fire()
+	equal(find("Row1"):FindFirstChild("Detail").Text, "Your pet · +10% coins")
+	for _, title in { "Waffles", "Cats", "Dogs" } do
+		buttonFor(title).Activated:Fire()
+	end
+	equal(petOpens, 3)
+	assert(find("Row3"):FindFirstChild("Picture"):FindFirstChild("Pet"), "the dog has no picture")
 	find("Fresh").Activated:Fire()
+	equal(find("Row1"):FindFirstChild("Deal").Visible, true)
 	equal(find("Intro").Text, "25% off! New finds in 5:00")
 	equal(find("Row3").Visible, true)
 	equal(find("Row4").Visible, false)
@@ -1049,6 +1064,41 @@ test("the garden's benches face the fountain, and trees stand on the lawn", func
 	end
 	equal(benches, 4)
 	equal(trees, 4)
+end)
+
+test("pets walk around the shop without going through the furniture", function()
+	local load = FakeRoblox.newLoader({ Workspace = roblox.Instance.new("Folder") })
+	local parent = roblox.Instance.new("Folder")
+	local origin = roblox.CFrame.new()
+	local studio = load("src/server/StudioBuilder").build(origin, 1, "Test", parent)
+	local path = load("src/shared/PetPath").new(studio.petHome)
+	assert((path.at(1).Position - studio.petHome.Position).Magnitude < 0.01, "it is not at home")
+	equal(path.isAtHome(1), true)
+	local solid = {}
+	for _, part in studio.model:GetDescendants() do
+		local isFloor = part.Name == "Floor" or part.Parent.Name == "Perch"
+		if part:IsA("BasePart") and part.CanCollide and not isFloor then
+			table.insert(solid, part)
+		end
+	end
+	local before = path.at(0).Position
+	local furthest = 0
+	for tick = 1, 1500 do
+		local at = path.at(tick / 10).Position
+		assert((at - before).Magnitude < 2, `the pet jumps at {tick / 10} seconds`)
+		assert(at.Y > -0.01 and at.Y < 4, `the pet is at height {at.Y}`)
+		before = at
+		furthest = math.max(furthest, (at - studio.petHome.Position).Magnitude)
+		for _, part in solid do
+			local spot = part.CFrame:PointToObjectSpace(at + roblox.Vector3.new(0, 0.5, 0))
+			local half = part.Size / 2 + roblox.Vector3.new(0.6, 0.6, 0.6)
+			local isIn = math.abs(spot.X) < half.X
+				and math.abs(spot.Y) < half.Y
+				and math.abs(spot.Z) < half.Z
+			assert(not isIn, `the pet walks through {part.Name} at {tick / 10} seconds`)
+		end
+	end
+	assert(furthest > 25, "the pet stays near its perch")
 end)
 
 test("the whole shop is near enough to work in, and the garden is not", function()

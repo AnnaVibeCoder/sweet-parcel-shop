@@ -74,7 +74,12 @@ function FakeRoblox.newLoader(services: { [string]: any }): (path: string) -> an
 
 	local all = table.clone(services)
 	all.ServerStorage = storage
-	all.ReplicatedStorage = { Shared = modulePath("src/shared") }
+	all.ReplicatedStorage = {
+		Shared = modulePath("src/shared"),
+		FindFirstChild = function(): any
+			return nil
+		end,
+	}
 	local environment: { [string]: any } = {
 		game = {
 			GetService = function(_, name: string)

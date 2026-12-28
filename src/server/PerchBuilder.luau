@@ -102,10 +102,12 @@ local function buildTag(anchor: BasePart, height: number, name: string, orders: 
 	bar(card, if nextLevel then math.max(0.08, orders / nextLevel.orders) else 1, BAR)
 end
 
--- Puts this look on the perch in place of what was there. "" leaves it empty.
+-- Puts this look on the perch in place of what was there. "" leaves it empty. Clients make it
+-- walk around from there, see PetMotion; floor is the middle of the shop's floor.
 function PerchBuilder.showPet(
 	folder: Folder,
 	home: CFrame,
+	floor: CFrame,
 	look: string,
 	name: string,
 	orders: number
@@ -118,6 +120,7 @@ function PerchBuilder.showPet(
 	local size = Pets.level(orders).size
 	local model = PetModels.build(pet, home, size, folder)
 	model:SetAttribute("Look", look)
+	model:SetAttribute("Floor", floor)
 	model:AddTag(Tags.Pet)
 	-- A still, invisible part holds the tag, so it does not move with the breathing pet.
 	local anchor = Parts.block(folder, "TagAnchor", Vector3.one, home, CREAM)

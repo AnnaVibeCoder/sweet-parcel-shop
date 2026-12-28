@@ -6,7 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Net = require(ReplicatedStorage.Shared.Net)
+local Sweets = require(ReplicatedStorage.Shared.Config.Sweets)
 
+local ItemModels = require(script.ItemModels)
 local OrderService = require(script.OrderService)
 local PetService = require(script.PetService)
 local ProfileService = require(script.ProfileService)
@@ -19,7 +21,18 @@ local HELPER_CHECK_SECONDS = 5 -- they are only paid once a minute has passed
 -- Buying, equipping and claiming share this.
 local buyLimiter = RateLimiter.new(3, 2)
 
+-- One of every treat, for the pictures in the shop. Clients cannot see ServerStorage.
+local function shareTreats()
+	local folder = Instance.new("Folder")
+	folder.Name = "TreatPictures"
+	for _, sweet in Sweets.List do
+		ItemModels.build(sweet.key, CFrame.new(), 1, folder).Name = sweet.key
+	end
+	folder.Parent = ReplicatedStorage
+end
+
 Net.createRemotes()
+shareTreats()
 ProfileService.start()
 PurchaseService.start(PetService.givePaidRoll)
 StudioService.start()

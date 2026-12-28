@@ -1,16 +1,21 @@
 --!strict
--- The shop: Fresh deals, treats, packing looks, room lights, upgrades.
+-- The shop: a wide window of picture cards that scrolls sideways, with one tab for each kind of
+-- thing: Fresh deals, treats, packing looks, room lights, house paint, upgrades, helpers, pets.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local CoinIcon = require(ReplicatedStorage.Shared.CoinIcon)
+local Format = require(ReplicatedStorage.Shared.Format)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local Helpers = require(ReplicatedStorage.Shared.Config.Helpers)
+local Pets = require(ReplicatedStorage.Shared.Config.Pets)
 local Stock = require(ReplicatedStorage.Shared.Stock)
 local Styles = require(ReplicatedStorage.Shared.Config.Styles)
 local Sweets = require(ReplicatedStorage.Shared.Config.Sweets)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
+local ShopPictures = require(script.Parent.ShopPictures)
 local Widgets = require(script.Parent.Widgets)
 
 export type ShopView = {
@@ -21,21 +26,33 @@ export type ShopView = {
 	currentTab: () -> Tab?, -- nil while closed
 }
 
-export type Tab = "Fresh" | "Treats" | "Packing" | "Room" | "House" | "Upgrades" | "Helpers"
+export type Tab =
+	"Fresh"
+	| "Treats"
+	| "Packing"
+	| "Room"
+	| "House"
+	| "Upgrades"
+	| "Helpers"
+	| "Pets"
 
--- What one row shows. price nil means it is not for sale (any more).
+-- What one card shows. price nil means it is not for sale (any more).
 type Card = {
 	title: string,
 	detail: string,
-	color: Types.Color?,
+	picture: { kind: ShopPictures.Kind, key: string, color: Types.Color? },
 	rarity: Types.Rarity?,
 	price: number?,
+	isDeal: boolean?, -- costs less than usual right now
 	button: string,
 	press: (() -> ())?, -- nil makes the button look switched off
 }
 type Row = {
 	frame: Frame,
-	swatch: Frame,
+	stroke: UIStroke,
+	picture: ViewportFrame,
+	rarity: TextLabel,
+	deal: TextLabel,
 	title: TextLabel,
 	detail: TextLabel,
 	button: TextButton,
@@ -43,7 +60,8 @@ type Row = {
 	press: (() -> ())?,
 }
 
-local TABS: { Tab } = { "Fresh", "Treats", "Packing", "Room", "House", "Upgrades", "Helpers" }
+local TABS: { Tab } =
+	{ "Fresh", "Treats", "Packing", "Room", "House", "Upgrades", "Helpers", "Pets" }
 local INTROS: { [Tab]: string } = {
 	Fresh = "", -- replaced by the countdown
 	Treats = "New treats make every parcel worth more.",
@@ -53,6 +71,7 @@ local INTROS: { [Tab]: string } = {
 	Upgrades = "Make your shop work better.",
 	Helpers = `They earn while you play, and {GameConfig.AwayRate * 100}% for up to `
 		.. `{GameConfig.AwayMinutes // 60} hours while you are away.`,
+	Pets = "Roll for a cat or a dog! They earn you extra coins, and grow with every order.",
 }
 local TAB_OF_KIND: { [Types.StyleKind]: Tab } = {
 	Box = "Packing",
@@ -62,45 +81,75 @@ local TAB_OF_KIND: { [Types.StyleKind]: Tab } = {
 	Roof = "House",
 	Wall = "House",
 }
-local ROW_HEIGHT = 62
-local ROW_GAP = 8
-local PANEL_SIZE = UDim2.fromOffset(560, 480)
+local PANEL_SIZE = UDim2.fromOffset(920, 500)
+local LIST_WIDTH, LIST_HEIGHT = 888, 396
+local GAP = 10
+local MARGIN = 3 -- around the cards, or their outlines would be cut off
+-- Few cards are big, in one row. Many are small, in two.
+local BIG = Vector2.new(213, 380)
+local SMALL = Vector2.new(213, 185)
+local MOST_BIG = 4
+
+local DEAL = Color3.fromRGB(215, 50, 90)
+local TINTS: { [string]: Color3 } = {
+	Common = Color3.fromRGB(255, 255, 255),
+	Rare = Color3.fromRGB(228, 238, 255),
+	Legendary = Color3.fromRGB(255, 240, 205),
+}
+-- The cat and dog on the Pets tab, when the player has none to show.
+local SAMPLE_CAT, SAMPLE_DOG = "Cat:Marmalade:Minty:Chatty:Calm", "Dog:Cocoa:Button:Cuddly:Curious"
 
 local ShopView = {}
 
+-- A small coloured label in a corner of a card.
+local function buildTag(name: string, position: UDim2, width: number, parent: Instance): TextLabel
+	local tag = Widgets.label(name, position, UDim2.fromOffset(width, 20), parent, 12)
+	tag.BackgroundTransparency = 0
+	tag.TextColor3 = Widgets.Colors.ButtonText
+	tag.Font = Enum.Font.GothamBold
+	tag.TextXAlignment = Enum.TextXAlignment.Center
+	tag.ZIndex = 2
+	Widgets.round(tag)
+	return tag
+end
+
+-- Works for big and small cards: the picture gets the room that the words leave.
 local function buildRow(index: number, parent: Instance): Row
 	local frame = Instance.new("Frame")
 	frame.Name = `Row{index}`
 	frame.LayoutOrder = index
-	frame.Size = UDim2.new(1, -14, 0, ROW_HEIGHT)
-	frame.BackgroundColor3 = Widgets.Colors.Row
 	frame.BorderSizePixel = 0
 	frame.Parent = parent
 	Widgets.round(frame)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2
+	stroke.Transparency = 0.45
+	stroke.Parent = frame
 
-	local swatch = Instance.new("Frame")
-	swatch.Name = "Swatch"
-	swatch.Position = UDim2.fromOffset(10, 11)
-	swatch.Size = UDim2.fromOffset(40, 40)
-	swatch.BorderSizePixel = 0
-	swatch.Parent = frame
-	Widgets.round(swatch)
-
+	local picture = ShopPictures.new(UDim2.fromOffset(8, 10), UDim2.new(1, -16, 1, -112), frame)
 	local title =
-		Widgets.label("Title", UDim2.fromOffset(62, 6), UDim2.new(1, -212, 0, 26), frame, 18)
+		Widgets.label("Title", UDim2.new(0, 6, 1, -102), UDim2.new(1, -12, 0, 22), frame, 15)
 	title.Font = Enum.Font.GothamBold
+	title.TextXAlignment = Enum.TextXAlignment.Center
 	local detail =
-		Widgets.label("Detail", UDim2.fromOffset(62, 32), UDim2.new(1, -212, 0, 22), frame, 14)
+		Widgets.label("Detail", UDim2.new(0, 8, 1, -80), UDim2.new(1, -16, 0, 30), frame, 12)
+	detail.TextXAlignment = Enum.TextXAlignment.Center
 	local button =
-		Widgets.button("Button", UDim2.new(1, -140, 0, 10), UDim2.new(0, 130, 1, -20), frame, 16)
+		Widgets.button("Button", UDim2.new(0, 10, 1, -46), UDim2.new(1, -20, 0, 36), frame, 16)
+	local deal = buildTag("Deal", UDim2.new(1, -54, 0, 8), 46, frame)
+	deal.BackgroundColor3 = DEAL
+	deal.Text = `-{GameConfig.FreshDiscount * 100}%`
 
 	local row: Row = {
 		frame = frame,
-		swatch = swatch,
+		stroke = stroke,
+		picture = picture,
+		rarity = buildTag("Rarity", UDim2.fromOffset(8, 8), 76, frame),
+		deal = deal,
 		title = title,
 		detail = detail,
 		button = button,
-		coin = CoinIcon.new(button, UDim2.fromOffset(14, 5), 32),
+		coin = CoinIcon.new(button, UDim2.fromOffset(8, 4), 28),
 		press = nil,
 	}
 	button.Activated:Connect(function()
@@ -114,18 +163,20 @@ local function buildRow(index: number, parent: Instance): Row
 	return row
 end
 
-local function showCard(row: Row, card: Card)
-	local color = card.color
+local function showCard(row: Row, card: Card, isBig: boolean)
+	local rarity = card.rarity
+	local color = Widgets.RarityColors[rarity or "Common"]
 	row.frame.Visible = true
-	row.swatch.Visible = color ~= nil
-	if color then
-		row.swatch.BackgroundColor3 = Color3.fromRGB(color[1], color[2], color[3])
-	end
+	row.frame.BackgroundColor3 = TINTS[rarity or "Common"]
+	row.stroke.Color = color
+	row.rarity.Visible = rarity ~= nil
+	row.rarity.Text = rarity or ""
+	row.rarity.BackgroundColor3 = color
+	row.deal.Visible = card.isDeal == true
+	local picture = card.picture
+	ShopPictures.show(row.picture, isBig, picture.kind, picture.key, picture.color)
 	row.title.Text = card.title
-	row.detail.Text = if card.rarity then `{card.rarity} · {card.detail}` else card.detail
-	row.detail.TextColor3 = if card.rarity
-		then Widgets.RarityColors[card.rarity]
-		else Widgets.Colors.Text
+	row.detail.Text = card.detail
 	row.button.Text = card.button
 	row.press = card.press
 	local isSale = card.price ~= nil
@@ -142,7 +193,8 @@ function ShopView.new(
 	parent: Instance,
 	now: () -> number,
 	onBuy: (Types.BuyRequest) -> (),
-	onEquip: (string) -> ()
+	onEquip: (string) -> (),
+	onPets: () -> ()
 ): ShopView
 	local panel = Widgets.panel(
 		"ShopPanel",
@@ -153,27 +205,80 @@ function ShopView.new(
 	)
 	panel.Visible = false
 	panel.ZIndex = 5
-	local heading =
-		Widgets.label("Heading", UDim2.fromOffset(16, 8), UDim2.new(1, -80, 0, 40), panel, 24)
-	heading.Font = Enum.Font.GothamBold
-	heading.Text = "Shop"
+	local tabBar = Instance.new("Frame")
+	tabBar.Name = "TabBar"
+	tabBar.Position = UDim2.fromOffset(16, 12)
+	tabBar.Size = UDim2.fromOffset(#TABS * 79 + 6, 44)
+	tabBar.BackgroundColor3 = Widgets.Colors.Row
+	tabBar.BorderSizePixel = 0
+	tabBar.Parent = panel
+	Widgets.round(tabBar)
+	local purse = Instance.new("Frame")
+	purse.Name = "Purse"
+	purse.Position = UDim2.fromOffset(700, 12)
+	purse.Size = UDim2.fromOffset(148, 44)
+	purse.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	purse.BorderSizePixel = 0
+	purse.Parent = panel
+	Widgets.round(purse)
+	CoinIcon.new(purse, UDim2.fromOffset(6, 4), 36)
+	local balance =
+		Widgets.label("Balance", UDim2.fromOffset(46, 0), UDim2.new(1, -56, 1, 0), purse, 20)
+	balance.Font = Enum.Font.GothamBlack
+	balance.TextXAlignment = Enum.TextXAlignment.Center
 	Widgets.closeButton(panel)
 	local intro =
-		Widgets.label("Intro", UDim2.fromOffset(16, 98), UDim2.new(1, -32, 0, 26), panel, 15)
+		Widgets.label("Intro", UDim2.fromOffset(20, 64), UDim2.new(1, -40, 0, 24), panel, 15)
+	intro.Font = Enum.Font.GothamBold
 
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "List"
-	list.Position = UDim2.fromOffset(14, 130)
-	list.Size = UDim2.new(1, -28, 1, -142)
+	list.Position = UDim2.fromOffset(16, 94)
+	list.Size = UDim2.fromOffset(LIST_WIDTH, LIST_HEIGHT)
+	list.ScrollingDirection = Enum.ScrollingDirection.X
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
-	list.ScrollBarThickness = 8
+	list.ScrollBarThickness = 6
 	list.ScrollBarImageColor3 = Widgets.Colors.Button
 	list.Parent = panel
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, ROW_GAP)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = list
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, MARGIN)
+	padding.PaddingTop = UDim.new(0, MARGIN)
+	padding.Parent = list
+	local grid = Instance.new("UIGridLayout")
+	grid.FillDirection = Enum.FillDirection.Vertical
+	grid.CellPadding = UDim2.fromOffset(GAP, GAP)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = list
+
+	local function scroll(direction: number)
+		local shown = list.AbsoluteWindowSize.X
+		local furthest = math.max(0, list.AbsoluteCanvasSize.X - shown)
+		local x = math.clamp(list.CanvasPosition.X + direction * shown * 0.8, 0, furthest)
+		local goal = { CanvasPosition = Vector2.new(x, 0) }
+		TweenService:Create(list, TweenInfo.new(0.3), goal):Play()
+	end
+	local arrows: { TextButton } = {}
+	for _, setup in
+		{
+			{ name = "Previous", text = "<", x = -18, direction = -1 },
+			{ name = "Next", text = ">", x = 898, direction = 1 },
+		}
+	do
+		local arrow = Widgets.button(
+			setup.name,
+			UDim2.fromOffset(setup.x, 270),
+			UDim2.fromOffset(40, 40),
+			panel,
+			20
+		)
+		arrow.Text = setup.text
+		arrow.ZIndex = 3
+		arrow.Activated:Connect(function()
+			scroll(setup.direction)
+		end)
+		table.insert(arrows, arrow)
+	end
 
 	local rows: { Row } = {}
 	local tabButtons: { [string]: TextButton } = {}
@@ -202,9 +307,10 @@ function ShopView.new(
 		return {
 			title = sweet.name,
 			detail = `worth {sweet.value} coins`,
-			color = sweet.color,
+			picture = { kind = "Sweet", key = sweet.key, color = sweet.color },
 			rarity = sweet.rarity,
 			price = if owned then nil else price,
+			isDeal = not owned and price < sweet.price,
 			button = if owned then "Unlocked" else text,
 			press = if owned then nil else press,
 		}
@@ -214,7 +320,7 @@ function ShopView.new(
 		local card: Card = {
 			title = style.name,
 			detail = if style.kind == "Room" then "room light" else string.lower(style.kind),
-			color = style.color,
+			picture = { kind = style.kind, key = style.key, color = style.color },
 			rarity = style.rarity,
 			price = nil,
 			button = "Using",
@@ -223,6 +329,7 @@ function ShopView.new(
 		if not Styles.isOwned(style, own.styles) then
 			local price = Stock.price("Style", style.key, style.price, now())
 			card.price = price
+			card.isDeal = price < style.price
 			card.button, card.press = saleButton("Style", style.key, price, own.coins)
 		elseif Styles.equipped(style.kind, own.equipped) ~= style then
 			card.button = "Use"
@@ -239,7 +346,7 @@ function ShopView.new(
 		local card: Card = {
 			title = upgrade.name,
 			detail = `{upgrade.description} (level {level}/{#upgrade.prices})`,
-			color = nil,
+			picture = { kind = "Upgrade", key = upgrade.key },
 			rarity = nil,
 			price = price,
 			button = "Maxed",
@@ -257,12 +364,37 @@ function ShopView.new(
 		return {
 			title = helper.name,
 			detail = `+{helper.perMinute} coins a minute`,
-			color = helper.color,
+			picture = { kind = "Helper", key = helper.key, color = helper.color },
 			rarity = helper.rarity,
 			price = if isHired then nil else helper.price,
 			button = if isHired then "Hired" else text,
 			press = if isHired then nil else press,
 		}
+	end
+
+	-- The player's own pet, if any, then a cat and a dog. All of them open the pet screen, which
+	-- shows the chances before anything is rolled.
+	local function petCards(own: Types.ProfileView): { Card }
+		local cards: { Card } = {}
+		local function add(title: string, detail: string, look: string, button: string)
+			table.insert(cards, {
+				title = title,
+				detail = detail,
+				picture = { kind = "Pet", key = look },
+				rarity = nil,
+				price = nil,
+				button = button,
+				press = onPets,
+			})
+		end
+		if Pets.read(own.petLook) then
+			local percent = math.round(Pets.bonus(own.petLook, own.petOrders) * 100)
+			add(own.petName, `Your pet · +{percent}% coins`, own.petLook, "See your pet")
+		end
+		local looks = `{#Pets.Coats} coats and {#Pets.Eyes} kinds of eyes`
+		add("Cats", `Half of all rolls. {looks}`, SAMPLE_CAT, "Roll a pet")
+		add("Dogs", `Half of all rolls. {looks}`, SAMPLE_DOG, "Roll a pet")
+		return cards
 	end
 
 	local function cardsFor(own: Types.ProfileView): { Card }
@@ -285,6 +417,8 @@ function ShopView.new(
 			for _, helper in Helpers.List do
 				table.insert(cards, helperCard(helper, own))
 			end
+		elseif tab == "Pets" then
+			return petCards(own)
 		elseif tab == "Upgrades" then
 			for _, upgrade in Upgrades.List do
 				table.insert(cards, upgradeCard(upgrade, own))
@@ -310,25 +444,38 @@ function ShopView.new(
 
 	local function render()
 		for name, button in tabButtons do
-			button.BackgroundColor3 = if name == tab
-				then Widgets.Colors.Button
-				else Widgets.Colors.Disabled
+			local isOpen = name == tab
+			button.BackgroundTransparency = if isOpen then 0 else 1
+			button.TextColor3 = if isOpen then Widgets.Colors.ButtonText else Widgets.Colors.Text
 		end
 		intro.Text = introText()
 		local own = profile
 		if not own then
 			return
 		end
+		balance.Text = Format.short(own.coins)
 		local cards = cardsFor(own)
+		local isBig = #cards <= MOST_BIG
+		local size = if isBig then BIG else SMALL
+		grid.CellSize = UDim2.fromOffset(size.X, size.Y)
 		for index, card in cards do
 			local row = rows[index] or buildRow(index, list)
 			rows[index] = row
-			showCard(row, card)
+			showCard(row, card, isBig)
 		end
 		for index = #cards + 1, #rows do
 			rows[index].frame.Visible = false
 		end
-		list.CanvasSize = UDim2.fromOffset(0, #cards * (ROW_HEIGHT + ROW_GAP))
+		local columns = if isBig then #cards else math.ceil(#cards / 2)
+		local width = columns * (size.X + GAP) - GAP + MARGIN * 2
+		list.CanvasSize = UDim2.fromOffset(width, 0)
+		local fits = width <= LIST_WIDTH
+		grid.HorizontalAlignment = if fits
+			then Enum.HorizontalAlignment.Center
+			else Enum.HorizontalAlignment.Left
+		for _, arrow in arrows do
+			arrow.Visible = not fits
+		end
 	end
 
 	local function openTab(name: Tab)
@@ -341,10 +488,10 @@ function ShopView.new(
 	for index, name in TABS do
 		local button = Widgets.button(
 			name,
-			UDim2.fromOffset(14 + (index - 1) * 76, 54),
-			UDim2.fromOffset(73, 36),
+			UDim2.fromOffset(20 + (index - 1) * 79, 16),
+			UDim2.fromOffset(77, 36),
 			panel,
-			13
+			14
 		)
 		tabButtons[name] = button
 		button.Activated:Connect(function()

@@ -277,7 +277,7 @@ function StudioBuilder.showHelpers(studio: Studio, owned: { [string]: boolean })
 end
 
 function StudioBuilder.showPet(studio: Studio, look: string, name: string, orders: number)
-	PerchBuilder.showPet(studio.pet, studio.petHome, look, name, orders)
+	PerchBuilder.showPet(studio.pet, studio.petHome, studio.origin, look, name, orders)
 end
 
 function StudioBuilder.showShelves(studio: Studio, owned: { [string]: boolean })

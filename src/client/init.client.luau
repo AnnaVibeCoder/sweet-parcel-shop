@@ -54,10 +54,13 @@ local orderView = OrderView.new(gui, function(index: number)
 end, function(address: string)
 	Net.getRemote("LabelRequest"):FireServer(address)
 end)
+local openPet: () -> ()
 local shopView = ShopView.new(gui, serverTime, function(request: Types.BuyRequest)
 	Net.getRemote("BuyRequest"):FireServer(request)
 end, function(styleKey: string)
 	Net.getRemote("EquipRequest"):FireServer(styleKey)
+end, function()
+	openPet()
 end)
 local collectionView = CollectionView.new(gui)
 local petView = PetView.new(gui, serverTime, function(): boolean
@@ -72,12 +75,24 @@ local houseView = HouseView.new(gui, Street.isFree, Street.at, function(slot: nu
 end)
 local toast = Toast.new(gui)
 
+function openPet()
+	shopView.close()
+	collectionView.setOpen(false)
+	dailyView.setOpen(false)
+	boardView.setOpen(false)
+	petView.setOpen(true)
+end
+
 -- Opens one screen and closes the others; choosing the open one again closes it.
 local seenStock = -1
+local hasHouse = false -- the menu waits until the player has picked one
 local SHOP_TABS: { [string]: ShopView.Tab } =
 	{ Shop = "Fresh", Style = "Packing", Upgrades = "Upgrades" }
 local menuView: MenuView.MenuView
 local function openItem(item: MenuView.Item)
+	if not hasHouse then
+		return
+	end
 	local tab = SHOP_TABS[item]
 	local openCollection = item == "Collection" and not collectionView.isOpen()
 	local openRewards = item == "Rewards" and not dailyView.isOpen()
@@ -106,7 +121,7 @@ UserInputService.InputBegan:Connect(function(input: InputObject, isTaken: boolea
 end)
 
 HelperMotion.start()
-PetMotion.start()
+PetMotion.start(player.UserId, openPet)
 HouseCamera.start()
 
 local function refreshBadges()
@@ -137,7 +152,6 @@ end
 
 -- The daily bonus waits until the player has picked a house.
 local profileNow: Types.ProfileView? = nil
-local hasHouse = false
 local function checkHouse()
 	if not profileNow or hasHouse then
 		return
@@ -170,13 +184,7 @@ Net.getRemote("BoardOpen").OnClientEvent:Connect(function()
 	boardView.setOpen(true)
 end)
 
-Net.getRemote("PetOpen").OnClientEvent:Connect(function()
-	shopView.close()
-	collectionView.setOpen(false)
-	dailyView.setOpen(false)
-	boardView.setOpen(false)
-	petView.setOpen(true)
-end)
+Net.getRemote("PetOpen").OnClientEvent:Connect(openPet)
 
 Net.getRemote("ProfileUpdate").OnClientEvent:Connect(function(profile: Types.ProfileView)
 	shopView.update(profile)

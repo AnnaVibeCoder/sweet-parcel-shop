@@ -21,7 +21,8 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
   first colours: `src/shared/Config/Houses.luau`; size: `SCALE` in `HouseBuilder.luau`)
 - Decorations inside the shops: `src/server/InteriorBuilder.luau`
 - Pets, their traits, odds and growth: `src/shared/Config/Pets.luau` (shapes: `src/shared/PetModels.luau`,
-  free-roll time: `GameConfig.luau`)
+  free-roll time: `GameConfig.luau`; where they walk: `src/shared/PetPath.luau`)
+- Pictures in the shop window: `src/client/ShopPictures.luau`
 - Fresh deals: the `Fresh` numbers in `GameConfig.luau`; rarity odds are in `src/shared/Stock.luau`
 - Pay, streaks, customer names: `src/shared/Config/GameConfig.luau`
 - Coin picture: `art/coin.png`. To change it, upload a new one to Roblox and put its number in
