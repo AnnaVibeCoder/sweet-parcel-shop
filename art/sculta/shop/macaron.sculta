@@ -1,0 +1,8 @@
+# A strawberry macaron, 1.6 studs wide, on z = 0: two smooth shells with ruffled feet.
+_cap = revolve([(0, 0.24), (0.7, 0.24), (0.79, 0.3), (0.81, 0.4), (0.76, 0.54), (0.62, 0.64), (0.4, 0.69), (0, 0.71)], segs=36)
+_foot = icosphere(0.095, subdiv=1) | scale(1.1, 1, 0.8)
+top = _cap | move(0, 0, 0.52) | smooth(60) | mat("shell", color=(1.0, 0.57, 0.69), roughness=0.6)
+bottom = _cap | scale(1, 1, -1) | move(0, 0, 0.71) | smooth(60) | mat("shell", color=(1.0, 0.57, 0.69), roughness=0.6)
+_n = 26
+feet = inst(_foot | mat("foot", color=(1.0, 0.68, 0.77), roughness=0.9), at=[(0.73 * cos(2 * pi * i / _n), 0.73 * sin(2 * pi * i / _n), z) for i in range(_n) for z in [0.46, 0.77]], rot=[(0, 0, 360 * i / _n + 90) for i in range(_n) for z in [0, 1]], name="foot")
+cream = revolve([(0, 0.44), (0.62, 0.44), (0.71, 0.53), (0.72, 0.62), (0.71, 0.7), (0.62, 0.79), (0, 0.79)], segs=32) | smooth(60) | mat("cream", color=(1.0, 0.96, 0.9), roughness=0.5)

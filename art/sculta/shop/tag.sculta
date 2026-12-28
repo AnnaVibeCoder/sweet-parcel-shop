@@ -1,0 +1,6 @@
+# A name tag with a clipped end, a ring and a loop of twine. It lies on z = 0 and reads along x.
+_shape = [(-1.45, 0, 0.1), (-1.1, 0.68, 0.12), (1.4, 0.68, 0.16), (1.4, -0.68, 0.16), (-1.1, -0.68, 0.12)]
+tag = extrude2d(fillet2d(_shape, segs=5), 0, 0.06, holes=[circle2d(0.09, at=(-1.15, 0), segs=16)]) | mat("tag", color=(1.0, 0.98, 0.95), roughness=0.9)
+border = extrude2d(fillet2d([(-0.93, 0.56, 0.1), (1.28, 0.56, 0.12), (1.28, -0.56, 0.12), (-0.93, -0.56, 0.1)], segs=5), 0.03, 0.075, holes=[fillet2d([(-0.88, 0.51, 0.1), (1.23, 0.51, 0.1), (1.23, -0.51, 0.1), (-0.88, -0.51, 0.1)], segs=5)]) | mat("ring", color=(0.93, 0.47, 0.61), roughness=0.6)
+ring = torus(0.13, 0.035, segs=20, rings=6) | move(-1.15, 0, 0.07) | mat("ring", color=(0.93, 0.47, 0.61), roughness=0.6)
+twine = union([tube(bezier([(-1.15, 0.02, 0.09), (-1.5, 0.35, 0.2), (-2.05, 0.4, 0.06), (-2.35, 0.1, 0.05)], segs=8), r=0.03), tube(bezier([(-1.15, -0.02, 0.09), (-1.5, -0.3, 0.2), (-2.0, -0.35, 0.06), (-2.35, 0.02, 0.05)], segs=8), r=0.03)]) | mat("twine", color=(0.85, 0.7, 0.5), roughness=1)

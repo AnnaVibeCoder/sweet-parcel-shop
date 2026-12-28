@@ -1,0 +1,10 @@
+# A vase with roses and tulips for the café table: 1 stud wide and 1.7 high.
+vase = revolve([(0, 0), (0.2, 0), (0.31, 0.16), (0.32, 0.36), (0.18, 0.6), (0.24, 0.72), (0.18, 0.72), (0.13, 0.6), (0, 0.55)], segs=28) | smooth(50) | mat("pot", color=(0.75, 0.91, 0.84), roughness=0.4)
+_petal = icosphere(0.13, subdiv=1) | scale(1, 0.45, 0.95)
+_rose = union([icosphere(0.1, subdiv=1) | move(0, 0, 0.08)] + [_petal | rot(18, 0, 0) | move(0, 0.11, 0.07) | rot(0, 0, 72 * i) for i in range(5)])
+_pink = _rose | mat("bloom", color=(0.98, 0.62, 0.76), roughness=0.7)
+_white = _rose | mat("white", color=(1.0, 0.98, 0.97), roughness=0.6)
+pink = inst(_pink, at=[(0.28, 0.02, 1.2), (-0.2, 0.22, 1.24), (-0.06, -0.3, 1.14)], rot=[(0, 34, 0), (-24, -18, 0), (34, 0, 0)], name="pink")
+white = inst(_white, at=[(0.02, 0.0, 1.42), (-0.32, -0.12, 1.08), (0.2, 0.3, 1.1)], rot=[(0, 0, 0), (12, -38, 0), (-34, 20, 0)], name="white")
+_tuft = icosphere(0.2, subdiv=1) | scale(1, 1, 0.7)
+stems = union([tube([(0, 0, 0.6), (x * 0.5, y * 0.5, 0.95), (x, y, z)], r=0.03) for (x, y, z) in [(0.28, 0.02, 1.2), (-0.2, 0.22, 1.24), (-0.06, -0.3, 1.14), (0.02, 0.0, 1.42), (-0.32, -0.12, 1.08), (0.2, 0.3, 1.1)]] + [_tuft | move(0.26 * cos(2 * pi * i / 5), 0.26 * sin(2 * pi * i / 5), 0.92) for i in range(5)]) | mat("leaf", color=(0.41, 0.65, 0.41), roughness=0.8)

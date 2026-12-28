@@ -1,0 +1,14 @@
+# The starlight cake: two tiers with pearls, a lilac drip, stars, and a big golden star on top.
+stand = revolve([(0, 0), (0.45, 0), (0.4, 0.06), (0.16, 0.1), (0.16, 0.16), (0.7, 0.2), (0.9, 0.2), (0.92, 0.25), (0, 0.27)], segs=40) | smooth(35) | mat("gold", color=(1.0, 0.82, 0.42), roughness=0.35)
+_low = revolve([(0, 0.26), (0.76, 0.26), (0.78, 0.3), (0.78, 0.76), (0.72, 0.84), (0, 0.85)], segs=40)
+_high = revolve([(0, 0.84), (0.46, 0.84), (0.48, 0.88), (0.48, 1.28), (0.43, 1.35), (0, 1.36)], segs=36)
+tiers = union([_low, _high]) | smooth(50) | mat("icing", color=(0.97, 0.97, 1.0), roughness=0.45)
+def drips(r, z, n, big) = [sweep(circle2d(0.06, segs=7), [(r - 0.1, 0, z + 0.01), (r - 0.01, 0, z - 0.05), (r + 0.012, 0, z - 0.14 - big * (0.5 + 0.5 * sin(i * 2.3)))], cap="round") | rot(0, 0, 360 * i / n) for i in range(n)]
+_caps = [cyl(0.7, 0.05, segs=40, z0=0.825) | cut(cyl(0.45, 1, segs=36)), cyl(0.41, 0.05, segs=36, z0=1.335)]
+drip = union(_caps + drips(0.78, 0.84, 16, 0.2) + drips(0.48, 1.35, 11, 0.16)) | smooth(55) | mat("lilac", color=(0.8, 0.72, 0.97), roughness=0.25)
+_pearl = icosphere(0.055, subdiv=1) | smooth(80) | mat("pearl", color=(1.0, 0.86, 0.92), roughness=0.3)
+pearls = inst(_pearl, at=[(0.79 * cos(2 * pi * i / 32), 0.79 * sin(2 * pi * i / 32), 0.3) for i in range(32)] + [(0.5 * cos(2 * pi * i / 22), 0.5 * sin(2 * pi * i / 22), 0.89) for i in range(22)], name="pearl")
+def star2d(r) = [((r if i % 2 == 0 else r * 0.5) * sin(pi * i / 5), (r if i % 2 == 0 else r * 0.5) * cos(pi * i / 5)) for i in range(10)]
+star = extrude2d(fillet2d(star2d(0.3), r=0.04, segs=2), -0.06, 0.06, plane="xz") | move(0, 0, 1.68) | mat("gold", color=(1.0, 0.82, 0.42), roughness=0.35)
+_small = extrude2d(star2d(0.1), -0.03, 0.03, plane="xz") | mat("gold", color=(1.0, 0.82, 0.42), roughness=0.35)
+stars = inst(_small, at=[(0.8 * sin(2 * pi * i / 8), -0.8 * cos(2 * pi * i / 8), 0.5) for i in range(8)], rot=[(0, 0, 45 * i) for i in range(8)], name="small_star")

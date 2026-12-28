@@ -1,7 +1,8 @@
 --!strict
 -- Takes a model that was imported in Studio out of the saved place file, and makes it ready for
 -- the game: small, coloured, and measured from 0, 0, 0. Steps for a new model:
---   1. Make its file: run its Blender script in art/blender, or tools/pack-garden for the garden.
+--   1. Make its file: run its Blender script in art/blender, or tools/pack-models for the garden
+--      and the shop.
 --      Import that file in Studio (File, Import).
 --   2. Save the place in Studio, then run: lune run tools/take-model cupcake
 --   3. Build the place again with Rojo.
@@ -16,7 +17,7 @@ type Recipe = {
 	file: string,
 	scale: number, -- how many times too big it arrives; Blender's normal files are in centimetres
 	centres: string?, -- where each piece belongs; without it the lowest piece stands on 0, 0, 0
-	colors: { [string]: Rgb }, -- by the name of the mesh, without its group
+	colors: { [string]: Rgb }?, -- by the name of the mesh, without its group; else from centres
 	isGrouped: boolean?, -- names like Tree_bark become the piece "bark" of the model "Tree"
 	glows: { [string]: boolean }?,
 }
@@ -59,6 +60,12 @@ local RECIPES: { [string]: Recipe } = {
 			FlowerHeart = { 255, 210, 102 },
 		},
 		glows = { DoorGlow = true },
+	},
+	shop = {
+		file = "assets/Shop.rbxm",
+		scale = 1,
+		centres = "art/sculta/shop-centres.json",
+		isGrouped = true,
 	},
 	garden = {
 		file = "assets/Garden.rbxm",
@@ -119,7 +126,7 @@ end
 local origin = lowestPoint()
 local result = roblox.Instance.new("Model") :: any
 result.Name = string.match(recipe.file, "(%w+)%.rbxm$")
-for name in centres or recipe.colors do
+for name in centres or recipe.colors or {} do
 	assert(model:FindFirstChild(name, true), `{name} was not imported`)
 end
 for _, part in parts do
@@ -127,7 +134,8 @@ for _, part in parts do
 	if recipe.isGrouped then
 		group, name = string.match(part.Name, "^(%a+)_(.+)$")
 	end
-	local color = assert(recipe.colors[name], `{part.Name} has no colour`)
+	local known = if recipe.colors then recipe.colors[name] else centres[part.Name].color
+	local color: Rgb = assert(known, `{part.Name} has no colour`)
 	local copy = part:Clone()
 	copy.Name = name
 	copy.Size = part.Size / recipe.scale

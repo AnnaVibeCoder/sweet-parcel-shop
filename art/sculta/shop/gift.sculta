@@ -1,0 +1,6 @@
+# A wrapped gift, 2 x 2 studs and 1.5 high, with a lid, a ribbon and a big bow.
+body = box(1.9, 1.9, 1.2, z0=0) | bevel(vertical, 0.05, segs=2) | mat("wrap", color=(0.98, 0.7, 0.81), roughness=0.8)
+lid = box(2.04, 2.04, 0.36, z0=1.14) | bevel(all, 0.05, segs=2) | mat("lid", color=(1.0, 0.8, 0.88), roughness=0.8)
+ribbon = union([box(0.34, 2.1, 1.53, z0=-0.0), box(2.1, 0.34, 1.53, z0=-0.0)]) | mat("ribbon", color=(1.0, 0.98, 0.97), roughness=0.5)
+_loop = torus(0.27, 0.075, segs=20, rings=8) | rot(90, 0, 0) | scale(1.25, 2.2, 0.95) | rot(0, -20, 0) | move(0.36, 0, 1.8)
+bow = union([_loop, _loop | rot(0, 0, 180), _loop | scale(0.9, 0.9, 1) | rot(0, 0, 80), _loop | scale(0.9, 0.9, 1) | rot(0, 0, 260), icosphere(0.17, subdiv=2) | move(0, 0, 1.66)]) | smooth(60) | mat("ribbon", color=(1.0, 0.98, 0.97), roughness=0.5)

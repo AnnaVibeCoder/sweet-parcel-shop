@@ -1,0 +1,12 @@
+# A blueberry donut, 1.75 studs wide, with icing that runs down in waves, and sprinkles.
+dough = torus(0.53, 0.335, segs=40, rings=16) | scale(1, 1, 0.95) | align_z0(0) | smooth(80) | mat("dough", color=(0.9, 0.68, 0.43), roughness=0.85)
+def wave(i) = 11 * sin(2 * pi * 7 * i / 72) + 6 * sin(2 * pi * 4 * i / 72 + 1)
+def band(base, share) = [((0.53 + 0.35 * cos((base + share * wave(i)) * pi / 180)) * cos(2 * pi * i / 72), (0.53 + 0.35 * cos((base + share * wave(i)) * pi / 180)) * sin(2 * pi * i / 72), 0.318 + 0.335 * sin((base + share * wave(i)) * pi / 180)) for i in range(72)]
+icing = sheet([band(2, 1), band(22, 0.6), band(48, 0.2), band(76, 0), band(104, 0), band(132, 0.2), band(156, 0.5), band(172, 0.8)], t=0.05, closed=true) | smooth(80) | mat("icing", color=(0.43, 0.6, 0.95), roughness=0.3)
+_bit = cyl(0.03, 0.15, segs=6, axis=x) | mat("sprinkle_white", color=(1.0, 0.98, 0.96), roughness=0.5)
+_bit2 = cyl(0.03, 0.15, segs=6, axis=x) | mat("sprinkle_pink", color=(1.0, 0.6, 0.78), roughness=0.5)
+_bit3 = cyl(0.03, 0.15, segs=6, axis=x) | mat("sprinkle_yellow", color=(1.0, 0.85, 0.4), roughness=0.5)
+def place(k, s) = [((0.53 + 0.36 * cos((90 + 34 * sin(i * 2.4 + s)) * pi / 180)) * cos(2 * pi * (i + s / 3) / k), (0.53 + 0.36 * cos((90 + 34 * sin(i * 2.4 + s)) * pi / 180)) * sin(2 * pi * (i + s / 3) / k), 0.34 + 0.345 * sin((90 + 34 * sin(i * 2.4 + s)) * pi / 180)) for i in range(k)]
+white_bits = inst(_bit, at=place(11, 0), rot=[(0, 0, 67 * i) for i in range(11)], name="white_bit")
+pink_bits = inst(_bit2, at=place(11, 1), rot=[(0, 0, 41 * i + 20) for i in range(11)], name="pink_bit")
+yellow_bits = inst(_bit3, at=place(11, 2), rot=[(0, 0, 97 * i + 50) for i in range(11)], name="yellow_bit")

@@ -1,0 +1,7 @@
+# A cocoa truffle in a pleated golden cup, with drizzle.
+def pleat(r, d, n=24, k=96) = [((r + (d if i % 4 < 2 else -d)) * cos(2 * pi * i / k), (r + (d if i % 4 < 2 else -d)) * sin(2 * pi * i / k)) for i in range(k)]
+cup = loft([(0, pleat(0.5, 0.02)), (0.5, pleat(0.74, 0.035))]) | cut(cone(0.42, 0.7, 0.5, segs=40) | align_z0(0.06)) | mat("gold", color=(1.0, 0.8, 0.38), roughness=0.4)
+ball = sphere(0.62, segs=36, rings=20) | scale(1, 1, 0.93) | move(0, 0, 0.72) | smooth(80) | mat("cocoa", color=(0.48, 0.3, 0.22), roughness=0.4)
+def arc(x) = [(x, 0.635 * sqrt(1 - x * x / 0.4) * sin(a * pi / 180), 0.72 + 0.595 * sqrt(1 - x * x / 0.4) * cos(a * pi / 180)) for a in range(-66, 67, 11)]
+drizzle = union([tube(arc(x), r=0.032) for x in [-0.4, -0.24, -0.08, 0.08, 0.24, 0.4]]) | rot(0, 0, 28) | smooth(70) | mat("cream", color=(1.0, 0.95, 0.88), roughness=0.4)
+nut = icosphere(0.12, subdiv=1) | scale(1.1, 0.9, 0.7) | move(0, 0, 1.32) | mat("gold", color=(1.0, 0.8, 0.38), roughness=0.4)

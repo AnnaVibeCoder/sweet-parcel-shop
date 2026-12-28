@@ -17,6 +17,8 @@ export type Order = {
 	swapsLeft: number,
 	mistakes: number,
 	rarity: Rarity, -- rarer orders pay more
+	tissue: string?, -- style keys, once the player has picked them
+	tape: string?,
 }
 
 -- Either an order being packed, or a board to pick the next one from.

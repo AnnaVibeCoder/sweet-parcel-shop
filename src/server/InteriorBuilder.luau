@@ -4,9 +4,12 @@
 -- made with solid() stop people. There are two sets of tools: "room" measures from the middle
 -- of the floor, "stations" from where StudioBuilder puts the shelves and counters.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local HouseBuilder = require(script.Parent.HouseBuilder)
 local ItemModels = require(script.Parent.ItemModels)
 local Parts = require(script.Parent.Parts)
+local ShopModels = require(ReplicatedStorage.Shared.ShopModels)
 
 local WALL_X = HouseBuilder.Room.halfWidth
 local WALL_Z = HouseBuilder.Room.halfDepth
@@ -46,7 +49,11 @@ type Kit = {
 	ball: (name: string, width: number, at: CFrame, color: Color3) -> Part,
 	egg: (name: string, size: Vector3, at: CFrame, color: Color3) -> Part,
 	glow: (part: Part) -> Part,
-	roof: (part: Part, shade: number?) -> Part, -- painted in the roof colour
+	roof: <T>(part: T, shade: number?) -> T, -- painted in the roof colour
+	-- One of ShopModels. What is called "painted" gets the colour of the roof.
+	model: (name: string, at: CFrame, size: Vector3?, colors: { [string]: Color3 }?) -> (),
+	-- Stops people where a model stands.
+	blocker: (width: number, height: number, at: CFrame) -> (),
 }
 
 local function turn(x: number, y: number, z: number): CFrame
@@ -222,10 +229,8 @@ local function buildBeam(kit: Kit, beam: CFrame, lamps: { number }, drop: number
 	for _, x in lamps do
 		local lamp = beam * CFrame.new(x, -drop, 0)
 		kit.disc("Cord", 0.12, drop, lamp * CFrame.new(0, drop / 2, 0), WHITE)
-		kit.roof(kit.disc("Shade", 0.9, 0.4, lamp * CFrame.new(0, 0.3, 0), PINK))
-		kit.roof(kit.disc("Shade", 1.7, 0.35, lamp, PINK))
-		kit.roof(kit.disc("Shade", 2.4, 0.3, lamp * CFrame.new(0, -0.3, 0), PINK))
-		local bulb = kit.glow(kit.ball("LampBulb", 1, lamp * CFrame.new(0, -0.5, 0), GLOW))
+		kit.model("Lamp", lamp * CFrame.new(0, 0.5, 0))
+		local bulb = kit.glow(kit.ball("LampBulb", 1, lamp * CFrame.new(0, -0.4, 0), GLOW))
 		local light = Instance.new("PointLight")
 		light.Color = WARM
 		light.Brightness = 0.15
@@ -272,50 +277,20 @@ local function buildWindow(kit: Kit, side: number, z: number)
 	local sill = middle * CFrame.new(0, -height / 2 - 0.3, 0.6)
 	kit.add("Sill", Vector3.new(width + 1.4, 0.3, 1.3), sill, WHITE)
 	for index, x in { -1.6, 0, 1.6 } do
-		local pot = sill * CFrame.new(x, 0.45, 0.1)
-		kit.disc("SmallPot", 0.8, 0.6, pot, if index == 2 then MINT else PINK)
-		kit.ball("SmallPlant", 0.9, pot * CFrame.new(0, 0.55, 0), LEAF)
-		kit.ball("Bloom", 0.4, pot * CFrame.new(0.2, 0.95, 0.2), BLOOM)
-		kit.ball("Bloom", 0.35, pot * CFrame.new(-0.25, 0.8, 0.3), WHITE)
-	end
-end
-
--- Leaves that spread out from one point.
-local function buildLeaves(kit: Kit, at: CFrame, count: number, length: number, lift: number)
-	for index = 1, count do
-		local isLow = index % 2 == 0
-		local leaf = at
-			* turn(0, index * 360 / count, 0)
-			* turn(if isLow then lift * 0.4 else lift, 0, 0)
-			* CFrame.new(0, 0, -length * 0.5)
-		local size = Vector3.new(length * 0.42, 0.14, length)
-		kit.egg("Leaf", size, leaf, if isLow then LEAF else LEAF_LIGHT)
+		local pot = sill * CFrame.new(x, 0.15, 0.1) * turn(0, index * 100, 0)
+		kit.model("SillPot", pot, nil, { pot = if index == 2 then MINT else PINK })
 	end
 end
 
 local function buildTallPlant(kit: Kit, at: CFrame)
-	local pot = kit.disc("Pot", 2, 1.6, at * CFrame.new(0, 0.8, 0), WHITE)
-	pot.CanCollide = true
-	kit.roof(kit.disc("PotRim", 2.3, 0.35, at * CFrame.new(0, 1.6, 0), PINK), 1.1)
-	kit.disc("Stem", 0.3, 3.2, at * CFrame.new(0, 3, 0), LEAF)
-	buildLeaves(kit, at * CFrame.new(0, 2.3, 0), 6, 2, 45)
-	buildLeaves(kit, at * CFrame.new(0, 3.4, 0) * turn(0, 30, 0), 6, 2.1, 45)
-	buildLeaves(kit, at * CFrame.new(0, 4.5, 0), 6, 1.8, 65)
+	kit.model("TallPlant", at)
+	kit.blocker(2, 1.7, at)
 end
 
 local function buildHangingPlant(kit: Kit, x: number)
 	local pot = RUG_BEAM * CFrame.new(x, -6, 0)
 	kit.disc("Cord", 0.1, 6, pot * CFrame.new(0, 3, 0), WHITE)
-	kit.disc("HangingPot", 1.5, 0.9, pot, WHITE)
-	kit.ball("Greens", 1.6, pot * CFrame.new(0, 0.5, 0), LEAF)
-	for index = 1, 6 do
-		local vine = pot * turn(0, index * 60, 0) * CFrame.new(0, 0.3, 0.85)
-		for leaf = 1, 2 + index % 3 do
-			local at = vine * CFrame.new(0, -leaf * 0.5, 0.04 * leaf)
-			local color = if leaf % 2 == 0 then LEAF_LIGHT else LEAF
-			kit.egg("Leaf", Vector3.new(0.45, 0.6, 0.25), at, color)
-		end
-	end
+	kit.model("HangingPlant", pot * CFrame.new(0, 0.45, 0) * turn(0, x * 7, 0))
 end
 
 local function buildPictures(kit: Kit)
@@ -390,25 +365,16 @@ end
 
 -- A round table for two, with a cupcake and flowers.
 local function buildTable(kit: Kit, at: CFrame)
-	kit.disc("TableFoot", 1.8, 0.25, at * CFrame.new(0, 0.13, 0), WHITE)
-	kit.disc("TableLeg", 0.4, 2.4, at * CFrame.new(0, 1.3, 0), WHITE)
-	kit.disc("TableTop", 3.6, 0.3, at * CFrame.new(0, 2.6, 0), WHITE).CanCollide = true
-	kit.roof(kit.disc("TableCloth", 2.8, 0.06, at * CFrame.new(0, 2.77, 0), PINK), 1.15)
+	kit.model("CafeTable", at)
+	kit.blocker(3.6, 2.8, at)
 	for _, side in { -1, 1 } do
-		local stool = at * CFrame.new(side * 2.5, 0, 0.5)
-		kit.disc("StoolLeg", 0.4, 1.4, stool * CFrame.new(0, 0.7, 0), WHITE)
-		kit.disc("StoolFoot", 1.3, 0.2, stool * CFrame.new(0, 0.1, 0), WHITE)
-		kit.roof(kit.disc("Stool", 1.7, 0.5, stool * CFrame.new(0, 1.6, 0), PINK)).CanCollide = true
+		local stool = at * CFrame.new(side * 2.8, 0, 0.5)
+		kit.model("Stool", stool)
+		kit.blocker(1.8, 1.8, stool)
 	end
-	kit.disc("Plate", 1.3, 0.1, at * CFrame.new(0.7, 2.83, 0.4), WHITE)
-	ItemModels.build("Cupcake", kit.origin * at * CFrame.new(0.7, 2.88, 0.4), 0.7, kit.folder)
-	local vase = at * CFrame.new(-0.6, 3.2, -0.3)
-	kit.disc("Vase", 0.6, 0.8, vase, MINT)
-	for index, color in { BLOOM, WHITE, PINK } do
-		local flower = vase * turn(0, index * 120, 0) * CFrame.new(0, 0.9, 0.3)
-		kit.ball("Bloom", 0.55, flower, color)
-		kit.ball("Greens", 0.45, flower * CFrame.new(0.2, -0.35, -0.1), LEAF)
-	end
+	kit.disc("Plate", 1.3, 0.1, at * CFrame.new(0.7, 2.86, 0.4), WHITE)
+	ItemModels.build("Cupcake", kit.origin * at * CFrame.new(0.7, 2.91, 0.4), 0.7, kit.folder)
+	kit.model("Bouquet", at * CFrame.new(-0.6, 2.8, -0.3))
 end
 
 -- Parcels waiting for the post, tied with ribbon.
@@ -442,18 +408,14 @@ local function buildParcels(kit: Kit, at: CFrame)
 		}
 	do
 		local size = parcel.size
-		local middle = at
-			* CFrame.new(parcel.x, parcel.y + size.Y / 2, parcel.z)
-			* turn(0, parcel.turned, 0)
-		kit.solid("PostParcel", size, middle, parcel.color)
-		kit.add("Ribbon", Vector3.new(0.3, size.Y + 0.05, size.Z + 0.05), middle, WHITE)
-		kit.add("Ribbon", Vector3.new(size.X + 0.05, size.Y + 0.05, 0.3), middle, WHITE)
-		for _, side in { -1, 1 } do
-			local bow = middle
-				* CFrame.new(side * 0.3, size.Y / 2 + 0.15, 0)
-				* turn(0, 0, side * 25)
-			kit.egg("Bow", Vector3.new(0.7, 0.35, 0.45), bow, WHITE)
-		end
+		local bottom = at * CFrame.new(parcel.x, parcel.y, parcel.z) * turn(0, parcel.turned, 0)
+		local solid =
+			kit.solid("PostParcel", size, bottom * CFrame.new(0, size.Y / 2, 0), parcel.color)
+		solid.Transparency = 1
+		-- The model is 2.04 wide and 1.5 high, without its bow.
+		local growth = Vector3.new(size.X / 2.04, size.Y / 1.5, size.Z / 2.04)
+		local colors = { wrap = parcel.color, lid = parcel.color:Lerp(WHITE, 0.35) }
+		kit.model("Gift", bottom, growth, colors)
 	end
 end
 
@@ -496,9 +458,21 @@ local function newKit(folder: Folder, origin: CFrame, house: HouseBuilder.House)
 		part.Material = Enum.Material.Neon
 		return part
 	end
-	function kit.roof(part: Part, shade: number?): Part
-		table.insert(house.painted, { part = part, isRoof = true, shade = shade or 1 })
+	function kit.roof<T>(part: T, shade: number?): T
+		table.insert(house.painted, { part = part :: any, isRoof = true, shade = shade or 1 })
 		return part
+	end
+	function kit.model(name: string, at: CFrame, size: Vector3?, colors: { [string]: Color3 }?)
+		for _, part in ShopModels.copy(name, origin * at, folder, size, colors):GetChildren() do
+			if part.Name == "painted" then
+				kit.roof(part, 1.12)
+			end
+		end
+	end
+	function kit.blocker(width: number, height: number, at: CFrame)
+		local part = kit.disc("Blocker", width, height, at * CFrame.new(0, height / 2, 0), WHITE)
+		part.Transparency = 1
+		part.CanCollide = true
 	end
 
 	return kit

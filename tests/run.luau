@@ -227,7 +227,7 @@ test("bad remote payloads are refused", function()
 	equal((Net.parseSetting({ key = "Hints", isOn = false }) :: any).isOn, false)
 end)
 
-test("every kind of style has exactly one free look", function()
+test("every kind of style has a free look, and paper and tape have several", function()
 	for _, kind in { "Box", "Tissue", "Tape", "Room", "Roof", "Wall" } :: { any } do
 		local free = 0
 		for _, style in Styles.List do
@@ -236,7 +236,7 @@ test("every kind of style has exactly one free look", function()
 				equal(style.light ~= nil, kind == "Room")
 			end
 		end
-		equal(free, 1)
+		equal(free, if kind == "Tissue" or kind == "Tape" then 3 else 1)
 		equal(Styles.equipped(kind, { [kind] = "Nonsense" }).price, 0)
 	end
 	equal(Styles.equipped("Box", { Box = "MintTissue" }).key, "KraftBox")
@@ -588,10 +588,33 @@ test("the server runs a whole order and refuses other players", function()
 	end
 	equal(order.stage, "Tissue")
 	equal(#studio.contents:GetChildren(), 3)
-	studio.parcelClick.MouseClick:Fire(player)
-	task.wait(0.25)
-	studio.parcelClick.MouseClick:Fire(player)
-	task.wait(0.25)
+	-- The box opens the packing screen; paper and tape must be the player's own.
+	local packs = 0
+	local plainRemote = net.getRemote
+	net.getRemote = function(name: string)
+		packs += if name == "PackOpen" then 1 else 0
+		return plainRemote(name)
+	end
+	studio.parcelClick.MouseClick:Fire(other)
+	equal(packs, 0)
+	studio.parcelPrompt.Triggered:Fire(player)
+	equal(packs, 1)
+	net.getRemote = plainRemote
+	task.wait(0.8)
+	for _, wrong in { "nonsense", "MintTape", "MintTissue" } do -- a tape, and one to buy
+		orders.requestWrap(player, wrong)
+		equal(order.stage, "Tissue")
+	end
+	task.wait(0.8)
+	orders.requestWrap(player, "PeachTissue")
+	equal(order.stage, "Tape")
+	equal(sent.ProfileUpdate.equipped.Tissue, "PeachTissue") -- remembered for next time
+	assert(studio.contents:FindFirstChild("Tissue"), "there is no paper in the box")
+	orders.requestWrap(player, "MintTape")
+	equal(order.stage, "Label")
+	equal(order.tape, "MintTape")
+	equal(#studio.contents:GetChildren(), 4) -- lid, tape and its two ends
+	task.wait(0.5)
 	orders.requestLabel(player, order.customer)
 	equal(order.stage, "Done")
 	assert(sent.ProfileUpdate.coins > GameConfig.StudioTestCoins, "no coins were paid")
@@ -622,7 +645,7 @@ test("the server runs a whole order and refuses other players", function()
 	equal(sent.ProfileUpdate.equipped.Box, "BlushBox")
 	orders.refreshShop(player)
 	local function boxGreen(): number
-		return math.floor(studio.parcel:FindFirstChild("Side").Color.G * 255 + 0.5)
+		return math.floor(studio.parcel:FindFirstChild("card", true).Color.G * 255 + 0.5)
 	end
 	equal(boxGreen(), 170)
 	equal(profiles.equip(player, "KraftBox"), true)
@@ -809,13 +832,11 @@ test("the screens show orders and send the right requests", function()
 		},
 	})
 	local parent = roblox.Instance.new("ScreenGui")
-	local swapped, labelled, bought, equipped
+	local swapped, bought, equipped
 	local petOpens = 0
 	local time = quietTime({ "Donut", "Cake" })
 	local orderView = load("src/client/OrderView").new(parent, function(index)
 		swapped = index
-	end, function(address)
-		labelled = address
 	end)
 	-- The shop with nothing in it, and then with every tab.
 	local tabs = load("src/shared/Config/ShopTabs")
@@ -969,7 +990,7 @@ test("the screens show orders and send the right requests", function()
 
 	local collection = load("src/client/CollectionView").new(parent)
 	collection.update(menuProfile)
-	equal(find("CollectionPanel"):FindFirstChild("Title").Text, "Collection: 13 of 52")
+	equal(find("CollectionPanel"):FindFirstChild("Title").Text, "Collection: 17 of 58")
 
 	local rolls, used = 0, nil
 	local petTime, mayBuy = 1_000_000, false
@@ -1058,10 +1079,6 @@ test("the screens show orders and send the right requests", function()
 	equal(find("Candy4").Visible, false)
 	find("Candy2"):FindFirstChild("Swap").Activated:Fire()
 	equal(swapped, 2)
-	order.stage = "Label"
-	orderView.update({ order = order, streak = 0 })
-	find("Label1").Activated:Fire()
-	equal(labelled, order.addresses[1])
 
 	local function buttonFor(title: string): any
 		for _, row in find("List"):GetChildren() do
@@ -1227,6 +1244,107 @@ test("the tutorial, the hints question, the gear and the upgrades work", functio
 	equal(card(5, "Buy").Text, "All hired")
 end)
 
+test("packing goes from paper to tape to label, and sells locked papers", function()
+	local frames, keys = FakeRoblox.signal(), FakeRoblox.signal()
+	local workspace = roblox.Instance.new("Folder")
+	local load = FakeRoblox.newLoader({
+		Players = {},
+		ProximityPromptService = {},
+		RunService = { RenderStepped = frames },
+		UserInputService = { InputBegan = keys },
+		Workspace = workspace,
+		task = {},
+	})
+	local closeUp = load("src/client/CloseUp")
+	local shots = 0
+	closeUp.show = function()
+		shots += 1
+	end
+	closeUp.stop = function() end
+	local builder = load("src/server/StudioBuilder")
+	local studio = builder.build(roblox.CFrame.new(), 1, "Ann", workspace)
+	local parent = roblox.Instance.new("ScreenGui")
+	local wrapped, labelled, bought
+	local closes = 0
+	local time = quietTime({ "MintTissue" })
+	local view = load("src/client/PackView").new(parent, function()
+		return time
+	end, {
+		wrap = function(key)
+			wrapped = key
+		end,
+		label = function(address)
+			labelled = address
+		end,
+		buy = function(request)
+			bought = request
+		end,
+		closed = function()
+			closes += 1
+		end,
+	})
+	local function find(name: string): any
+		return assert(parent:FindFirstChild(name, true), `no {name} on screen`)
+	end
+	local own: any = { coins = 100, styles = {}, equipped = {} }
+	local order = scooped({})
+	view.setProfile(own)
+	view.update(order)
+	view.open(studio.model)
+	equal(view.isOpen(), false) -- the treats come first
+	order.stage = "Tissue"
+	view.update(order)
+	view.open(studio.model)
+	equal(shots, 1)
+	equal(parent.Enabled, true)
+	equal(find("TissueRow").Visible, true)
+	equal(find("TapeRow").Visible, false)
+	local preview = workspace:FindFirstChild("PackPreview")
+	local function paperGreen(): number
+		return math.round(preview:FindFirstChild("Tissue").Color.G * 255)
+	end
+	equal(paperGreen(), 170)
+	local go = find("Next"):FindFirstChild("Button")
+	find("StarryTissue").Activated:Fire()
+	equal(paperGreen(), 85) -- shown before it is bought
+	equal(go.Text, "Buy 600")
+	equal(go.Active, false)
+	find("MintTissue").Activated:Fire()
+	equal(go.Text, "Buy 80")
+	go.Activated:Fire()
+	equal(bought.key, "MintTissue")
+	equal(bought.price, 80)
+	equal(wrapped, nil)
+	own.styles.MintTissue = true
+	view.setProfile(own)
+	equal(go.Text, "Next")
+	go.Activated:Fire()
+	go.Activated:Fire() -- still waiting for the server
+	equal(wrapped, "MintTissue")
+
+	order.stage = "Tape"
+	view.update(order)
+	equal(find("TapeRow").Visible, true)
+	equal(preview:FindFirstChild("Tissue"), nil)
+	find("LemonTape").Activated:Fire()
+	go.Activated:Fire()
+	equal(wrapped, "LemonTape")
+	order.stage = "Label"
+	view.update(order)
+	equal(find("Next").Visible, false)
+	find("Label1").Activated:Fire()
+	equal(labelled, order.addresses[1])
+	view.update(order) -- the wrong one: try again
+	equal(find("Label2").Active, true)
+	order.stage = "Done"
+	view.update(order)
+	equal(view.isOpen(), true)
+	view.update(nil)
+	equal(view.isOpen(), false)
+	equal(parent.Enabled, false)
+	equal(closes, 1)
+end)
+
 test("hints point at the next thing to use, and at the right treat", function()
 	local workspace = roblox.Instance.new("Folder")
 	local character = roblox.Instance.new("Model")
@@ -1257,7 +1375,8 @@ test("hints point at the next thing to use, and at the right treat", function()
 	equal(pointsAt({ stage = "Scoop", candies = {} }), "Cup")
 	equal(pointsAt({ stage = "Tissue", candies = {} }), "Parcel")
 	equal(pointsAt({ stage = "Tape", candies = {} }), "Parcel")
-	equal(pointsAt({ stage = "Label", candies = {} }), "nothing")
+	equal(pointsAt({ stage = "Label", candies = {} }), "Parcel")
+	equal(pointsAt({ stage = "Done", candies = {} }), "nothing")
 	local order = scooped({})
 	order.candies[1].key, order.candies[1].packed = STARTERS[1], true
 	order.candies[2].key = STARTERS[2]
@@ -1337,9 +1456,8 @@ end)
 test("detailed treats stand where they are put and never catch clicks", function()
 	local items = FakeRoblox.newLoader({})("src/server/ItemModels")
 	local parent = roblox.Instance.new("Folder")
-	for _, file in fs.readDir("assets/models") do
-		local key = string.gsub(file, "%.rbxm$", "")
-		assert(Sweets.find(key), `{key} is not a treat`)
+	for _, sweet in Sweets.List do
+		local key = sweet.key
 		local model = items.build(key, roblox.CFrame.new(5, 10, -3), 2, parent)
 		equal(model.Parent, parent)
 		local bottom = math.huge
@@ -1600,6 +1718,10 @@ test("only the owner sees the E buttons in a shop", function()
 	equal(studio.scoop.prompt.Enabled, true)
 	equal(studio.petPrompt.Enabled, true)
 	equal(studio.computer.prompt.Enabled, false)
+	equal(studio.parcelPrompt.Enabled, false)
+	street.showPrompts(7, "Tape")
+	equal(studio.parcelPrompt.Enabled, true)
+	equal(studio.scoop.prompt.Enabled, false)
 end)
 
 -- In Roblox, server, client and shared code live in different places, so a path from one

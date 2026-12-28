@@ -12,16 +12,18 @@ local Houses = require(ReplicatedStorage.Shared.Config.Houses)
 local HouseBuilder = require(script.Parent.HouseBuilder)
 local InteriorBuilder = require(script.Parent.InteriorBuilder)
 local Parts = require(script.Parent.Parts)
+local ParcelModels = require(ReplicatedStorage.Shared.ParcelModels)
 local PerchBuilder = require(script.Parent.PerchBuilder)
 local ScoopBuilder = require(script.Parent.ScoopBuilder)
 local ScoopLayout = require(ReplicatedStorage.Shared.ScoopLayout)
+local ShopModels = require(ReplicatedStorage.Shared.ShopModels)
 local Styles = require(ReplicatedStorage.Shared.Config.Styles)
 local Sweets = require(ReplicatedStorage.Shared.Config.Sweets)
 local Tags = require(ReplicatedStorage.Shared.Tags)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Unlocks = require(ReplicatedStorage.Shared.Unlocks)
 
-export type Look = { box: Color3, tissue: Color3, tape: Color3 }
+export type Look = { box: Color3, tissue: Styles.Style, tape: Styles.Style }
 
 type Shelf = {
 	click: ClickDetector,
@@ -40,12 +42,13 @@ export type Studio = {
 	computer: ComputerBuilder.Computer,
 	scoop: ScoopBuilder.Station,
 	parcelClick: ClickDetector,
+	parcelPrompt: ProximityPrompt,
 	parcel: Model,
 	shelves: { [string]: Shelf },
 	tray: Folder,
 	contents: Folder,
 	helpers: Folder,
-	helperSign: BillboardGui, -- where the first helper will stand
+	helperSign: BillboardGui, -- on the packing table, until the first helper is hired
 	petPrompt: ProximityPrompt,
 	petHome: CFrame, -- where the pet sits
 	pet: Folder,
@@ -55,7 +58,16 @@ local CLICK_DISTANCE = 40
 local SHELVES_BACK = 14 -- how far the back of the shelves is behind the middle of the stations
 -- Where each helper stands: free corners of the counters, in the order of Helpers.List.
 local HELPER_SPOTS =
-	{ Vector3.new(-4.6, 3, 0.7), Vector3.new(4.6, 3, 0.7), Vector3.new(-4.9, 3, -1.9) }
+	{ Vector3.new(-5.6, 3, 0.75), Vector3.new(5.7, 3, 0.75), Vector3.new(-5.5, 3, -2.6) }
+-- What lies on the packing table, from the stations.
+local TABLE_THINGS: { { name: string, at: CFrame } } = {
+	{ name = "CuttingMat", at = CFrame.new(0, 3, -1) },
+	{ name = "Dispenser", at = CFrame.new(4.9, 3.05, -1.9) * CFrame.Angles(0, math.rad(-25), 0) },
+	{ name = "Pencils", at = CFrame.new(3.6, 3, -3) },
+	{ name = "Scissors", at = CFrame.new(4.5, 3.05, 0.1) * CFrame.Angles(0, math.rad(20), 0) },
+	{ name = "Spools", at = CFrame.new(-4.9, 3.05, -1) * CFrame.Angles(0, math.rad(20), 0) },
+}
+local HELPER_SIZE = 0.9
 local SIGN_COIN = 43 -- pixels, on signs 45 pixels high
 local GRID_COLUMNS = 3 -- treats in the box
 -- Both stand against a wall: the desk under the middle window on the right, from the middle of
@@ -68,7 +80,6 @@ local PARCEL = CFrame.new(0, 3, -1) -- from the stations; the middle of the pack
 local CREAM = Color3.fromRGB(255, 246, 232)
 local WOOD = Color3.fromRGB(226, 184, 140)
 local MINT = Color3.fromRGB(190, 232, 214)
-local KRAFT = Color3.fromRGB(205, 165, 120)
 local LOCKED = Color3.fromRGB(150, 140, 150)
 local INK = Color3.fromRGB(95, 65, 80)
 
@@ -116,24 +127,38 @@ local function buildShelves(model: Model, origin: CFrame): { [string]: Shelf }
 	return shelves
 end
 
-local function buildParcel(model: Model, origin: CFrame): (ClickDetector, Model, Folder)
+local function buildParcel(
+	model: Model,
+	origin: CFrame
+): (ClickDetector, ProximityPrompt, Model, Folder)
 	block(model, "PackingTable", Vector3.new(13, 3, 5), origin * CFrame.new(0, 1.5, -1), MINT)
 	local parcel = group("Parcel", "Model", model)
 	local base = origin * PARCEL
-	block(parcel, "Bottom", Vector3.new(5.4, 0.2, 3.8), base * CFrame.new(0, 0.1, 0), KRAFT)
-	for _, side in { -1, 1 } do
-		local z = base * CFrame.new(0, 0.55, side * 1.8)
-		local x = base * CFrame.new(side * 2.6, 0.55, 0)
-		block(parcel, "Side", Vector3.new(5.4, 0.9, 0.2), z, KRAFT)
-		block(parcel, "Side", Vector3.new(0.2, 0.9, 3.4), x, KRAFT)
+	-- The packing screen finds the box by this part; the models around it have no fixed middle.
+	block(parcel, "Bottom", Vector3.new(5, 0.2, 3.4), base * CFrame.new(0, 0.1, 0), CREAM).Transparency =
+		1
+	ShopModels.copy("Box", base, parcel)
+	ShopModels.copy("Flaps", base, parcel)
+	for _, thing in TABLE_THINGS do
+		ShopModels.copy(thing.name, origin * thing.at, model)
 	end
-	return clickTarget(parcel, Vector3.new(5.6, 1.4, 4), base * CFrame.new(0, 0.7, 0)),
-		parcel,
-		group("Contents", "Folder", model)
+	local click = clickTarget(parcel, Vector3.new(5.6, 1.4, 4), base * CFrame.new(0, 0.7, 0))
+	-- The E button floats in front of the table.
+	local spot = Instance.new("Attachment")
+	spot.Name = "ButtonSpot"
+	spot.CFrame = CFrame.new(0, -1.6, 3)
+	spot.Parent = click.Parent
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.ActionText = "Pack the order"
+	prompt.MaxActivationDistance = 11
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = spot
+	return click, prompt, parcel, group("Contents", "Folder", model)
 end
 
 local function buildHelperSign(model: Model, stations: CFrame): BillboardGui
-	local at = stations * CFrame.new(HELPER_SPOTS[1]) * CFrame.new(0, 1.4, 0)
+	local at = stations * CFrame.new(-4.2, 1.5, 2.4) -- in front of the packing table
 	local spot = block(model, "HelperSpot", Vector3.one, at, CREAM)
 	spot.Transparency = 1
 	spot.CanCollide = false
@@ -192,7 +217,7 @@ function StudioBuilder.build(
 	local shelves = buildShelves(model, stations)
 	local computer = ComputerBuilder.build(model, origin * DESK)
 	local scoop = ScoopBuilder.build(model, stations * SCOOP)
-	local parcelClick, parcel, contents = buildParcel(model, stations)
+	local parcelClick, parcelPrompt, parcel, contents = buildParcel(model, stations)
 	InteriorBuilder.build(model, origin, stations, house)
 	HouseBuilder.paint(house, StudioBuilder.houseColors(slot, {})) -- the decorations too
 
@@ -207,6 +232,7 @@ function StudioBuilder.build(
 		computer = computer,
 		scoop = scoop,
 		parcelClick = parcelClick,
+		parcelPrompt = parcelPrompt,
 		parcel = parcel,
 		shelves = shelves,
 		tray = group("Tray", "Folder", model),
@@ -221,24 +247,10 @@ end
 
 local function buildHelper(helper: Helpers.Helper, feet: CFrame, parent: Instance)
 	local color = Color3.fromRGB(helper.color[1], helper.color[2], helper.color[3])
-	local model = group(helper.key, "Model", parent) :: Model
+	local model =
+		ShopModels.copy("Helper", feet, parent, Vector3.one * HELPER_SIZE, { skin = color })
+	model.Name = helper.key
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	local function piece(shape: Enum.PartType, size: Vector3, at: Vector3, tint: Color3)
-		local part = block(model, "Piece", size, feet * CFrame.new(at), tint)
-		part.Shape = shape
-		part.CanCollide = false
-		part.CanQuery = false -- never in the way of a click
-	end
-	local Ball, Block = Enum.PartType.Ball, Enum.PartType.Block
-	piece(Block, Vector3.new(0.8, 0.9, 0.6), Vector3.new(0, 0.6, 0), color)
-	piece(Block, Vector3.new(0.6, 0.6, 0.1), Vector3.new(0, 0.55, 0.32), CREAM) -- apron
-	piece(Ball, Vector3.new(1.1, 1.1, 1.1), Vector3.new(0, 1.5, 0), color)
-	piece(Block, Vector3.new(0.7, 0.35, 0.7), Vector3.new(0, 2.15, 0), CREAM) -- chef's hat
-	for _, side in { -1, 1 } do
-		piece(Ball, Vector3.new(0.3, 0.3, 0.3), Vector3.new(side * 0.2, 0.15, 0), color) -- foot
-		piece(Ball, Vector3.new(0.3, 0.3, 0.3), Vector3.new(side * 0.5, 0.75, 0.1), color) -- hand
-		piece(Ball, Vector3.new(0.14, 0.14, 0.14), Vector3.new(side * 0.2, 1.6, 0.5), INK) -- eye
-	end
 	model.WorldPivot = feet
 	model:AddTag(Tags.Helper)
 end
@@ -304,10 +316,18 @@ local function drawTray(studio: Studio, order: Types.Order)
 end
 
 local function paintBox(studio: Studio, look: Look)
-	for _, part in studio.parcel:GetChildren() do
-		if part:IsA("BasePart") then
+	for _, part in studio.parcel:GetDescendants() do
+		if part:IsA("BasePart") and part.Name == "card" then
 			part.Color = look.box
 		end
+	end
+end
+
+-- The flaps are part of the lid once the box is shut.
+local function showFlaps(studio: Studio, isOpen: boolean)
+	local flaps = studio.parcel:FindFirstChild("Flaps") :: Model
+	for _, part in flaps:GetChildren() do
+		(part :: BasePart).Transparency = if isOpen then 0 else 1
 	end
 end
 
@@ -318,33 +338,22 @@ local function drawContents(studio: Studio, order: Types.Order, look: Look)
 	paintBox(studio, look)
 
 	local stage = order.stage
-	if stage == "Gather" or stage == "Tissue" then
+	showFlaps(studio, stage ~= "Label" and stage ~= "Done")
+	if stage == "Gather" or stage == "Tissue" or stage == "Tape" then
 		for index, candy in order.candies do
 			if candy.packed then
 				local at = base * CFrame.new(0, 0.2, 0) * CFrame.new(gridOffset(index, 1.6))
 				ItemModels.build(candy.key, at, 0.85, contents)
 			end
 		end
-	elseif stage == "Tape" then
-		block(
-			contents,
-			"Tissue",
-			Vector3.new(5, 0.3, 3.4),
-			base * CFrame.new(0, 0.9, 0),
-			look.tissue
-		)
 	elseif stage == "Label" or stage == "Done" then
-		block(contents, "Lid", Vector3.new(5.5, 0.2, 3.9), base * CFrame.new(0, 1.1, 0), look.box)
-		block(
-			contents,
-			"Tape",
-			Vector3.new(5.6, 0.1, 0.7),
-			base * CFrame.new(0, 1.22, 0),
-			look.tape
-		)
+		ParcelModels.lid(contents, base, look.box, 0)
+		ParcelModels.tape(contents, base, look.tape, 1)
 	end
-	if stage == "Done" then
-		block(contents, "Label", Vector3.new(2, 0.1, 1.2), base * CFrame.new(1.2, 1.3, 0.9), CREAM)
+	if stage == "Tape" then
+		ParcelModels.paper(contents, base, look.tissue)
+	elseif stage == "Done" then
+		ParcelModels.label(contents, base, order.customer)
 	end
 end
 
@@ -367,6 +376,7 @@ function StudioBuilder.showEmpty(studio: Studio, board: { Types.Order }, look: L
 	studio.tray:ClearAllChildren()
 	studio.contents:ClearAllChildren()
 	paintBox(studio, look)
+	showFlaps(studio, true)
 end
 
 function StudioBuilder.showOrder(studio: Studio, order: Types.Order, look: Look)

@@ -1,0 +1,5 @@
+# Crumpled paper around the inside of the box. It sticks up in soft folds.
+def side(a, n) = abs(cos(a)) ** n + abs(sin(a)) ** n
+def loop(w, d, z, wave, lift, k=132) = [((w + wave * sin(2 * pi * 22 * i / k)) * cos(2 * pi * i / k) / side(2 * pi * i / k, 9) ** (1 / 9), (d + wave * sin(2 * pi * 22 * i / k)) * sin(2 * pi * i / k) / side(2 * pi * i / k, 9) ** (1 / 9), z + lift * sin(2 * pi * 22 * i / k + 1.2) + lift * 0.8 * sin(2 * pi * 9 * i / k)) for i in range(k)]
+outer = sheet([loop(2.4, 1.6, 0.2, 0.02, 0), loop(2.42, 1.62, 0.6, 0.07, 0.02), loop(2.45, 1.65, 1.0, 0.1, 0.05), loop(2.62, 1.82, 1.32, 0.12, 0.1)], t=0.04, closed=true) | smooth(35) | mat("paper", color=(1.0, 0.67, 0.78), roughness=0.9, double_sided=true)
+inner = sheet([loop(2.25, 1.45, 0.2, 0.02, 0), loop(2.24, 1.44, 0.55, 0.07, 0.03), loop(2.2, 1.4, 0.95, 0.1, 0.07)], t=0.04, closed=true) | rot(0, 0, 180) | smooth(35) | mat("paper_light", color=(1.0, 0.78, 0.86), roughness=0.9, double_sided=true)

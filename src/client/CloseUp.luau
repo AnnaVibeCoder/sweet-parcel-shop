@@ -15,6 +15,7 @@ local CloseUp = {}
 
 local goal: CFrame? = nil
 local oldFieldOfView = 70
+local oldView: CFrame? = nil
 local root: BasePart? = nil
 
 local function setCharacterHidden(isHidden: boolean)
@@ -34,6 +35,7 @@ function CloseUp.show(view: CFrame)
 		return
 	end
 	oldFieldOfView = Workspace.CurrentCamera.FieldOfView
+	oldView = Workspace.CurrentCamera.CFrame
 	ProximityPromptService.Enabled = false
 	local character = Players.LocalPlayer.Character
 	local part = character and character:FindFirstChild("HumanoidRootPart")
@@ -64,6 +66,9 @@ function CloseUp.stop()
 	local camera = Workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Custom
 	camera.FieldOfView = oldFieldOfView
+	if oldView then
+		camera.CFrame = oldView -- or the player would go on looking down
+	end
 	ProximityPromptService.Enabled = true
 	setCharacterHidden(false)
 	if root then

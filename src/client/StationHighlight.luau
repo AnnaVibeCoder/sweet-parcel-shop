@@ -15,6 +15,7 @@ local STATIONS: { [Types.Stage]: string } = {
 	Scoop = "Cup",
 	Tissue = "Parcel",
 	Tape = "Parcel",
+	Label = "Parcel",
 }
 local PINK = Color3.fromRGB(245, 75, 140)
 local BOUNCE = TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
@@ -60,7 +61,7 @@ local function nextTreat(house: Instance, order: Types.Order): Instance?
 	return nil
 end
 
--- What to outline, and the part of it to point at. Nothing when the next step is on the screen.
+-- What to outline, and the part of it to point at. Nothing once the parcel is sent.
 function StationHighlight.target(house: Instance, order: Types.Order?): (Instance?, BasePart?)
 	local station: Instance?
 	if order and order.stage == "Gather" then

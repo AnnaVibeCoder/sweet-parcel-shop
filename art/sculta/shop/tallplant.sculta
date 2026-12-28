@@ -1,0 +1,19 @@
+# A tall plant with big curved leaves in a ribbed pot. About 6 studs high.
+def rib(r, d, n=20, k=80) = [((r + d * abs(cos(pi * n * i / k))) * cos(2 * pi * i / k), (r + d * abs(cos(pi * n * i / k))) * sin(2 * pi * i / k)) for i in range(k)]
+pot = loft([(0, rib(0.72, 0.04)), (0.5, rib(0.92, 0.05)), (1.3, rib(1.05, 0.05))]) | smooth(35) | mat("white", color=(1.0, 0.98, 0.97), roughness=0.6)
+rim = pipe(1.2, 0.95, 0.3) | bevel(all, 0.05) | move(0, 0, 1.42) | smooth(40) | mat("painted", color=(0.98, 0.7, 0.81), roughness=0.6)
+soil = cyl(0.97, 0.1, segs=28, z0=1.3) | mat("soil", color=(0.55, 0.4, 0.33), roughness=1)
+# A leaf: narrow, wide, and pointed again, folded along the middle, on a bent stem.
+def half(w, m, l) = [(m * w * sin(pi * (0.07 + 0.88 * i / 9)) ** 0.8, l * i / 9, 0.32 * w * sin(pi * i / 9) - 1.05 * l * (i / 9) ** 2 * 0.45) for i in range(10)]
+def spine(l) = [(0, l * i / 9, -1.05 * l * (i / 9) ** 2 * 0.45) for i in range(10)]
+def leaf(w, l) = sheet([half(w, -1, l), spine(l), half(w, 1, l)], t=0.045)
+_big = leaf(0.52, 2.3)
+_small = leaf(0.4, 1.7)
+_stems = [tube([(0, 0.05, 1.35), (0, 0.12, 2.0), (0, 0.36, 2.52)], r=0.05) | rot(0, 0, 60 * i + 10) for i in range(6)] + [tube([(0, 0.02, 1.35), (0, 0.06, 2.4), (0, 0.26, 3.32)], r=0.045) | rot(0, 0, 72 * i + 40) for i in range(5)] + [tube([(0, 0.01, 1.35), (0, 0.03, 3.0), (0, 0.13, 4.12)], r=0.04) | rot(0, 0, 90 * i + 15) for i in range(4)]
+stems = union(_stems) | mat("leaf", color=(0.41, 0.65, 0.41), roughness=0.8)
+_dark = _big | smooth(50) | mat("leaf", color=(0.41, 0.65, 0.41), roughness=0.8, double_sided=true)
+_light = _big | smooth(50) | mat("leaf_light", color=(0.55, 0.77, 0.49), roughness=0.8, double_sided=true)
+_tip = _small | smooth(50) | mat("leaf_light", color=(0.55, 0.77, 0.49), roughness=0.8, double_sided=true)
+leaves_low = inst(_dark | rot(48, 0, 0) | move(0, 0.35, 2.5), at=[(0, 0, 0) for i in range(6)], rot=[(0, 0, 60 * i + 10) for i in range(6)], name="low")
+leaves_mid = inst(_light | rot(62, 0, 0) | move(0, 0.25, 3.3), at=[(0, 0, 0) for i in range(5)], rot=[(0, 0, 72 * i + 40) for i in range(5)], name="mid")
+leaves_high = inst(_tip | rot(74, 0, 0) | move(0, 0.12, 4.1), at=[(0, 0, 0) for i in range(4)], rot=[(0, 0, 90 * i + 15) for i in range(4)], name="high")

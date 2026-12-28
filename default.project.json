@@ -2,7 +2,10 @@
   "name": "sweet-parcel-shop",
   "tree": {
     "$className": "DataModel",
-    "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" },
+      "ShopModels": { "$path": "assets/Shop.rbxm" }
+    },
     "ServerScriptService": { "Server": { "$path": "src/server" } },
     "ServerStorage": {
       "Models": { "$path": "assets/models" },

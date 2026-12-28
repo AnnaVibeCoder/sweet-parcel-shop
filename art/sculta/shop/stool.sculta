@@ -1,0 +1,6 @@
+# A stool with a plump cushion: 1.9 studs wide, the seat is at 1.85.
+_leg = tube([(0.42, 0, 1.4), (0.52, 0, 0.8), (0.72, 0, 0)], r=0.1)
+legs = union([_leg | rot(0, 0, 45 + 90 * i) for i in range(4)] + [torus(0.55, 0.05, segs=24, rings=6) | move(0, 0, 0.62), cyl(0.7, 0.14, segs=28, z0=1.32)]) | smooth(50) | mat("white", color=(1.0, 0.98, 0.97), roughness=0.5)
+cushion = revolve([(0, 1.44), (0.72, 1.44), (0.9, 1.52), (0.95, 1.64), (0.88, 1.78), (0.62, 1.88), (0.2, 1.87), (0, 1.83)], segs=36) | smooth(70) | mat("painted", color=(0.98, 0.7, 0.81), roughness=0.9)
+piping = torus(0.93, 0.035, segs=40, rings=6) | move(0, 0, 1.63) | mat("white", color=(1.0, 0.98, 0.97), roughness=0.5)
+button = icosphere(0.11, subdiv=1) | scale(1, 1, 0.5) | move(0, 0, 1.84) | mat("gold", color=(1.0, 0.82, 0.42), roughness=0.4)

@@ -13,9 +13,9 @@ export type OrderView = { update: (Types.OrderUpdate) -> () }
 local INSTRUCTIONS: { [Types.Stage]: string } = {
 	Scoop = "Press E at the big cup of beads.",
 	Gather = "Click the matching treats on the shelves.",
-	Tissue = "Click the box to tuck in the tissue.",
-	Tape = "Click the box to tape it shut.",
-	Label = "Pick the right address label.",
+	Tissue = "Press E at the packing table.",
+	Tape = "Press E at the packing table.",
+	Label = "Press E at the packing table.",
 	Done = "On its way!",
 }
 local CARD_WIDTH = 330
@@ -23,7 +23,6 @@ local WAITING_HEIGHT = 74
 local ROW_HEIGHT = 34
 local ROWS_TOP = 160
 local MAX_ROWS = 6
-local LABEL_CHOICES = 3
 
 type Row = { frame: Frame, dot: Frame, text: TextLabel, swap: TextButton }
 
@@ -76,7 +75,7 @@ local function updateRow(row: Row, candy: Types.Candy?, canSwap: boolean)
 	row.swap.Visible = canSwap
 end
 
-function OrderView.new(parent: Instance, onSwap: (number) -> (), onLabel: (string) -> ()): OrderView
+function OrderView.new(parent: Instance, onSwap: (number) -> ()): OrderView
 	local card = Widgets.panel(
 		"OrderCard",
 		Vector2.new(1, 0), -- the chat window owns the left side
@@ -99,29 +98,6 @@ function OrderView.new(parent: Instance, onSwap: (number) -> (), onLabel: (strin
 		rows[index] = buildRow(index, card, onSwap)
 	end
 
-	local labels = Widgets.panel(
-		"Labels",
-		Vector2.new(0.5, 1),
-		UDim2.new(0.5, 0, 1, -90),
-		UDim2.fromOffset(560, 64),
-		parent
-	)
-	labels.Visible = false
-	local labelButtons: { TextButton } = {}
-	for index = 1, LABEL_CHOICES do
-		local button = Widgets.button(
-			`Label{index}`,
-			UDim2.fromOffset(10 + (index - 1) * 182, 10),
-			UDim2.fromOffset(176, 44),
-			labels,
-			16
-		)
-		button.Activated:Connect(function()
-			onLabel(button.Text)
-		end)
-		labelButtons[index] = button
-	end
-
 	local function update(state: Types.OrderUpdate)
 		local order = state.order
 		if not order then
@@ -134,7 +110,6 @@ function OrderView.new(parent: Instance, onSwap: (number) -> (), onLabel: (strin
 			for _, row in rows do
 				row.frame.Visible = false
 			end
-			labels.Visible = false
 			return
 		end
 		local canSwap = OrderLogic.canSwap(order)
@@ -150,10 +125,6 @@ function OrderView.new(parent: Instance, onSwap: (number) -> (), onLabel: (strin
 			.. (if canSwap then ` Swaps left: {order.swapsLeft}` else "")
 		for index, row in rows do
 			updateRow(row, candies[index], canSwap)
-		end
-		labels.Visible = order.stage == "Label"
-		for index, button in labelButtons do
-			button.Text = order.addresses[index] or ""
 		end
 	end
 

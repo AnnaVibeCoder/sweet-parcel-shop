@@ -1,0 +1,6 @@
+# A lamp shade like a flower bell. The cord goes in at 0; it is 2.7 studs wide.
+def bell(r, z, d, k=80) = [((r + d * cos(2 * pi * 8 * i / k)) * cos(2 * pi * i / k), (r + d * cos(2 * pi * 8 * i / k)) * sin(2 * pi * i / k), z - d * 1.6 * cos(2 * pi * 8 * i / k)) for i in range(k)]
+shade = sheet([bell(0.2, -0.05, 0), bell(0.5, -0.12, 0.01), bell(0.85, -0.38, 0.03), bell(1.08, -0.75, 0.05), bell(1.32, -1.08, 0.08)], t=0.06, closed=true) | smooth(50) | mat("painted", color=(0.98, 0.7, 0.81), roughness=0.7, double_sided=true)
+cap = revolve([(0, 0.18), (0.08, 0.18), (0.14, 0.06), (0.28, 0.0), (0.3, -0.1), (0, -0.1)], segs=20) | smooth(40) | mat("gold", color=(1.0, 0.82, 0.42), roughness=0.3)
+_bead = icosphere(0.055, subdiv=1) | mat("gold", color=(1.0, 0.82, 0.42), roughness=0.3)
+beads = inst(_bead, at=[(1.4 * cos(2 * pi * i / 8), 1.4 * sin(2 * pi * i / 8), -1.27) for i in range(8)], name="bead")

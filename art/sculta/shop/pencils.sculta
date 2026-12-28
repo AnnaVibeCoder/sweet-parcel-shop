@@ -1,0 +1,7 @@
+# A jar with markers and a pair of paper stars, 1 stud wide.
+jar = revolve([(0, 0), (0.42, 0), (0.47, 0.06), (0.47, 0.82), (0.52, 0.86), (0.52, 0.92), (0.41, 0.92), (0.41, 0.1), (0, 0.1)], segs=32) | smooth(35) | mat("mint", color=(0.56, 0.85, 0.74), roughness=0.4)
+band = pipe(0.485, 0.46, 0.16) | align_z0(0.36) | mat("cream", color=(1.0, 0.97, 0.92), roughness=0.8)
+_pen = union([cyl(0.085, 1.25, segs=12, z0=0.12), cyl(0.1, 0.42, segs=12, z0=1.2), cyl(0.03, 0.1, segs=8, z0=1.6)])
+pink = _pen | rot(9, 4, 0) | move(-0.18, 0.12, 0) | mat("pink", color=(1.0, 0.55, 0.71), roughness=0.5)
+lilac = _pen | rot(-6, 10, 0) | move(-0.08, -0.14, 0.03) | mat("lilac", color=(0.8, 0.7, 0.96), roughness=0.5)
+yellow = _pen | rot(4, -9, 0) | move(0.2, 0.02, -0.02) | mat("yellow", color=(1.0, 0.85, 0.45), roughness=0.5)

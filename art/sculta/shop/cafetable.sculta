@@ -1,0 +1,7 @@
+# The round café table: a curvy foot and a cloth with a scalloped edge. The top is at 2.8.
+foot = revolve([(0, 0), (0.95, 0), (0.98, 0.08), (0.7, 0.2), (0.3, 0.34), (0.2, 0.6), (0.17, 1.2), (0.28, 1.45), (0.17, 1.7), (0.2, 2.2), (0.5, 2.45), (0, 2.5)], segs=28) | smooth(45) | mat("white", color=(1.0, 0.98, 0.97), roughness=0.5)
+top = revolve([(0, 2.45), (1.74, 2.45), (1.82, 2.53), (1.82, 2.64), (1.74, 2.72), (0, 2.72)], segs=44) | smooth(45) | mat("white", color=(1.0, 0.98, 0.97), roughness=0.5)
+def lace(r, z, drop, k=112) = [((r + 0.03 * cos(2 * pi * 14 * i / k)) * cos(2 * pi * i / k), (r + 0.03 * cos(2 * pi * 14 * i / k)) * sin(2 * pi * i / k), z - drop * abs(cos(pi * 14 * i / k))) for i in range(k)]
+cloth = sheet([lace(0.03, 2.77, 0), lace(1.7, 2.77, 0), lace(1.86, 2.7, 0), lace(1.92, 2.45, 0.18)], t=0.05, closed=true) | smooth(40) | mat("painted", color=(0.98, 0.7, 0.81), roughness=0.9, double_sided=true)
+_dot = cyl(0.09, 0.03, segs=14) | mat("white", color=(1.0, 0.98, 0.97), roughness=0.5)
+dots = inst(_dot, at=[(1.45 * cos(2 * pi * i / 14), 1.45 * sin(2 * pi * i / 14), 2.8) for i in range(14)] + [(0, 0, 2.79)], name="dot")

@@ -1,6 +1,6 @@
 --!strict
 -- Runs each player's current order in their own shop. Clicks on the shelves and box,
--- and E at the computer and the cup of beads, arrive on the server by themselves; everything else through checked remotes.
+-- and E at the computer, the cup of beads and the packing table, arrive on the server by themselves; everything else through checked remotes.
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -43,12 +43,14 @@ local function notify(player: Player, kind: Types.NoticeKind, text: string, coin
 	Net.getRemote("Notice"):FireClient(player, notice)
 end
 
-local function lookOf(equipped: { [string]: string }): StudioBuilder.Look
-	local function color(kind: Types.StyleKind): Color3
-		local rgb = Styles.equipped(kind, equipped).color
-		return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
-	end
-	return { box = color("Box"), tissue = color("Tissue"), tape = color("Tape") }
+-- What the player picked for this parcel, or else what they used last.
+local function lookOf(equipped: { [string]: string }, order: Types.Order?): StudioBuilder.Look
+	local rgb = Styles.equipped("Box", equipped).color
+	return {
+		box = Color3.fromRGB(rgb[1], rgb[2], rgb[3]),
+		tissue = Styles.find(order and order.tissue or "") or Styles.equipped("Tissue", equipped),
+		tape = Styles.find(order and order.tape or "") or Styles.equipped("Tape", equipped),
+	}
 end
 
 local function show(player: Player, session: Session)
@@ -57,7 +59,7 @@ local function show(player: Player, session: Session)
 	if not profile then
 		return
 	end
-	local look = lookOf(profile.equipped)
+	local look = lookOf(profile.equipped, order)
 	if order then
 		StudioBuilder.showOrder(session.studio, order, look)
 	else
@@ -155,12 +157,46 @@ local function gather(player: Player, key: string)
 	end)
 end
 
-local function wrap(player: Player)
+-- Shows the box close up. The player picks paper, tape and label there.
+local function useTable(player: Player)
+	local session = sessions[player]
+	if not session or not limiter.allow(player, os.clock()) then
+		return
+	end
+	local stage = if session.order then session.order.stage else nil
+	if not isInOwnShop(player, session) then
+		notify(player, "Info", "Step inside your shop first!")
+	elseif not stage then
+		notify(player, "Info", "Take an order at the computer first!")
+	elseif stage == "Scoop" or stage == "Gather" then
+		notify(player, "Info", "Find all the treats first!")
+	elseif stage ~= "Done" then
+		Net.getRemote("PackOpen"):FireClient(player)
+	end
+end
+
+-- Puts in the paper or puts on the tape, whichever is next. Yields if the player's choice is
+-- new, because it is saved for next time.
+function OrderService.requestWrap(player: Player, key: string)
 	act(player, function(session, order)
-		if OrderLogic.wrap(order) == "Ok" then
-			local isTaped = order.stage == "Label"
-			notify(player, "Wrap", if isTaped then "Taped shut!" else "Tissue tucked in!")
-			show(player, session)
+		local profile = ProfileService.get(player)
+		local style = Styles.find(key)
+		local kind: Types.StyleKind = if order.stage == "Tissue" then "Tissue" else "Tape"
+		if not profile or not style or style.kind ~= kind then
+			return
+		end
+		if not Styles.isOwned(style, profile.styles) or OrderLogic.wrap(order) ~= "Ok" then
+			return
+		end
+		if kind == "Tissue" then
+			order.tissue = key
+		else
+			order.tape = key
+		end
+		notify(player, "Wrap", if kind == "Tape" then "Taped shut!" else "Paper tucked in!")
+		show(player, session)
+		if Styles.equipped(kind, profile.equipped) ~= style then
+			ProfileService.equip(player, key)
 		end
 	end)
 end
@@ -277,6 +313,7 @@ function OrderService.addPlayer(player: Player, studio: StudioBuilder.Studio)
 		{
 			{ click = studio.computer.click, prompt = studio.computer.prompt, use = useComputer },
 			{ click = studio.scoop.click, prompt = studio.scoop.prompt, use = useCup },
+			{ click = studio.parcelClick, prompt = studio.parcelPrompt, use = useTable },
 		}
 	do
 		onOwnerClick(station.click, station.use)
@@ -286,7 +323,6 @@ function OrderService.addPlayer(player: Player, studio: StudioBuilder.Studio)
 			end
 		end)
 	end
-	onOwnerClick(studio.parcelClick, wrap)
 	for key, shelf in studio.shelves do
 		onOwnerClick(shelf.click, function()
 			gather(player, key)

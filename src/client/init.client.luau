@@ -23,6 +23,7 @@ local HelperMotion = require(script.HelperMotion)
 local HintsView = require(script.HintsView)
 local MenuView = require(script.MenuView)
 local OrderView = require(script.OrderView)
+local PackView = require(script.PackView)
 local PetMotion = require(script.PetMotion)
 local PetView = require(script.PetView)
 local RoomLight = require(script.RoomLight)
@@ -91,9 +92,21 @@ local dailyView = DailyView.new(gui, serverTime, function()
 end)
 local orderView = OrderView.new(gui, function(index: number)
 	Net.getRemote("SwapRequest"):FireServer(index)
-end, function(address: string)
-	Net.getRemote("LabelRequest"):FireServer(address)
 end)
+local packView = PackView.new(newCover("PackScreen"), serverTime, {
+	wrap = function(styleKey: string)
+		Net.getRemote("WrapRequest"):FireServer(styleKey)
+	end,
+	label = function(address: string)
+		Net.getRemote("LabelRequest"):FireServer(address)
+	end,
+	buy = function(request: Types.BuyRequest)
+		Net.getRemote("BuyRequest"):FireServer(request)
+	end,
+	closed = function()
+		gui.Enabled = true
+	end,
+})
 local shopView = ShopView.new(gui, serverTime, function(request: Types.BuyRequest)
 	Net.getRemote("BuyRequest"):FireServer(request)
 end, function(styleKey: string)
@@ -112,7 +125,10 @@ end)
 local houseView = HouseView.new(gui, Street.isFree, Street.at, function(slot: number)
 	Net.getRemote("HouseRequest"):FireServer(slot)
 end)
-local toast = Toast.new(gui)
+-- Above the close-ups too, which hide the other screens.
+local toastCover = newCover("Messages")
+toastCover.DisplayOrder = 10
+local toast = Toast.new(toastCover)
 
 local function changeSetting(key: Types.SettingKey, isOn: boolean)
 	local request: Types.SettingRequest = { key = key, isOn = isOn }
@@ -145,6 +161,9 @@ end, function()
 end)
 
 function openPet()
+	if packView.isOpen() or scoopView.isOpen() then
+		return
+	end
 	local left = if profileNow then Unlocks.ordersLeft("Pets", profileNow) else 0
 	if left > 0 then
 		toast.show({ kind = "Info", text = `Pets move in after {Unlocks.more(left)}!` })
@@ -169,7 +188,7 @@ local function canHire(): boolean
 	return own ~= nil and next(own.helpers) == nil and Unlocks.ordersLeft("Helpers", own) == 0
 end
 local function openItem(item: MenuView.Item)
-	if scoopView.isOpen() then
+	if scoopView.isOpen() or packView.isOpen() then
 		return
 	end
 	if not isSettledIn() then
@@ -263,7 +282,7 @@ local function showHints()
 	local own = profileNow
 	local isLearning = own ~= nil and not own.tutorialDone
 	local wantsHints = own ~= nil and own.hints ~= "Off"
-	local isBusy = scoopView.isOpen() or boardView.isOpen()
+	local isBusy = scoopView.isOpen() or boardView.isOpen() or packView.isOpen()
 	highlightStation(order, hasHouse and (isLearning or wantsHints) and not isBusy)
 end
 
@@ -296,6 +315,7 @@ Net.getRemote("OrderUpdate").OnClientEvent:Connect(function(state: Types.OrderUp
 	stage = if state.order then state.order.stage else nil
 	tutorialView.update(state.order)
 	scoopView.update(state.order)
+	packView.update(state.order)
 	showStage()
 	checkHouse()
 	showProgress()
@@ -344,6 +364,21 @@ Net.getRemote("ScoopOpen").OnClientEvent:Connect(function()
 	end
 end)
 
+Net.getRemote("PackOpen").OnClientEvent:Connect(function()
+	local house = Street.ownedBy(player.UserId)
+	if house and not packView.isOpen() then
+		shopView.close()
+		upgradeView.setOpen(false)
+		settingsView.setOpen(false)
+		collectionView.setOpen(false)
+		dailyView.setOpen(false)
+		petView.setOpen(false)
+		packView.open(house)
+		gui.Enabled = not packView.isOpen()
+		showStage()
+	end
+end)
+
 Net.getRemote("PetOpen").OnClientEvent:Connect(openPet)
 
 Net.getRemote("ProfileUpdate").OnClientEvent:Connect(function(profile: Types.ProfileView)
@@ -351,6 +386,7 @@ Net.getRemote("ProfileUpdate").OnClientEvent:Connect(function(profile: Types.Pro
 	profileNow = profile
 	settingsView.update(profile)
 	upgradeView.update(profile)
+	packView.setProfile(profile)
 	Sounds.setOn(not profile.soundOff)
 	checkHouse()
 	showProgress()

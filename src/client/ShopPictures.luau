@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Pets = require(ReplicatedStorage.Shared.Config.Pets)
 local PetModels = require(ReplicatedStorage.Shared.PetModels)
+local ShopModels = require(ReplicatedStorage.Shared.ShopModels)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 -- Helper, Upgrade and Pet, or a StyleKind. For a Pet the key is its look.
@@ -84,17 +85,6 @@ local DRAW: { [string]: Draw } = {
 	Wall = function(paint, color)
 		drawHouse(paint, WOOD, color)
 	end,
-	-- The same little person that stands on the counters, see StudioBuilder.
-	Helper = function(paint, color)
-		paint(Block, Vector3.new(0.8, 0.9, 0.6), CFrame.new(0, 0.5, 0), color)
-		paint(Block, Vector3.new(0.6, 0.6, 0.1), CFrame.new(0, 0.45, 0.32), WHITE)
-		paint(Ball, Vector3.one * 1.1, CFrame.new(0, 1.4, 0), color)
-		paint(Block, Vector3.new(0.7, 0.35, 0.7), CFrame.new(0, 2.05, 0), WHITE)
-		for _, side in { -1, 1 } do
-			paint(Ball, Vector3.one * 0.3, CFrame.new(side * 0.5, 0.65, 0.1), color)
-			paint(Ball, Vector3.one * 0.16, CFrame.new(side * 0.2, 1.5, 0.5), INK)
-		end
-	end,
 	Upgrade = function(paint, _, key)
 		if key == "Scoop" then
 			disc(paint, 1.7, 0.7, 0.6, PINK)
@@ -157,6 +147,9 @@ function ShopPictures.show(
 	elseif pet then
 		-- Pets face -Z and are twice as tall as the rest.
 		PetModels.build(pet, CFrame.Angles(0, math.pi, 0), 0.56, picture)
+	elseif kind == "Helper" and color then
+		local skin = Color3.fromRGB(color[1], color[2], color[3])
+		ShopModels.copy("Helper", CFrame.new(), picture, Vector3.one * 0.85, { skin = skin })
 	elseif DRAW[kind] then
 		local function paint(shape: Enum.PartType, size: Vector3, at: CFrame, tint: Color3): Part
 			local part = Instance.new("Part")

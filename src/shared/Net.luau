@@ -11,6 +11,7 @@ export type RemoteName =
 	| "EquipRequest"
 	| "TakeRequest"
 	| "ScoopRequest"
+	| "WrapRequest"
 	| "ClaimRequest"
 	| "RollRequest"
 	| "PetRequest"
@@ -18,6 +19,7 @@ export type RemoteName =
 	| "OrderUpdate"
 	| "BoardOpen"
 	| "ScoopOpen"
+	| "PackOpen"
 	| "PetOpen"
 	| "ProfileUpdate"
 	| "Notice"
@@ -30,6 +32,7 @@ local REMOTE_NAMES: { RemoteName } = {
 	"EquipRequest",
 	"TakeRequest",
 	"ScoopRequest", -- carries nothing
+	"WrapRequest",
 	"ClaimRequest", -- carries nothing
 	"RollRequest", -- carries nothing
 	"PetRequest",
@@ -37,6 +40,7 @@ local REMOTE_NAMES: { RemoteName } = {
 	"OrderUpdate",
 	"BoardOpen", -- the player used their computer
 	"ScoopOpen", -- the player used their cup of beads
+	"PackOpen", -- the player used their packing table
 	"PetOpen", -- the player pressed E at their pet bed
 	"ProfileUpdate",
 	"Notice",
@@ -97,6 +101,11 @@ end
 
 -- The style key to use.
 function Net.parseEquip(payload: unknown): string?
+	return asText(payload)
+end
+
+-- The style key of the paper or tape to put on.
+function Net.parseWrap(payload: unknown): string?
 	return asText(payload)
 end
 

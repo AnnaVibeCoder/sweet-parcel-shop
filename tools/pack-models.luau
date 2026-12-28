@@ -1,8 +1,10 @@
 --!strict
--- Joins the garden models made by Sculta into one file for Studio, with one mesh for every
--- model and colour. Run it after changing a model in art/sculta:
---   lune run tools/pack-garden PATH_TO_SCULTA
--- It writes art/sculta/garden.glb, and garden-centres.json for tools/take-model.luau.
+-- Joins the models made by Sculta into one file for Studio, with one mesh for every model and
+-- colour. Run it after changing a model in art/sculta (the garden) or art/sculta/shop:
+--   lune run tools/pack-models garden PATH_TO_SCULTA
+--   lune run tools/pack-models shop PATH_TO_SCULTA
+-- It writes art/sculta/garden.glb or shop.glb, and a list of where each mesh belongs and its
+-- colour for tools/take-model.luau.
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -11,23 +13,75 @@ local serde = require("@lune/serde")
 
 local CFrame, Vector3 = roblox.CFrame, roblox.Vector3
 local FOLDER = "art/sculta/"
+local set = process.args[1]
 -- Where each model stands in the file, so that they do not lie inside each other.
-local MODELS = {
+local GARDEN = {
 	{ file = "fountain", name = "Fountain", at = { 0, 0, 0 } },
 	{ file = "tree", name = "Tree", at = { 20, 0, 0 } },
 	{ file = "bench", name = "Bench", at = { 0, 0, 15 } },
 	{ file = "flowerbed", name = "FlowerBed", at = { 20, 0, 15 } },
 }
+-- By the name of the file in art/sculta/shop.
+local SHOP: { [string]: string } = {
+	macaron = "Macaron",
+	tart = "Tart",
+	donut = "Donut",
+	pudding = "Pudding",
+	lollipop = "Lollipop",
+	truffle = "Truffle",
+	cake = "Cake",
+	box = "Box",
+	flaps = "Flaps",
+	lid = "Lid",
+	ruffle = "Ruffle",
+	tag = "Tag",
+	cuttingmat = "CuttingMat",
+	dispenser = "Dispenser",
+	scissors = "Scissors",
+	spools = "Spools",
+	pencils = "Pencils",
+	cafetable = "CafeTable",
+	stool = "Stool",
+	tallplant = "TallPlant",
+	sillpot = "SillPot",
+	hangingplant = "HangingPlant",
+	gift = "Gift",
+	lamp = "Lamp",
+	bouquet = "Bouquet",
+	helper = "Helper",
+}
+type Model = { file: string, name: string, at: { number } }
+local MODELS: { Model } = GARDEN
+assert(set == "garden" or set == "shop", "say which set: garden or shop")
+if set == "shop" then
+	MODELS = {}
+	local files = {}
+	for file in SHOP do
+		table.insert(files, file)
+	end
+	table.sort(files)
+	for index, file in files do
+		local column, row = (index - 1) % 6, (index - 1) // 6
+		local at = { column * 14, 0, row * 10 }
+		table.insert(MODELS, { file = `shop/{file}`, name = SHOP[file], at = at })
+	end
+end
 local FLOAT, UINT = 5126, 5125
 
-type Mesh = { points: { any }, normals: { any }, corners: { number } }
+type Mesh = { points: { any }, normals: { any }, corners: { number }, color: { number } }
 
-local sculta = assert(process.args[1], "say where sculta.exe is")
+local sculta = assert(process.args[2], "say where sculta.exe is")
 local meshes: { [string]: Mesh } = {}
 local centres: { [string]: any } = {}
 
+-- Files store how much light there is; Roblox wants what a screen shows, from 0 to 255.
+local function toScreen(light: number): number
+	local shown = if light <= 0.0031308 then light * 12.92 else 1.055 * light ^ (1 / 2.4) - 0.055
+	return math.round(shown * 255)
+end
+
 local function readModel(model: any)
-	local path = `{FOLDER}{model.file}.glb`
+	local path = `{FOLDER}one-model.glb`
 	local result = process.exec(sculta, {
 		"eval",
 		"--strict",
@@ -91,9 +145,13 @@ local function readModel(model: any)
 			)
 		local scale = parentScale * Vector3.new(s[1], s[2], s[3])
 		for _, primitive in if node.mesh then json.meshes[node.mesh + 1].primitives else {} do
-			local material = json.materials[primitive.material + 1].name
-			local name = `{model.name}_{material}`
-			local mesh = meshes[name] or { points = {}, normals = {}, corners = {} }
+			local material = json.materials[primitive.material + 1]
+			local name = `{model.name}_{material.name}`
+			local color = {}
+			for index = 1, 3 do
+				color[index] = toScreen(material.pbrMetallicRoughness.baseColorFactor[index])
+			end
+			local mesh = meshes[name] or { points = {}, normals = {}, corners = {}, color = color }
 			meshes[name] = mesh
 			local first = #mesh.points
 			for _, point in readVectors(primitive.attributes.POSITION) do
@@ -195,8 +253,9 @@ local function writeFile()
 			at = { at.X, at.Y, at.Z },
 			inFile = { middle.X, middle.Y, middle.Z },
 			size = { wide.X, wide.Y, wide.Z },
+			color = mesh.color,
 		}
-		print(name, #mesh.corners / 3, "triangles")
+		print(name, #mesh.corners / 3, "triangles", table.concat(mesh.color, " "))
 	end
 
 	json.buffers = { { byteLength = size } }
@@ -204,14 +263,14 @@ local function writeFile()
 	text ..= string.rep(" ", -#text % 4)
 	local binary = table.concat(chunks)
 	fs.writeFile(
-		`{FOLDER}garden.glb`,
+		`{FOLDER}{set}.glb`,
 		string.pack("<c4I4I4", "glTF", 2, 28 + #text + #binary)
 			.. string.pack("<I4c4", #text, "JSON")
 			.. text
 			.. string.pack("<I4I4", #binary, 0x004E4942)
 			.. binary
 	)
-	fs.writeFile(`{FOLDER}garden-centres.json`, serde.encode("json", centres, true))
+	fs.writeFile(`{FOLDER}{set}-centres.json`, serde.encode("json", centres, true))
 end
 
 for _, model in MODELS do

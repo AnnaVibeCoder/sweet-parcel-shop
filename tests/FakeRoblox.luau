@@ -76,6 +76,7 @@ function FakeRoblox.newLoader(services: { [string]: any }): (path: string) -> an
 	all.ServerStorage = storage
 	all.ReplicatedStorage = {
 		Shared = modulePath("src/shared"),
+		ShopModels = roblox.deserializeModel(fs.readFile("assets/Shop.rbxm"))[1],
 		FindFirstChild = function(): any
 			return nil
 		end,

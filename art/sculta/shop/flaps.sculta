@@ -1,0 +1,5 @@
+# The four flaps of the open box, folded outwards.
+def flap(w, d) = extrude2d(fillet2d([(-w / 2, 0, 0), (w / 2, 0, 0), (w / 2 - 0.12, d, 0.16), (-w / 2 + 0.12, d, 0.16)], segs=4), -0.05, 0.05)
+_long = flap(5.2, 1.25)
+_short = flap(3.6, 1.1)
+flaps = union([_long | rot(-38, 0, 0) | move(0, 1.84, 0.97), _long | rot(-38, 0, 0) | rot(0, 0, 180) | move(0, -1.84, 0.97), _short | rot(-30, 0, 0) | rot(0, 0, 90) | move(-2.64, 0, 0.97), _short | rot(-30, 0, 0) | rot(0, 0, -90) | move(2.64, 0, 0.97)]) | mat("card", color=(0.8, 0.65, 0.47), roughness=0.9)

@@ -42,7 +42,8 @@ function Street.isFree(slot: number): boolean
 end
 
 -- Only the owner sees the E buttons in a shop; guests cannot use them anyway. The computer's
--- is there between orders, and the one at the cup of beads when it is time to scoop.
+-- is there between orders, the one at the cup of beads when it is time to scoop, and the one
+-- at the packing table when all the treats are in the box.
 function Street.showPrompts(userId: number, stage: Types.Stage?)
 	for _, house in Street.houses() do
 		local isMine = house:GetAttribute("OwnerId") == userId
@@ -56,6 +57,7 @@ function Street.showPrompts(userId: number, stage: Types.Stage?)
 		show("Perch", true)
 		show("Computer", stage == nil)
 		show("Cup", stage == "Scoop")
+		show("Parcel", stage == "Tissue" or stage == "Tape" or stage == "Label")
 	end
 end
 

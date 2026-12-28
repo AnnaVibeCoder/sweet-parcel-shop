@@ -32,11 +32,11 @@ function TutorialView.describe(order: Types.Order?): (string, number)
 		end
 		text = `Each bead is a treat! Click the one under the arrow. {packed} / {#order.candies}`
 	elseif order.stage == "Tissue" then
-		text = "Click the box to tuck in the tissue."
+		text = "Go to the packing table and press E. Pick a paper you like!"
 	elseif order.stage == "Tape" then
-		text = "Click the box again to tape it shut."
+		text = "Press E at the packing table and pick a tape."
 	elseif order.stage == "Label" then
-		text = `Who is it for? Pick the label for {order.customer}.`
+		text = `Press E at the packing table and pick the label for {order.customer}.`
 	else
 		text = "Your first parcel is on its way!"
 	end

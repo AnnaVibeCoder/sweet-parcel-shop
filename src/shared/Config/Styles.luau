@@ -1,6 +1,7 @@
 --!strict
 -- Looks that players collect and equip. They never change pay. The key is saved: never rename
--- one. A price of 0 means every player starts with it; each kind needs exactly one of those.
+-- one. A price of 0 means every player starts with it. Each kind needs one of those; the first
+-- is what players use until they choose.
 
 local Types = require("../Types")
 
@@ -14,6 +15,7 @@ export type Style = {
 	price: number,
 	rarity: Types.Rarity,
 	light: Light?, -- Room only
+	pattern: string?, -- Tissue and Tape only: a sign printed all over it
 }
 
 local LIST: { Style } = {
@@ -54,17 +56,37 @@ local LIST: { Style } = {
 		key = "RoseTissue",
 		kind = "Tissue",
 		name = "Rose Tissue",
-		color = { 255, 190, 215 },
+		color = { 255, 170, 200 },
 		price = 0,
 		rarity = "Common",
+		pattern = "●",
+	},
+	{
+		key = "PeachTissue",
+		kind = "Tissue",
+		name = "Peach Hearts",
+		color = { 255, 190, 150 },
+		price = 0,
+		rarity = "Common",
+		pattern = "♥",
+	},
+	{
+		key = "SkyTissue",
+		kind = "Tissue",
+		name = "Sky Dots",
+		color = { 150, 200, 245 },
+		price = 0,
+		rarity = "Common",
+		pattern = "●",
 	},
 	{
 		key = "MintTissue",
 		kind = "Tissue",
 		name = "Mint Tissue",
-		color = { 165, 230, 200 },
+		color = { 145, 220, 185 },
 		price = 80,
 		rarity = "Common",
+		pattern = "●",
 	},
 	{
 		key = "LilacTissue",
@@ -73,15 +95,43 @@ local LIST: { Style } = {
 		color = { 200, 165, 240 },
 		price = 250,
 		rarity = "Rare",
+		pattern = "♥",
+	},
+	{
+		key = "StarryTissue",
+		kind = "Tissue",
+		name = "Starry Night",
+		color = { 85, 85, 165 },
+		price = 600,
+		rarity = "Legendary",
+		pattern = "★",
 	},
 
 	{
 		key = "PinkTape",
 		kind = "Tape",
 		name = "Pink Tape",
-		color = { 255, 205, 220 },
+		color = { 255, 150, 185 },
 		price = 0,
 		rarity = "Common",
+	},
+	{
+		key = "MintTape",
+		kind = "Tape",
+		name = "Mint Dots",
+		color = { 130, 210, 180 },
+		price = 0,
+		rarity = "Common",
+		pattern = "●",
+	},
+	{
+		key = "LemonTape",
+		kind = "Tape",
+		name = "Lemon Hearts",
+		color = { 250, 205, 95 },
+		price = 0,
+		rarity = "Common",
+		pattern = "♥",
 	},
 	{
 		key = "BerryTape",
@@ -90,6 +140,7 @@ local LIST: { Style } = {
 		color = { 200, 60, 110 },
 		price = 80,
 		rarity = "Common",
+		pattern = "♥",
 	},
 	{
 		key = "OceanTape",
@@ -98,6 +149,16 @@ local LIST: { Style } = {
 		color = { 45, 125, 190 },
 		price = 250,
 		rarity = "Rare",
+		pattern = "●",
+	},
+	{
+		key = "StarryTape",
+		kind = "Tape",
+		name = "Starry Tape",
+		color = { 125, 90, 190 },
+		price = 600,
+		rarity = "Legendary",
+		pattern = "★",
 	},
 
 	{
