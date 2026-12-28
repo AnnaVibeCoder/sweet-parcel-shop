@@ -9,11 +9,13 @@ local Parts = require(script.Parent.Parts)
 
 local LAWN = 86 -- reaches exactly to the four shop floors
 local PATH_WIDTH = 9
+local ROUND_PATH = 24 -- width
+local ROUND_BLOCKS = 16 -- turned blocks that make the round path; Roblox's discs show corners
 local CORNER = 26 -- where the trees stand, from the middle
 local BENCH_DISTANCE = 14.5
 local SPAWN_DISTANCE = 18 -- from the middle; nearer, the camera would be inside the fountain
 
-local GRASS = Color3.fromRGB(150, 210, 140)
+local GRASS = Color3.fromRGB(150, 210, 140) -- the Ground in default.project.json has it too
 local STONE = Color3.fromRGB(245, 230, 215)
 local DROPS = Color3.fromRGB(215, 242, 255)
 
@@ -50,6 +52,22 @@ local function addSplash(garden: Instance)
 	drops.Size = NumberSequence.new(0.35, 0.05)
 	drops.Color = ColorSequence.new(DROPS)
 	drops.Parent = surface
+end
+
+-- All paths have one height and colour, so no edge shows where they cross.
+local function buildPaths(garden: Instance)
+	local function path(name: string, width: number, length: number, angle: number)
+		local at = CFrame.new(0, 0.05, 0) * CFrame.Angles(0, angle, 0)
+		local part = Parts.block(garden, name, Vector3.new(width, 0.1, length), at, STONE)
+		part.CanCollide = false
+		part.CastShadow = false
+	end
+	path("Path", PATH_WIDTH, LAWN, 0)
+	path("Path", PATH_WIDTH, LAWN, math.pi / 2)
+	local width = ROUND_PATH * math.tan(math.pi / ROUND_BLOCKS / 2)
+	for index = 1, ROUND_BLOCKS do
+		path("RoundPath", width, ROUND_PATH, math.pi * index / ROUND_BLOCKS)
+	end
 end
 
 local function buildFountain(garden: Instance)
@@ -102,12 +120,7 @@ end
 function GardenBuilder.build(parent: Instance): { SpawnLocation }
 	local garden = Parts.group("Garden", "Model", parent)
 	Parts.block(garden, "Lawn", Vector3.new(LAWN, 0.5, LAWN), CFrame.new(0, -0.25, 0), GRASS)
-	-- Paths lie at slightly different heights so they never flicker where they cross.
-	Parts.disc(garden, "RoundPath", 24, 0.12, CFrame.new(0, 0.06, 0), STONE).CanCollide = false
-	for index, size in { Vector3.new(PATH_WIDTH, 0.1, LAWN), Vector3.new(LAWN, 0.08, PATH_WIDTH) } do
-		local at = CFrame.new(0, size.Y / 2, 0)
-		Parts.block(garden, `Path{index}`, size, at, STONE).CanCollide = false
-	end
+	buildPaths(garden)
 	buildFountain(garden)
 	local spawns: { SpawnLocation } = {}
 	for index = 1, 4 do

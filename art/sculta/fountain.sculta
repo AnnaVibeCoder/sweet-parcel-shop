@@ -34,9 +34,9 @@ top_bowl = sheet([
   | mat("pink_stone", color=(0.98, 0.76, 0.84), roughness=0.6)
 
 def slab(s, t) = extrude2d(heart2d(s), -t, t, plane="xz")
-# Three slices make it round and puffy.
-_heart = union([slab(0.78, 0.1), slab(0.7, 0.2), slab(0.54, 0.27)])
-heart = _heart | move(0, 0, 6.5)
+# Heart outlines that shrink towards the front and the back make it round and puffy.
+heart = loft([(0.36 * sin(pi * i / 14), heart2d(0.8 * cos(pi * i / 14), 40)) for i in range(-6, 7)])
+  | rot(90, 0, 0) | move(0, 0, 6.5) | smooth(angle=50)
   | mat("heart", color=(0.95, 0.42, 0.62), roughness=0.3)
 _small_heart = slab(0.3, 0.08) | mat("heart", color=(0.95, 0.42, 0.62), roughness=0.3)
 hearts = inst(_small_heart, at=[(4.62 * sin(pi * i / 6), -4.62 * cos(pi * i / 6), 0.8) for i in range(12)], rot=[(0, 0, 30 * i) for i in range(12)], name="small_heart")

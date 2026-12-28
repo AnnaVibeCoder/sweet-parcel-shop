@@ -19,7 +19,7 @@
         "$properties": {
           "Anchored": true,
           "Locked": true,
-          "Color": [0.55, 0.74, 0.58],
+          "Color": [0.588, 0.824, 0.549],
           "Material": "SmoothPlastic",
           "CFrame": [0, -10.4, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
           "Size": [2048, 20, 2048]
