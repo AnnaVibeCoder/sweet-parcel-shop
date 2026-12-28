@@ -12,7 +12,8 @@ local Houses = require(ReplicatedStorage.Shared.Config.Houses)
 local Parts = require(script.Parent.Parts)
 local StudioBuilder = require(script.Parent.StudioBuilder)
 
-local DISTANCE = 64 -- from the middle of the garden to the middle of each house
+-- From the middle of the garden to the middle of each house.
+local DISTANCE = GardenBuilder.HALF_LAWN + HouseBuilder.FLOOR_FRONT
 
 local StudioService = {}
 

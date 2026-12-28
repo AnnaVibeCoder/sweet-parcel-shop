@@ -18,7 +18,7 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
-SCALE = 1.4  # as in HouseBuilder.luau; the numbers copied from there are multiplied by it
+SCALE = 1.4  # MODELLED_SCALE in HouseBuilder.luau; the numbers copied from there are multiplied by it
 FRONT = 14.5
 WINDOW_X, WINDOW_WIDTH, WINDOW_LOW, WINDOW_SPRING, WINDOW_HIGH = 11.6, 9, 2.8, 7.6, 9.8
 DOOR_WIDTH, DOOR_SPRING = 10, 7.3

@@ -468,11 +468,11 @@ test("the server runs a whole order and refuses other players", function()
 	local function inShop(x: number, z: number): any
 		return studio.origin * roblox.CFrame.new(x, 3, z)
 	end
-	-- Spawns in the garden, 18 studs from the middle, too far away to work.
+	-- Spawns in the garden, 23 studs from the middle, too far away to work.
 	local inGarden = player.RespawnLocation.CFrame
-	equal(math.round(inGarden.Position.Magnitude), 18)
+	equal(math.round(inGarden.Position.Magnitude), 23)
 	-- Straight ahead of the spawn is the middle of the house.
-	local ahead = (inGarden * roblox.CFrame.new(0, 0, -46)).Position - studio.origin.Position
+	local ahead = (inGarden * roblox.CFrame.new(0, 0, -58.5)).Position - studio.origin.Position
 	equal(math.round(ahead.Magnitude), 0)
 	position = inShop(0, 7)
 	equal(profiles.load(player), true)
@@ -611,7 +611,7 @@ test("the server runs a whole order and refuses other players", function()
 	position = inShop(12, 7)
 	pets.requestRoll(player, start)
 	equal(sent.ProfileUpdate.petRolls, 0)
-	position = inShop(-11, 4)
+	position = inShop(-14, 1)
 	studio.petPrompt.Triggered:Fire(player)
 	equal(petsOpened, 1)
 	pets.requestRoll(player, start)
@@ -1018,6 +1018,17 @@ test("the detailed roof and arches turn and change colour with the house", funct
 	equal(shell:FindFirstChild("ArchWall").Color, red)
 	-- The front faces the garden, so the window frames are nearer to it than the house is.
 	assert(shell:FindFirstChild("Trim").CFrame.X < 45, "the frames are on the wrong side")
+	-- They grow with the house: the arches reach from the floor to the wall above the door.
+	local arch, frontWall = 0, 0
+	for _, part in shell:GetChildren() do
+		local top = part.CFrame.Y + part.Size.Y / 2
+		if part.Name == "ArchWall" then
+			arch = math.max(arch, top)
+		elseif part.Name == "FrontWall" and top < builder.Room.height - 0.1 then
+			frontWall = math.max(frontWall, top)
+		end
+	end
+	assert(math.abs(arch - frontWall) < 0.2, `the arches end at {arch}, the wall at {frontWall}`)
 end)
 
 test("the garden's benches face the fountain, and trees stand on the lawn", function()
@@ -1040,18 +1051,114 @@ test("the garden's benches face the fountain, and trees stand on the lawn", func
 	equal(trees, 4)
 end)
 
+test("the whole shop is near enough to work in, and the garden is not", function()
+	local load = FakeRoblox.newLoader({})
+	local room = load("src/server/HouseBuilder").Room
+	local reach = load("src/shared/Config/GameConfig").MaxActionDistance
+	local corner = math.sqrt(room.halfWidth ^ 2 + room.halfDepth ^ 2)
+	assert(reach > corner and reach < corner + 3, `the corner is {corner} studs away`)
+end)
+
+test("nothing solid hides the view through the side windows", function()
+	local load = FakeRoblox.newLoader({ Workspace = roblox.Instance.new("Folder") })
+	local parent = roblox.Instance.new("Folder")
+	local origin = roblox.CFrame.new()
+	load("src/server/StudioBuilder").build(origin, 1, "Test", parent)
+	local windows = load("src/server/HouseBuilder").SideWindows
+	local y = (windows.low + windows.high) / 2 + 1.5 -- beside the bars, above the flowers
+	local glass = 0
+	for _, part in parent:GetDescendants() do
+		if part:IsA("BasePart") and part.Transparency < 1 then
+			for _, z in windows.middles do
+				for _, side in { -1, 1 } do
+					-- The spot on the ray from the middle of the room that is nearest to this part.
+					local x = side * math.clamp(side * part.CFrame.X, 20, 40)
+					local spot = part.CFrame:PointToObjectSpace(roblox.Vector3.new(x, y, z + 1.5))
+					local half = part.Size / 2
+					local isHit = math.abs(spot.X) < half.X
+						and math.abs(spot.Y) < half.Y
+						and math.abs(spot.Z) < half.Z
+					if isHit and part.Name == "Glass" then
+						glass += 1
+						equal(part.CanCollide, true)
+					else
+						assert(not isHit, `{part.Name} hides the view`)
+					end
+				end
+			end
+		end
+	end
+	equal(glass, #windows.middles * 2)
+end)
+
+test("the houses, their fences and the garden do not stand in each other", function()
+	local workspace = roblox.Instance.new("Folder")
+	local load = FakeRoblox.newLoader({ Workspace = workspace })
+	load("src/server/StudioService").start()
+	local function edges(part: any): (any, any)
+		local at = part.CFrame
+		local half = at.RightVector * part.Size.X / 2
+		local up, forward = at.UpVector * part.Size.Y / 2, at.LookVector * part.Size.Z / 2
+		local reach = roblox.Vector3.new(
+			math.abs(half.X) + math.abs(up.X) + math.abs(forward.X),
+			0,
+			math.abs(half.Z) + math.abs(up.Z) + math.abs(forward.Z)
+		)
+		return at.Position - reach, at.Position + reach
+	end
+	local function overlap(a: any, b: any): boolean
+		local aLow, aHigh = edges(a)
+		local bLow, bHigh = edges(b)
+		return aLow.X < bHigh.X and bLow.X < aHigh.X and aLow.Z < bHigh.Z and bLow.Z < aHigh.Z
+	end
+	local houses, beds = {}, {}
+	for _, child in workspace:GetChildren() do
+		if child.Name == "Garden" then
+			for _, item in child:GetChildren() do
+				if item.Name == "FlowerBed" then
+					table.insert(beds, item:FindFirstChild("stone"))
+				end
+			end
+		else
+			table.insert(houses, child)
+		end
+	end
+	equal(#houses, 4)
+	equal(#beds, 12)
+	for index, house in houses do
+		for _, picket in house:FindFirstChild("Fence"):GetChildren() do
+			for _, bed in beds do
+				assert(not overlap(picket, bed), "a flower bed is in a fence")
+			end
+		end
+		for other = index + 1, #houses do
+			for _, name in { "Roof", "Eave" } do
+				local a = house:FindFirstChild("Shell"):FindFirstChild(name)
+				local b = houses[other]:FindFirstChild("Shell"):FindFirstChild(name)
+				assert(not overlap(a, b), "two houses touch")
+			end
+		end
+	end
+end)
+
 test("the camera stays on the player's side of the walls, and looks through the door", function()
 	local workspace = roblox.Instance.new("Folder")
 	local load =
 		FakeRoblox.newLoader({ Workspace = workspace, Players = {}, RunService = {}, task = {} })
-	-- The house stands like the first one: 64 studs from the fountain, facing it.
+	-- The door faces +Z, 64 studs from the middle. All places here are for a floor 53.2 studs wide,
+	-- and grow with the house.
 	local origin = roblox.CFrame.new(0, 0, -64)
 	local colors = { roof = roblox.Color3.new(), wall = roblox.Color3.new() }
 	load("src/server/HouseBuilder").build(workspace, origin, "Test", colors)
 	local floors = { workspace:FindFirstChild("Room"):FindFirstChild("Floor") }
+	local scale = floors[1].Size.X / 53.2
+	local function real(at: any): any
+		return origin.Position + (at - origin.Position) * scale
+	end
 	local function camera(fromZ: number, to: any, fromX: number?): any
 		local from = roblox.Vector3.new(fromX or 0, 5, fromZ)
-		return from + (to - from) * load("src/client/HouseCamera").freeShare(floors, from, to)
+		local houseCamera = load("src/client/HouseCamera")
+		return from + (to - from) * houseCamera.freeShare(floors, real(from), real(to))
 	end
 	local stopped = camera(-20, roblox.Vector3.new(0, 12, -60))
 	assert(stopped.Z > -40.3 and stopped.Z < -39, `the camera stopped at {stopped.Z}`)
@@ -1070,14 +1177,15 @@ test("the camera stays on the player's side of the walls, and looks through the 
 	-- Inside: under the ceiling, and behind the front, side and back walls.
 	local ceiling = workspace:FindFirstChild("Shell"):FindFirstChild("Ceiling")
 	local under = camera(-64, roblox.Vector3.new(0, 40, -55))
-	assert(under.Y < ceiling.CFrame.Y - ceiling.Size.Y / 2 - 0.5, `the camera is at {under.Y}`)
+	local bottom = (ceiling.CFrame.Y - ceiling.Size.Y / 2) / scale
+	assert(under.Y < bottom - 0.5, `the camera is at {under.Y}`)
 	assert(camera(-64, roblox.Vector3.new(15, 12, -30), 15).Z < -44.6, "it left by the front")
 	assert(camera(-64, roblox.Vector3.new(40, 8, -64)).X < 25, "it left by the side")
 	assert(camera(-64, roblox.Vector3.new(0, 8, -100)).Z > -79.5, "it is in the awning")
 	equal(camera(-64, roblox.Vector3.new(0, 10, -54)).Z, -54)
 	local roomAt = load("src/client/HouseCamera").roomAt
-	equal(roomAt(floors, roblox.Vector3.new(0, 10, -60)), floors[1])
-	equal(roomAt(floors, roblox.Vector3.new(0, 10, -40)), nil)
+	equal(roomAt(floors, real(roblox.Vector3.new(0, 10, -60))), floors[1])
+	equal(roomAt(floors, real(roblox.Vector3.new(0, 10, -40))), nil)
 end)
 
 test("guests do not see the button on someone else's pet perch", function()

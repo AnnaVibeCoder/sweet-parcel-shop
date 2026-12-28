@@ -7,13 +7,15 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Parts = require(script.Parent.Parts)
 
-local LAWN = 86 -- reaches exactly to the four shop floors
-local PATH_WIDTH = 9
-local ROUND_PATH = 24 -- width
+local LAWN = 112 -- reaches exactly to the four shop floors
+local PATH_WIDTH = 11
+local ROUND_PATH = 34 -- width
 local ROUND_BLOCKS = 16 -- turned blocks that make the round path; Roblox's discs show corners
-local CORNER = 26 -- where the trees stand, from the middle
-local BENCH_DISTANCE = 14.5
-local SPAWN_DISTANCE = 18 -- from the middle; nearer, the camera would be inside the fountain
+local FOUNTAIN_SCALE, TREE_SCALE = 1.35, 1.25 -- how much bigger than their models
+local CORNER = 33 -- where the trees stand, from the middle
+local BED_NEAR, BED_FAR = 13, 31 -- where the flower beds along the paths lie
+local BENCH_DISTANCE = 19.5
+local SPAWN_DISTANCE = 23 -- from the middle; nearer, the camera would be inside the fountain
 
 local GRASS = Color3.fromRGB(150, 210, 140) -- the Ground in default.project.json has it too
 local STONE = Color3.fromRGB(245, 230, 215)
@@ -21,11 +23,21 @@ local DROPS = Color3.fromRGB(215, 242, 255)
 
 local GardenBuilder = {}
 
-local function copyModel(garden: Instance, name: string, at: CFrame, castsShadow: boolean)
+GardenBuilder.HALF_LAWN = LAWN / 2
+
+local function copyModel(
+	garden: Instance,
+	name: string,
+	at: CFrame,
+	castsShadow: boolean,
+	scale: number?
+)
+	local growth = scale or 1
 	local model = ServerStorage.Garden:FindFirstChild(name):Clone()
 	for _, item in model:GetChildren() do
 		local part = item :: MeshPart
-		part.CFrame = at * part.CFrame
+		part.Size *= growth
+		part.CFrame = at * (part.CFrame + part.CFrame.Position * (growth - 1))
 		part.CastShadow = castsShadow
 	end
 	model.Parent = garden
@@ -38,8 +50,9 @@ end
 
 -- Small drops that jump up where the water lands.
 local function addSplash(garden: Instance)
-	local surface =
-		Parts.block(garden, "Splash", Vector3.new(6.6, 0.1, 6.6), CFrame.new(0, 1.5, 0), DROPS)
+	local size = Vector3.new(6.6 * FOUNTAIN_SCALE, 0.1, 6.6 * FOUNTAIN_SCALE)
+	local at = CFrame.new(0, 1.5 * FOUNTAIN_SCALE, 0)
+	local surface = Parts.block(garden, "Splash", size, at, DROPS)
 	hide(surface)
 	surface.CanCollide = false
 	surface.CanQuery = false
@@ -71,23 +84,31 @@ local function buildPaths(garden: Instance)
 end
 
 local function buildFountain(garden: Instance)
-	copyModel(garden, "Fountain", CFrame.new(), true)
-	hide(Parts.disc(garden, "BasinWall", 10, 1.65, CFrame.new(0, 0.82, 0), STONE))
-	hide(Parts.disc(garden, "BowlWall", 4, 4, CFrame.new(0, 3.6, 0), STONE))
+	copyModel(garden, "Fountain", CFrame.new(), true, FOUNTAIN_SCALE)
+	local function wall(name: string, width: number, height: number, y: number)
+		local at = CFrame.new(0, y * FOUNTAIN_SCALE, 0)
+		hide(Parts.disc(garden, name, width * FOUNTAIN_SCALE, height * FOUNTAIN_SCALE, at, STONE))
+	end
+	wall("BasinWall", 10, 1.65, 0.82)
+	wall("BowlWall", 4, 4, 3.6)
 	addSplash(garden)
 end
 
 local function buildCorner(garden: Instance, index: number, turn: CFrame)
 	local spot = turn * CFrame.new(CORNER, 0, CORNER)
-	copyModel(garden, "FlowerBed", spot, false)
+	copyModel(garden, "FlowerBed", spot, false, TREE_SCALE)
+	-- Two more flower beds, one beside each path that leads to a house.
+	copyModel(garden, "FlowerBed", turn * CFrame.new(BED_NEAR, 0, BED_FAR), false)
+	copyModel(garden, "FlowerBed", turn * CFrame.new(BED_FAR, 0, BED_NEAR), false)
 	-- Each tree is turned another way, so they do not look the same.
 	copyModel(
 		garden,
 		"Tree",
 		spot * CFrame.Angles(0, index * 1.9, 0) + Vector3.new(0, 0.2, 0),
-		true
+		true,
+		TREE_SCALE
 	)
-	hide(Parts.disc(garden, "TrunkWall", 1.8, 7, spot * CFrame.new(0, 3.5, 0), STONE))
+	hide(Parts.disc(garden, "TrunkWall", 1.8 * TREE_SCALE, 7, spot * CFrame.new(0, 3.5, 0), STONE))
 
 	-- A bench beside the round path, facing the fountain.
 	local bench = turn

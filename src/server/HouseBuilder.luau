@@ -5,8 +5,8 @@
 -- blocks clicks or Roblox's camera; HouseCamera keeps the camera out of it, and hides the parts
 -- of the roof that reach through the ceiling while the camera is in the room.
 -- The roof tiles, window and door frames, leaves and flowers are meshes from assets/Cottage.rbxm
--- (made by art/blender/cottage.py). They were modelled for these numbers, SCALE included, so
--- moving a window or the roof means making them again.
+-- (made by art/blender/cottage.py) for these numbers and a SCALE of MODELLED_SCALE. They grow with
+-- the house, but moving a window or the roof means making them again.
 
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -16,7 +16,8 @@ export type Colors = { roof: Color3, wall: Color3 }
 type Painted = { part: BasePart, isRoof: boolean, shade: number }
 export type House = { painted: { Painted } }
 
-local SCALE = 1.4
+local SCALE = 1.7
+local MODELLED_SCALE = 1.4
 local WIDTH, DEPTH, HEIGHT = 36, 28, 14
 local HALF_WIDTH, HALF_DEPTH = WIDTH / 2, DEPTH / 2
 local FRONT = HALF_DEPTH + 0.5 -- middle of the front wall
@@ -48,9 +49,15 @@ local HouseBuilder = {}
 -- The inside of the room in studs, from its middle to the walls.
 HouseBuilder.Room = {
 	halfWidth = HALF_WIDTH * SCALE,
+	outerWidth = (HALF_WIDTH + 1.1) * SCALE, -- to the outside of the side walls
 	halfDepth = HALF_DEPTH * SCALE,
 	height = HEIGHT * SCALE,
 }
+-- From the middle to the front edge of the floor, which the garden's lawn touches.
+HouseBuilder.FLOOR_FRONT = (HALF_DEPTH + 1) * SCALE
+-- The openings in both side walls, in studs: their middles from back to front, and their edges.
+-- InteriorBuilder puts the frames and curtains around them.
+HouseBuilder.SideWindows = { middles = { -4, 5.5, 15 }, width = 6, low = 6.5, high = 13.5 }
 
 -- Moves a place away from the middle of the floor as the house grows.
 local function scaled(at: CFrame): CFrame
@@ -70,6 +77,27 @@ type Kit = {
 	wall: <T>(part: T, shade: number?) -> T,
 }
 
+-- The pieces of a side wall around its windows: how long and high each is, and its middle.
+local function sideWallPieces(length: number): { { size: Vector2, y: number, z: number } }
+	local windows = HouseBuilder.SideWindows
+	local low, high, width = windows.low / SCALE, windows.high / SCALE, windows.width / SCALE
+	local pieces = {
+		{ size = Vector2.new(length, low), y = low / 2, z = 0 },
+		{ size = Vector2.new(length, HEIGHT - high), y = (high + HEIGHT) / 2, z = 0 },
+	}
+	local from = -length / 2
+	local function pier(to: number)
+		local size = Vector2.new(to - from, high - low)
+		table.insert(pieces, { size = size, y = (low + high) / 2, z = (from + to) / 2 })
+	end
+	for _, middle in windows.middles do
+		pier(middle / SCALE - width / 2)
+		from = middle / SCALE + width / 2
+	end
+	pier(length / 2)
+	return pieces
+end
+
 local function buildRoom(model: Instance, origin: CFrame, kit: Kit)
 	local room = Parts.group("Room", "Folder", model)
 	local function block(name: string, size: Vector3, at: CFrame, color: Color3): Part
@@ -79,11 +107,27 @@ local function buildRoom(model: Instance, origin: CFrame, kit: Kit)
 	local backAt = CFrame.new(0, HEIGHT / 2, -FRONT)
 	kit.wall(block("BackWall", Vector3.new(WIDTH + 2, HEIGHT, 1), backAt, WHITE))
 	for _, side in { -1, 1 } do
-		local at = CFrame.new(side * (HALF_WIDTH + 0.5), HEIGHT / 2, 0)
-		block("SideWall", Vector3.new(1, HEIGHT, DEPTH), at, CREAM)
+		for _, piece in sideWallPieces(DEPTH) do
+			local at = CFrame.new(side * (HALF_WIDTH + 0.5), piece.y, piece.z)
+			block("SideWall", Vector3.new(1, piece.size.Y, piece.size.X), at, CREAM)
+		end
 		-- The outside of the side wall, in the wall colour.
-		local out = CFrame.new(side * (HALF_WIDTH + 1.05), HEIGHT / 2, 0)
-		kit.wall(block("Cladding", Vector3.new(0.1, HEIGHT, DEPTH + 2), out, WHITE))
+		for _, piece in sideWallPieces(DEPTH + 2) do
+			local out = CFrame.new(side * (HALF_WIDTH + 1.05), piece.y, piece.z)
+			local size = Vector3.new(0.1, piece.size.Y, piece.size.X)
+			kit.wall(block("Cladding", size, out, WHITE))
+		end
+		-- Players see through the glass, but cannot jump out.
+		local windows = HouseBuilder.SideWindows
+		for _, middle in windows.middles do
+			local y = (windows.low + windows.high) / 2 / SCALE
+			local at = CFrame.new(side * (HALF_WIDTH + 0.5), y, middle / SCALE)
+			local height = (windows.high - windows.low) / SCALE
+			local size = Vector3.new(0.12, height, windows.width / SCALE)
+			local glass = block("Glass", size, at, GLASS)
+			glass.Transparency = 0.85
+			glass.CastShadow = false
+		end
 		-- Low enough to click over from behind, high enough to keep people out.
 		local width = HALF_WIDTH + 1 - DOOR / 2
 		local rail = CFrame.new(side * (DOOR / 2 + width / 2), 1.3, FRONT)
@@ -336,7 +380,9 @@ end
 local function buildDetails(shell: Instance, origin: CFrame, kit: Kit)
 	for _, item in ServerStorage.Cottage:GetChildren() do
 		local part = item:Clone() :: MeshPart
-		part.CFrame = origin * part.CFrame
+		local growth = SCALE / MODELLED_SCALE
+		part.Size *= growth
+		part.CFrame = origin * (part.CFrame + part.CFrame.Position * (growth - 1))
 		part.CastShadow = false
 		part.Parent = shell
 		if ROOF_SHADES[part.Name] then

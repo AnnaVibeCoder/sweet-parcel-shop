@@ -11,10 +11,12 @@ local Parts = require(script.Parent.Parts)
 local WALL_X = HouseBuilder.Room.halfWidth
 local WALL_Z = HouseBuilder.Room.halfDepth
 local HEIGHT = HouseBuilder.Room.height
+local WINDOWS = HouseBuilder.SideWindows
+local OUTSIDE = WALL_X - HouseBuilder.Room.outerWidth -- from the inner to the outer face of a side wall
 local BACK = -14 -- the back wall, measured from the stations
 local PANEL = 5 -- height of the white panels on the walls
-local LAMP_BEAM = CFrame.new(0, 18, -1) -- from the stations
-local RUG_BEAM = CFrame.new(0, 18, 9) -- from the room
+local LAMP_BEAM = CFrame.new(0, HEIGHT - 1.6, -1) -- from the stations
+local RUG_BEAM = CFrame.new(0, HEIGHT - 1.6, 9) -- from the room
 
 local WHITE = Color3.fromRGB(255, 252, 250)
 local CREAM = Color3.fromRGB(255, 243, 226)
@@ -58,12 +60,13 @@ local function onWall(side: number, y: number, z: number): CFrame
 end
 
 local function buildSurfaces(kit: Kit)
-	for index = 1, 13 do
+	for index = 1, WALL_Z * 2 // 2.8 do
 		local at = CFrame.new(0, 0.01, -WALL_Z + index * 2.8)
 		kit.add("FloorSeam", Vector3.new(WALL_X * 2, 0.04, 0.09), at, SEAM)
 	end
 	-- White panels below and striped paper above, on the two sides and the back.
-	local function dressWall(middle: CFrame, width: number)
+	-- windows: the middles of the openings, from the middle of the wall.
+	local function dressWall(middle: CFrame, width: number, windows: { number })
 		local function piece(name: string, size: Vector3, x: number, y: number, color: Color3)
 			kit.add(name, size, middle * CFrame.new(x, y, 0), color)
 		end
@@ -76,13 +79,38 @@ local function buildSurfaces(kit: Kit)
 		for index = 1, stripes do
 			local x = (index - 0.5) * width / stripes - width / 2
 			piece("Batten", Vector3.new(0.2, PANEL, 0.35), x, PANEL / 2, CREAM)
-			piece("Wallpaper", Vector3.new(1.6, paper, 0.06), x, PANEL + paper / 2, STRIPE)
+			local function strip(from: number, to: number, low: number, high: number)
+				if to - from > 0.01 then
+					local size = Vector3.new(to - from, high - low, 0.06)
+					piece("Wallpaper", size, (from + to) / 2, (low + high) / 2, STRIPE)
+				end
+			end
+			-- A strip that meets a window goes on below, above and beside it.
+			local left, right = x - 0.8, x + 0.8
+			local window: number? = nil
+			for _, at in windows do
+				if math.abs(at - x) < WINDOWS.width / 2 + 0.8 then
+					window = at
+				end
+			end
+			if window then
+				strip(left, right, PANEL, WINDOWS.low)
+				strip(left, right, WINDOWS.high, HEIGHT)
+				strip(left, math.min(right, window - WINDOWS.width / 2), WINDOWS.low, WINDOWS.high)
+				strip(math.max(left, window + WINDOWS.width / 2), right, WINDOWS.low, WINDOWS.high)
+			else
+				strip(left, right, PANEL, PANEL + paper)
+			end
 		end
 	end
 	for _, side in { -1, 1 } do
-		dressWall(onWall(side, 0, 0), WALL_Z * 2)
+		local windows = {}
+		for _, z in WINDOWS.middles do
+			table.insert(windows, side * z)
+		end
+		dressWall(onWall(side, 0, 0), WALL_Z * 2, windows)
 	end
-	dressWall(CFrame.new(0, 0, -WALL_Z), WALL_X * 2)
+	dressWall(CFrame.new(0, 0, -WALL_Z), WALL_X * 2, {})
 	-- A round rug in front of the counters, one ring on top of the other.
 	local rug = CFrame.new(0, 0, 8)
 	kit.disc("Rug", 12, 0.1, rug * CFrame.new(0, 0.06, 0), WHITE)
@@ -202,7 +230,7 @@ local function buildBeam(kit: Kit, beam: CFrame, lamps: { number }, drop: number
 		local light = Instance.new("PointLight")
 		light.Color = WARM
 		light.Brightness = 0.15
-		light.Range = 22
+		light.Range = 26
 		light.Parent = bulb
 	end
 	local span = WALL_X / 2
@@ -212,19 +240,20 @@ local function buildBeam(kit: Kit, beam: CFrame, lamps: { number }, drop: number
 	end
 end
 
+-- The frame, curtains and sill around an opening in a side wall.
 local function buildWindow(kit: Kit, side: number, z: number)
-	local middle = onWall(side, 10, z)
-	local width, height = 6, 7
-	kit.add("WindowSky", Vector3.new(width, height, 0.2), middle, SKY)
-	for _, cloud in { { -1.1, 1, 1.3 }, { -0.4, 1.2, 1.6 }, { 0.4, 1, 1.2 }, { 1.4, -0.9, 1.1 } } do
-		local at = middle * CFrame.new(cloud[1], cloud[2], 0.02)
-		kit.face("Cloud", cloud[3], 0.2, at, WHITE)
-	end
+	local middle = onWall(side, (WINDOWS.low + WINDOWS.high) / 2, z)
+	local width, height = WINDOWS.width, WINDOWS.high - WINDOWS.low
 	for _, edge in { -1, 1 } do
 		local post = middle * CFrame.new(edge * width / 2, 0, 0.15)
 		kit.add("WindowFrame", Vector3.new(0.4, height + 0.4, 0.4), post, WHITE)
 		local rail = middle * CFrame.new(0, edge * height / 2, 0.15)
 		kit.add("WindowFrame", Vector3.new(width + 0.4, 0.4, 0.4), rail, WHITE)
+		-- The same frame on the outside of the house.
+		local outer = CFrame.new(0, 0, OUTSIDE - 0.15)
+		local tall = Vector3.new(0.6, height + 0.6, 0.4)
+		kit.add("WindowFrame", tall, post * outer, WHITE)
+		kit.add("WindowFrame", Vector3.new(width + 0.6, 0.6, 0.4), rail * outer, WHITE)
 		-- Curtains: a few soft folds, tied back with gold.
 		for fold = 0, 2 do
 			local at = middle * CFrame.new(edge * (width / 2 + 0.7 - fold * 0.55), 0.1, 0.4)
@@ -237,6 +266,8 @@ local function buildWindow(kit: Kit, side: number, z: number)
 	end
 	kit.add("WindowBar", Vector3.new(0.18, height, 0.3), middle * CFrame.new(0, 0, 0.12), WHITE)
 	kit.add("WindowBar", Vector3.new(width, 0.18, 0.3), middle * CFrame.new(0, 0, 0.12), WHITE)
+	local ledge = middle * CFrame.new(0, -height / 2 - 0.4, OUTSIDE - 0.3)
+	kit.add("Sill", Vector3.new(width + 1.4, 0.4, 1), ledge, WHITE)
 	local rod = middle * CFrame.new(0, height / 2 + 0.6, 0.4)
 	kit.add("Rod", Vector3.new(8.8, 0.18, 0.18), rod, GOLD)
 	local sill = middle * CFrame.new(0, -height / 2 - 0.3, 0.6)
@@ -274,8 +305,8 @@ local function buildTallPlant(kit: Kit, at: CFrame)
 end
 
 local function buildHangingPlant(kit: Kit, x: number)
-	local pot = RUG_BEAM * CFrame.new(x, -4, 0)
-	kit.disc("Cord", 0.1, 4, pot * CFrame.new(0, 2, 0), WHITE)
+	local pot = RUG_BEAM * CFrame.new(x, -6, 0)
+	kit.disc("Cord", 0.1, 6, pot * CFrame.new(0, 3, 0), WHITE)
 	kit.disc("HangingPot", 1.5, 0.9, pot, WHITE)
 	kit.ball("Greens", 1.6, pot * CFrame.new(0, 0.5, 0), LEAF)
 	for index = 1, 6 do
@@ -289,7 +320,7 @@ local function buildHangingPlant(kit: Kit, x: number)
 end
 
 local function buildPictures(kit: Kit)
-	for index, z in { -14, -10 } do
+	for index, z in { 5.6 - WALL_Z, 9.6 - WALL_Z } do
 		local picture = onWall(-1, 10, z)
 		kit.add("PictureFrame", Vector3.new(3, 3.4, 0.3), picture, GOLD)
 		kit.add("Picture", Vector3.new(2.5, 2.9, 0.36), picture, if index == 1 then MINT else WHITE)
@@ -314,7 +345,7 @@ end
 
 -- A shelf on the right wall with books, a jar and a trailing plant.
 local function buildWallShelf(kit: Kit)
-	local shelf = onWall(1, 9, -11) * CFrame.new(0, 0, 0.8)
+	local shelf = onWall(1, 9, 8.6 - WALL_Z) * CFrame.new(0, 0, 0.8)
 	kit.add("WallShelf", Vector3.new(6.4, 0.3, 1.5), shelf, WOOD)
 	for _, x in { -2.5, 2.5 } do
 		kit.add("Bracket", Vector3.new(0.25, 0.9, 1), shelf * CFrame.new(x, -0.6, -0.25), GOLD)
@@ -338,7 +369,7 @@ end
 -- The words in lights above the awning.
 local function buildWallSign(kit: Kit)
 	local board =
-		kit.add("WallSign", Vector3.new(20, 3.6, 0.2), CFrame.new(0, 16.3, BACK + 0.3), WHITE)
+		kit.add("WallSign", Vector3.new(26, 4.7, 0.2), CFrame.new(0, 17.6, BACK + 0.3), WHITE)
 	board.Transparency = 1
 	local label = Parts.sign(board, "Sweet Parcel", Color3.fromRGB(245, 130, 180))
 	local stroke = Instance.new("UIStroke")
@@ -347,9 +378,9 @@ local function buildWallSign(kit: Kit)
 	stroke.Parent = label
 end
 
--- A tall cabinet with jars of sweets, in the corner behind the computer.
-local function buildCabinet(kit: Kit)
-	local base = CFrame.new(21.2, 0, BACK + 1.3)
+-- A tall cabinet with jars of sweets, behind the computer.
+local function buildCabinet(kit: Kit, x: number)
+	local base = CFrame.new(x, 0, BACK + 1.3)
 	kit.solid("Cabinet", Vector3.new(6.4, 2.8, 2.4), base * CFrame.new(0, 1.4, 0), WHITE)
 	kit.add("CabinetBack", Vector3.new(6.4, 8.4, 0.3), base * CFrame.new(0, 7, -1), CREAM)
 	for _, side in { -1, 1 } do
@@ -379,7 +410,7 @@ end
 
 -- Around the pet's perch: a rug, a bowl and a ball.
 local function buildPetCorner(kit: Kit)
-	local middle = CFrame.new(-19.2, 0, -0.4)
+	local middle = CFrame.new(-22.2, 0, -0.4)
 	kit.disc("PetRug", 9, 0.1, middle * CFrame.new(0, 0.06, 0), WHITE)
 	kit.roof(kit.disc("PetRug", 8.2, 0.1, middle * CFrame.new(0, 0.09, 0), PINK), 1.15)
 	local bowl = middle * CFrame.new(-1.8, 0, 2.6)
@@ -519,22 +550,25 @@ function InteriorBuilder.build(
 	dressCounter(stations, -7, 11, -3.5, 1.5)
 	dressCounter(stations, 7, 9, -3.5, 1.5)
 	dressCounter(stations, 14.6, 4.4, -3, 1)
-	buildBeam(stations, LAMP_BEAM, { -11, 11 }, 5)
-	buildCabinet(stations)
+	buildBeam(stations, LAMP_BEAM, { -12, 12 }, 8)
+	for _, x in { 20.6, 27.1 } do
+		buildCabinet(stations, x)
+	end
 	buildPetCorner(stations)
 
 	buildSurfaces(room)
-	buildBeam(room, RUG_BEAM, { -9, 9 }, 4)
+	buildBeam(room, RUG_BEAM, { -10, 10 }, 7)
 	for _, side in { -1, 1 } do
-		buildWindow(room, side, -1)
-		buildWindow(room, side, 11)
-		buildTallPlant(room, CFrame.new(side * 23, 0, 17.4))
-		buildHangingPlant(room, side * 14)
+		for _, z in WINDOWS.middles do
+			buildWindow(room, side, z)
+		end
+		buildTallPlant(room, CFrame.new(side * (WALL_X - 2.2), 0, WALL_Z - 2.2))
+		buildHangingPlant(room, side * 17)
 	end
 	buildPictures(room)
 	buildWallShelf(room)
-	buildTable(room, CFrame.new(-17.5, 0, 10.5))
-	buildParcels(room, CFrame.new(18.5, 0, 10.5))
+	buildTable(room, CFrame.new(7.7 - WALL_X, 0, WALL_Z - 9.1))
+	buildParcels(room, CFrame.new(WALL_X - 6.7, 0, WALL_Z - 9.1))
 end
 
 return InteriorBuilder

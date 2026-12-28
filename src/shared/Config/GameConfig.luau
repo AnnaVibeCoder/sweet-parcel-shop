@@ -34,7 +34,7 @@ return {
 	PetRollSeconds = 2.6, -- how long a roll takes to show its four traits
 	PetRecent = 3, -- how many earlier looks can still be chosen
 	PetBedDistance = 14, -- studs from the bed within which it can be used
-	MaxActionDistance = 33, -- studs from the middle of the player's own shop: just its inside
+	MaxActionDistance = 40, -- studs from the middle of the player's own shop: just its inside
 	StudioTestCoins = 500, -- Studio play tests never touch real saves
 	Customers = {
 		"Rosie Pepper",

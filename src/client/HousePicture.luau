@@ -4,6 +4,8 @@
 
 local PARTS = { "Shell", "Room", "Fence" } -- of the house, see HouseBuilder
 
+-- Everything here is measured for a house with a floor this wide, and grows with it.
+local FLOOR_WIDTH = 53.2
 local FROM, TOWARDS = Vector3.new(-44, 27, 98), Vector3.new(2, 14, 4) -- from its floor
 local LAWN = Color3.fromRGB(150, 210, 140)
 local PATH = Color3.fromRGB(245, 230, 215)
@@ -26,6 +28,7 @@ local function countParts(house: Instance): number
 end
 
 local function addGround(floor: BasePart, parent: Instance)
+	local scale = floor.Size.X / FLOOR_WIDTH
 	local function piece(size: Vector3, at: CFrame, color: Color3): Part
 		local part = Instance.new("Part")
 		part.Anchored = true
@@ -38,12 +41,13 @@ local function addGround(floor: BasePart, parent: Instance)
 	end
 	local under = -floor.Size.Y / 2 - 0.5
 	local lawn = piece(
-		Vector3.new(1, 112, 112),
-		CFrame.new(0, under, 6) * CFrame.Angles(0, 0, math.rad(90)),
+		Vector3.new(1, 112 * scale, 112 * scale),
+		CFrame.new(0, under, 6 * scale) * CFrame.Angles(0, 0, math.rad(90)),
 		LAWN
 	)
 	lawn.Shape = Enum.PartType.Cylinder
-	piece(Vector3.new(9, 1, 39), CFrame.new(0, under + 0.1, 41), PATH)
+	local path = Vector3.new(9 * scale, 1, 39 * scale)
+	piece(path, CFrame.new(0, under + 0.1, 41 * scale), PATH)
 end
 
 function HousePicture.new(position: UDim2, size: UDim2, parent: Instance): HousePicture
@@ -102,7 +106,8 @@ function HousePicture.new(position: UDim2, size: UDim2, parent: Instance): House
 		frame.LightDirection = (place * CFrame.new(0.5, -1, -0.9)).Position - place.Position
 		local camera = Instance.new("Camera")
 		camera.FieldOfView = 35
-		camera.CFrame = place * CFrame.lookAt(FROM, TOWARDS)
+		local scale = floor.Size.X / FLOOR_WIDTH
+		camera.CFrame = place * CFrame.lookAt(FROM * scale, TOWARDS * scale)
 		camera.Parent = frame
 		frame.CurrentCamera = camera
 	end
