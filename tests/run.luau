@@ -723,6 +723,22 @@ test("the screens show orders and send the right requests", function()
 	end, function(address)
 		labelled = address
 	end)
+	-- The shop with nothing in it, and then with every tab.
+	local tabs = load("src/shared/Config/ShopTabs")
+	table.clear(tabs)
+	local emptyScreen = roblox.Instance.new("ScreenGui")
+	local emptyShop = load("src/client/ShopView").new(emptyScreen, function()
+		return time
+	end, error, error, error)
+	emptyShop.update({ coins = 160 })
+	emptyShop.openTab("Fresh")
+	emptyShop.tick()
+	equal(emptyScreen:FindFirstChild("Row1", true), nil)
+	equal((emptyScreen:FindFirstChild("TabBar", true) :: any).Visible, false)
+	equal((emptyScreen:FindFirstChild("Balance", true) :: any).Text, "160")
+	for _, name in { "Fresh", "Treats", "Packing", "Room", "House", "Upgrades", "Helpers", "Pets" } do
+		table.insert(tabs, name)
+	end
 	local shopView = load("src/client/ShopView").new(parent, function()
 		return time
 	end, function(request)

@@ -7,6 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Net = require(ReplicatedStorage:WaitForChild("Shared").Net)
+local ShopTabs = require(ReplicatedStorage.Shared.Config.ShopTabs)
 local Stock = require(ReplicatedStorage.Shared.Stock)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -125,7 +126,8 @@ PetMotion.start(player.UserId, openPet)
 HouseCamera.start()
 
 local function refreshBadges()
-	menuView.setNew("Shop", Stock.period(serverTime()) ~= seenStock)
+	local hasFresh = table.find(ShopTabs, "Fresh") ~= nil
+	menuView.setNew("Shop", hasFresh and Stock.period(serverTime()) ~= seenStock)
 	menuView.setNew("Rewards", dailyView.isReady())
 end
 local highlightStation = StationHighlight.new(player.UserId)

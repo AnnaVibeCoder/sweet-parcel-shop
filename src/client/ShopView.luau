@@ -10,6 +10,7 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local Helpers = require(ReplicatedStorage.Shared.Config.Helpers)
 local Pets = require(ReplicatedStorage.Shared.Config.Pets)
+local ShopTabs = require(ReplicatedStorage.Shared.Config.ShopTabs)
 local Stock = require(ReplicatedStorage.Shared.Stock)
 local Styles = require(ReplicatedStorage.Shared.Config.Styles)
 local Sweets = require(ReplicatedStorage.Shared.Config.Sweets)
@@ -26,15 +27,7 @@ export type ShopView = {
 	currentTab: () -> Tab?, -- nil while closed
 }
 
-export type Tab =
-	"Fresh"
-	| "Treats"
-	| "Packing"
-	| "Room"
-	| "House"
-	| "Upgrades"
-	| "Helpers"
-	| "Pets"
+export type Tab = ShopTabs.Tab
 
 -- What one card shows. price nil means it is not for sale (any more).
 type Card = {
@@ -60,8 +53,7 @@ type Row = {
 	press: (() -> ())?,
 }
 
-local TABS: { Tab } =
-	{ "Fresh", "Treats", "Packing", "Room", "House", "Upgrades", "Helpers", "Pets" }
+local EMPTY = "The shop is getting new things. Come back soon!"
 local INTROS: { [Tab]: string } = {
 	Fresh = "", -- replaced by the countdown
 	Treats = "New treats make every parcel worth more.",
@@ -208,7 +200,8 @@ function ShopView.new(
 	local tabBar = Instance.new("Frame")
 	tabBar.Name = "TabBar"
 	tabBar.Position = UDim2.fromOffset(16, 12)
-	tabBar.Size = UDim2.fromOffset(#TABS * 79 + 6, 44)
+	tabBar.Size = UDim2.fromOffset(#ShopTabs * 79 + 6, 44)
+	tabBar.Visible = #ShopTabs > 0
 	tabBar.BackgroundColor3 = Widgets.Colors.Row
 	tabBar.BorderSizePixel = 0
 	tabBar.Parent = panel
@@ -434,6 +427,9 @@ function ShopView.new(
 	end
 
 	local function introText(): string
+		if #ShopTabs == 0 then
+			return EMPTY
+		end
 		if tab ~= "Fresh" then
 			return INTROS[tab]
 		end
@@ -454,7 +450,7 @@ function ShopView.new(
 			return
 		end
 		balance.Text = Format.short(own.coins)
-		local cards = cardsFor(own)
+		local cards = if #ShopTabs == 0 then {} else cardsFor(own)
 		local isBig = #cards <= MOST_BIG
 		local size = if isBig then BIG else SMALL
 		grid.CellSize = UDim2.fromOffset(size.X, size.Y)
@@ -485,7 +481,7 @@ function ShopView.new(
 		render()
 	end
 
-	for index, name in TABS do
+	for index, name in ShopTabs do
 		local button = Widgets.button(
 			name,
 			UDim2.fromOffset(20 + (index - 1) * 79, 16),

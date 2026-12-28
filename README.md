@@ -22,6 +22,7 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
 - Decorations inside the shops: `src/server/InteriorBuilder.luau`
 - Pets, their traits, odds and growth: `src/shared/Config/Pets.luau` (shapes: `src/shared/PetModels.luau`,
   free-roll time: `GameConfig.luau`; where they walk: `src/shared/PetPath.luau`)
+- What the shop window sells: the tabs in `src/shared/Config/ShopTabs.luau` (empty for now)
 - Pictures in the shop window: `src/client/ShopPictures.luau`
 - Fresh deals: the `Fresh` numbers in `GameConfig.luau`; rarity odds are in `src/shared/Stock.luau`
 - Pay, streaks, customer names: `src/shared/Config/GameConfig.luau`
