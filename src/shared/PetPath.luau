@@ -33,7 +33,7 @@ local function walking(leg: Leg, share: number): CFrame
 	-- The whole height of the perch goes into the first hop down, or the last one up.
 	local down = math.min(1, share * hops)
 	local up = math.max(0, 1 - (1 - share) * hops)
-	local ground = leg.from.Y * (1 - down * down) + leg.to.Y * math.sqrt(up)
+	local ground = leg.from.Y * (1 - down * down) + leg.to.Y * math.sin(up * math.pi / 2)
 	local hop = HOP_HEIGHT * math.abs(math.sin(math.pi * share * hops))
 	return CFrame.new(flat.X, ground + hop, flat.Z) * heading(leg)
 end
