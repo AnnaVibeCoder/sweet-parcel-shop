@@ -1,8 +1,9 @@
 --!strict
 -- The cottage around a shop. The front faces +Z. Every number here is multiplied by SCALE, so
 -- changing that makes the whole house bigger or smaller; HouseBuilder.Room is the real size.
--- The folder Shell holds the front wall, the roof and everything near them. Clients hide it
--- while they are inside (see HouseFade), and it never blocks clicks or the camera.
+-- The folder Shell holds the front wall, the ceiling, the roof and everything near them. It never
+-- blocks clicks or Roblox's camera; HouseCamera keeps the camera out of it, and hides the parts
+-- of the roof that reach through the ceiling while the camera is in the room.
 -- The roof tiles, window and door frames, leaves and flowers are meshes from assets/Cottage.rbxm
 -- (made by art/blender/cottage.py). They were modelled for these numbers, SCALE included, so
 -- moving a window or the roof means making them again.
@@ -164,6 +165,8 @@ local function buildSlope(kit: Kit, top: CFrame, width: number, reach: number, d
 end
 
 local function buildRoof(kit: Kit)
+	local ceiling = Vector3.new(WIDTH + 1, 0.3, DEPTH + 1)
+	kit.add("Ceiling", ceiling, CFrame.new(0, HEIGHT + 0.15, 0), CREAM)
 	local drop = RIDGE - EAVE
 	for _, side in { 0, 180 } do
 		buildSlope(kit, turn(0, side, 0) * CFrame.new(0, RIDGE, 0), WIDTH + 5, OVERHANG, drop)

@@ -1040,6 +1040,46 @@ test("the garden's benches face the fountain, and trees stand on the lawn", func
 	equal(trees, 4)
 end)
 
+test("the camera stays on the player's side of the walls, and looks through the door", function()
+	local workspace = roblox.Instance.new("Folder")
+	local load =
+		FakeRoblox.newLoader({ Workspace = workspace, Players = {}, RunService = {}, task = {} })
+	-- The house stands like the first one: 64 studs from the fountain, facing it.
+	local origin = roblox.CFrame.new(0, 0, -64)
+	local colors = { roof = roblox.Color3.new(), wall = roblox.Color3.new() }
+	load("src/server/HouseBuilder").build(workspace, origin, "Test", colors)
+	local floors = { workspace:FindFirstChild("Room"):FindFirstChild("Floor") }
+	local function camera(fromZ: number, to: any, fromX: number?): any
+		local from = roblox.Vector3.new(fromX or 0, 5, fromZ)
+		return from + (to - from) * load("src/client/HouseCamera").freeShare(floors, from, to)
+	end
+	local stopped = camera(-20, roblox.Vector3.new(0, 12, -60))
+	assert(stopped.Z > -40.3 and stopped.Z < -39, `the camera stopped at {stopped.Z}`)
+	local lantern = camera(-20, roblox.Vector3.new(9, 12, -41))
+	assert(lantern.Z > -40.3, `the camera is at a lantern, at {lantern.Z}`)
+	local above = camera(-20, roblox.Vector3.new(0, 25, -45))
+	assert(above.Z > -39, `the camera is inside the big gable, at {above.Z}`)
+	equal(camera(-20, roblox.Vector3.new(0, 12, 10)).Z, 10)
+	-- With their back against the front wall, and looking at it from there.
+	local beside = camera(-42, roblox.Vector3.new(15, 12, -60), 15)
+	assert(beside.Z > -42.1, "the camera is in the shop")
+	equal(camera(-42, roblox.Vector3.new(0, 6, -30)).Z, -30)
+	-- Through the open door, both ways.
+	equal(camera(-42, roblox.Vector3.new(0, 9, -55)).Z, -55)
+	equal(camera(-48, roblox.Vector3.new(0, 7, -35)).Z, -35)
+	-- Inside: under the ceiling, and behind the front, side and back walls.
+	local ceiling = workspace:FindFirstChild("Shell"):FindFirstChild("Ceiling")
+	local under = camera(-64, roblox.Vector3.new(0, 40, -55))
+	assert(under.Y < ceiling.CFrame.Y - ceiling.Size.Y / 2 - 0.5, `the camera is at {under.Y}`)
+	assert(camera(-64, roblox.Vector3.new(15, 12, -30), 15).Z < -44.6, "it left by the front")
+	assert(camera(-64, roblox.Vector3.new(40, 8, -64)).X < 25, "it left by the side")
+	assert(camera(-64, roblox.Vector3.new(0, 8, -100)).Z > -79.5, "it is in the awning")
+	equal(camera(-64, roblox.Vector3.new(0, 10, -54)).Z, -54)
+	local roomAt = load("src/client/HouseCamera").roomAt
+	equal(roomAt(floors, roblox.Vector3.new(0, 10, -60)), floors[1])
+	equal(roomAt(floors, roblox.Vector3.new(0, 10, -40)), nil)
+end)
+
 test("guests do not see the button on someone else's pet perch", function()
 	local workspace = roblox.Instance.new("Folder")
 	local load = FakeRoblox.newLoader({ Workspace = workspace, task = {} })
@@ -1082,6 +1122,13 @@ test("the built place has its ground just under the shop floors", function()
 	local ground = place:GetService("Workspace"):FindFirstChild("Ground") :: any
 	local top = ground.CFrame.Y + ground.Size.Y / 2
 	assert(top < 0 and top > -1, `the ground's top is at {top}`)
+	local parent = roblox.Instance.new("Folder")
+	FakeRoblox.newLoader({})("src/server/GardenBuilder").build(parent)
+	local lawn = (parent :: any):FindFirstChild("Lawn", true).Color
+	for _, channel in { "R", "G", "B" } do
+		local gap = math.abs(ground.Color[channel] - lawn[channel])
+		assert(gap < 0.01, "the lawn and the ground around it have different colours")
+	end
 end)
 
 print(`\n{passed} passed, {failed} failed`)
