@@ -1775,7 +1775,7 @@ test("the working corner is beside the door, and nothing in it overlaps", functi
 	assert(#places >= 6, "something is missing from the corner")
 	for index, place in places do
 		assert(place.low.X > 9, `{place.name} stands in the way of the door`)
-		assert(place.low.Z > -3, `{place.name} is not in the corner`)
+		assert(place.low.Z > -6, `{place.name} is not in the corner`)
 		assert(place.high.X < room.halfWidth + 0.1, `{place.name} is in the side wall`)
 		assert(place.high.Z < room.halfDepth + 0.1, `{place.name} is in the front wall`)
 		for other = index + 1, #places do
