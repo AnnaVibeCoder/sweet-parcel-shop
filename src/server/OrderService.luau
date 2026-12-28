@@ -260,7 +260,7 @@ local function tellUnlocks(player: Player, shippedBefore: number)
 	if opened("Helpers") and next(profile.helpers) == nil then
 		notify(player, "Info", "You can hire a helper now! Open Upgrades.")
 	elseif opened("Pets") and profile.petLook == "" then
-		notify(player, "Info", "Pets can move in now! Visit the pet perch.")
+		notify(player, "Info", "Pets can move in now! Visit the pet tower.")
 	end
 end
 

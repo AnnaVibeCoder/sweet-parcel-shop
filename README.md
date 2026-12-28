@@ -26,7 +26,8 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
 - Garden and houses: `src/server/GardenBuilder.luau`, `src/server/HouseBuilder.luau` (names and
   first colours: `src/shared/Config/Houses.luau`; size: `SCALE` in `HouseBuilder.luau`)
 - Decorations inside the shops: `src/server/InteriorBuilder.luau`
-- Where the packing table, desk and bead cup stand: `TABLE`, `DESK` and `SCOOP` in `src/server/StudioBuilder.luau`
+- Where the packing table, desk, bead cup and pet tower stand: `TABLE`, `DESK`, `SCOOP` and `PET_TOWER` in `src/server/StudioBuilder.luau`
+- The pet tower with the cat and dog on top: `src/server/PerchBuilder.luau`
 - The desk and computer: `src/server/ComputerBuilder.luau` (what is on its screen: `src/client/BoardView.luau`)
 - The cup of beads and the spoon: `src/server/ScoopBuilder.luau` (sizes and camera: `src/shared/ScoopLayout.luau`;
   stirring: `src/client/ScoopView.luau` and `src/shared/Stir.luau`)

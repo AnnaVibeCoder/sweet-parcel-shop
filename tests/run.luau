@@ -1743,7 +1743,7 @@ test("the whole shop is near enough to work in, and the garden is not", function
 	assert(reach > corner and reach < corner + 3, `the corner is {corner} studs away`)
 end)
 
-test("the working corner is beside the door, and nothing in it overlaps", function()
+test("the desk, the pet tower and the working corner stand apart, clear of the door", function()
 	local load = FakeRoblox.newLoader({ Workspace = roblox.Instance.new("Folder") })
 	local parent = roblox.Instance.new("Folder")
 	local studio = load("src/server/StudioBuilder").build(roblox.CFrame.new(), 1, "Ann", parent)
@@ -1753,6 +1753,9 @@ test("the working corner is beside the door, and nothing in it overlaps", functi
 		local at, half = part.CFrame, part.Size / 2
 		local x = math.abs(at.RightVector.X) * half.X + math.abs(at.LookVector.X) * half.Z
 		local z = math.abs(at.RightVector.Z) * half.X + math.abs(at.LookVector.Z) * half.Z
+		-- Upright discs lie on their side.
+		x += math.abs(at.UpVector.X) * half.Y
+		z += math.abs(at.UpVector.Z) * half.Y
 		local reach = roblox.Vector3.new(x, 0, z)
 		table.insert(places, { name = name, low = at.Position - reach, high = at.Position + reach })
 	end
@@ -1770,13 +1773,22 @@ test("the working corner is beside the door, and nothing in it overlaps", functi
 	for _, part in studio.model:GetDescendants() do
 		if part.Name == "PostParcel" then
 			add("Gift", part)
+		elseif part.Name == "Blocker" and part.Parent.Name ~= "Perch" then
+			add("Furniture", part)
 		end
 	end
-	assert(#places >= 6, "something is missing from the corner")
+	add("Tower", studio.model:FindFirstChild("Perch"):FindFirstChild("Blocker"))
+	assert(#places >= 13, "something is missing")
+	local isLeft = { Desk = true, Tower = true }
 	for index, place in places do
-		assert(place.low.X > 9, `{place.name} stands in the way of the door`)
-		assert(place.low.Z > -6, `{place.name} is not in the corner`)
-		assert(place.high.X < room.halfWidth + 0.1, `{place.name} is in the side wall`)
+		local low, high = place.low, place.high
+		assert(low.X > 9 or high.X < -9, `{place.name} stands in the way of the door`)
+		if place.name ~= "Furniture" then
+			equal(high.X < 0, isLeft[place.name] == true)
+			assert(low.Z > -6, `{place.name} is too far from the door`)
+		end
+		assert(high.X < room.halfWidth + 0.1, `{place.name} is in the right wall`)
+		assert(low.X > -room.halfWidth - 0.1, `{place.name} is in the left wall`)
 		assert(place.high.Z < room.halfDepth + 0.1, `{place.name} is in the front wall`)
 		for other = index + 1, #places do
 			local b = places[other]

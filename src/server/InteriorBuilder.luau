@@ -352,19 +352,10 @@ local function buildWallSign(kit: Kit)
 	stroke.Parent = label
 end
 
--- Around the pet's perch: a rug, a bowl and a ball.
-local function buildPetCorner(kit: Kit)
-	local middle = CFrame.new(-22.2, 0, -0.4)
-	kit.disc("PetRug", 9, 0.1, middle * CFrame.new(0, 0.06, 0), WHITE)
-	kit.roof(kit.disc("PetRug", 8.2, 0.1, middle * CFrame.new(0, 0.09, 0), PINK), 1.15)
-	local bowl = middle * CFrame.new(-1.8, 0, 2.6)
-	kit.disc("Bowl", 1.5, 0.45, bowl * CFrame.new(0, 0.35, 0), MINT)
-	kit.disc("Food", 1.2, 0.1, bowl * CFrame.new(0, 0.56, 0), KRAFT)
-	kit.ball("ToyBall", 1, middle * CFrame.new(-3, 0.6, 0.9), BLOOM)
-end
-
--- A round table for two, with a cupcake and flowers.
+-- A round table for two on a rug, with a cupcake and flowers.
 local function buildTable(kit: Kit, at: CFrame)
+	kit.disc("TableRug", 9, 0.1, at * CFrame.new(0, 0.06, 0), WHITE)
+	kit.roof(kit.disc("TableRug", 8.2, 0.1, at * CFrame.new(0, 0.09, 0), PINK), 1.15)
 	kit.model("CafeTable", at)
 	kit.blocker(3.6, 2.8, at)
 	for _, side in { -1, 1 } do
@@ -493,7 +484,6 @@ function InteriorBuilder.build(
 	buildWallSign(stations)
 	dressCounter(newKit(folder, tableAt, house), 0, 13, -3.5, 1.5)
 	buildBeam(stations, LAMP_BEAM, { -12, 12 }, 8)
-	buildPetCorner(stations)
 
 	buildSurfaces(room)
 	buildBeam(room, RUG_BEAM, { -10, 10 }, 7)
@@ -508,8 +498,8 @@ function InteriorBuilder.build(
 	buildTallPlant(room, CFrame.new(WALL_X - 3, 0, 3 - WALL_Z))
 	buildPictures(room)
 	buildWallShelf(room)
-	buildTable(room, CFrame.new(7.7 - WALL_X, 0, WALL_Z - 9.1))
-	-- In the corner between the packing table and the desk.
+	buildTable(room, CFrame.new(8.4 - WALL_X, 0, WALL_Z - 34))
+	-- In the corner beside the packing table.
 	buildParcels(room, CFrame.new(WALL_X - 3.7, 0, WALL_Z - 1.8))
 end
 

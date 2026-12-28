@@ -50,7 +50,7 @@ function PetService.refresh(player: Player)
 			then "See your pet"
 			elseif left > 0 then `Opens after {Unlocks.more(left)}`
 			else "Free pet roll!"
-		studio.petPrompt.ObjectText = if hasPet then profile.petName else "Pet perch"
+		studio.petPrompt.ObjectText = if hasPet then profile.petName else "Pet tower"
 	end
 end
 

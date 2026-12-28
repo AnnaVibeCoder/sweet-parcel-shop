@@ -80,13 +80,16 @@ local HELPER_SIZE = 0.9
 local SIGN_COIN = 43 -- pixels, on signs 45 pixels high
 local GRID_COLUMNS = 3 -- treats in the box
 -- The working corner, on the right when you come in, from the middle of the floor. The packing
--- table stands along the front wall, beside the door. The desk is on the side wall under the
--- first window, and the beads are next to it.
+-- table stands along the front wall, beside the door, and the beads are on the side wall.
 local ROOM = HouseBuilder.Room
 local TO_LEFT = CFrame.Angles(0, math.rad(-90), 0) -- with the back against the right wall
+local TO_RIGHT = CFrame.Angles(0, math.rad(90), 0) -- with the back against the left wall
 local TABLE = CFrame.new(16.3, 0, ROOM.halfDepth - 3.9) * CFrame.Angles(0, math.rad(180), 0)
-local DESK = CFrame.new(ROOM.halfWidth, 0, HouseBuilder.SideWindows.middles[3]) * TO_LEFT
 local SCOOP = CFrame.new(ROOM.halfWidth - 3, 0, 0.9) * TO_LEFT
+-- On the left when you come in: the pet tower beside the door, in front of the window, and the
+-- desk with the computer on the side wall under the first window.
+local PET_TOWER = CFrame.new(-14.5, 0, ROOM.halfDepth - 2.9) * CFrame.Angles(0, math.rad(180), 0)
+local DESK = CFrame.new(-ROOM.halfWidth, 0, HouseBuilder.SideWindows.middles[3]) * TO_RIGHT
 local JARS = CFrame.new(24.2, 0, 3 - ROOM.halfDepth) -- on the back wall, beside the shelves
 -- In the front yard, beside the path, from the middle of the floor. Its front looks at the door.
 local MAILBOX = CFrame.new(7.7, 0, 34.5) * CFrame.Angles(0, math.rad(-150), 0)
@@ -271,7 +274,7 @@ function StudioBuilder.build(
 	InteriorBuilder.build(model, origin, stations, tableAt, house)
 	HouseBuilder.paint(house, StudioBuilder.houseColors(slot, {})) -- the decorations too
 
-	local petPrompt, petHome = PerchBuilder.build(model, stations)
+	local petPrompt, petHome = PerchBuilder.build(model, origin * PET_TOWER)
 
 	return {
 		model = model,
