@@ -5,6 +5,7 @@
 
 local ServerStorage = game:GetService("ServerStorage")
 
+local HouseBuilder = require(script.Parent.HouseBuilder)
 local Parts = require(script.Parent.Parts)
 
 local LAWN = 112 -- reaches exactly to the four shop floors
@@ -23,7 +24,15 @@ local DROPS = Color3.fromRGB(215, 242, 255)
 
 local GardenBuilder = {}
 
-GardenBuilder.HALF_LAWN = LAWN / 2
+-- From the middle of the garden to the middle of each house.
+GardenBuilder.HOUSE_DISTANCE = LAWN / 2 + HouseBuilder.FLOOR_FRONT
+
+-- What stands beside each house, measured from its middle. There is a tree outside every side
+-- window; flowers alone are too low to be seen over the sill.
+local GROUND = -0.4 -- top of the Ground in default.project.json, a little below the lawn
+local SIDE_TREES =
+	{ Vector3.new(46, GROUND, -8), Vector3.new(56, GROUND, 4), Vector3.new(48, GROUND, 16) }
+local SIDE_BEDS = { Vector3.new(60, GROUND, -14) }
 
 local function copyModel(
 	garden: Instance,
@@ -94,21 +103,34 @@ local function buildFountain(garden: Instance)
 	addSplash(garden)
 end
 
+-- A tree in a flower bed. Each is turned another way, so they do not look the same.
+local function plantTree(parent: Instance, spot: CFrame, turned: number)
+	copyModel(parent, "FlowerBed", spot, false, TREE_SCALE)
+	local at = spot * CFrame.Angles(0, turned, 0) + Vector3.new(0, 0.2, 0)
+	copyModel(parent, "Tree", at, true, TREE_SCALE)
+	hide(Parts.disc(parent, "TrunkWall", 1.8 * TREE_SCALE, 7, spot * CFrame.new(0, 3.5, 0), STONE))
+end
+
+-- Trees and flowers on both sides of a house.
+local function buildSideGardens(garden: Instance, index: number, turn: CFrame)
+	local plants = Parts.group("SideGarden", "Model", garden)
+	local house = turn * CFrame.new(0, 0, -GardenBuilder.HOUSE_DISTANCE)
+	for _, side in { -1, 1 } do
+		for number, spot in SIDE_TREES do
+			local at = house * CFrame.new(side * spot.X, spot.Y, spot.Z)
+			plantTree(plants, at, index * 1.3 + number * 2.3 + side)
+		end
+		for _, spot in SIDE_BEDS do
+			copyModel(plants, "FlowerBed", house * CFrame.new(side * spot.X, spot.Y, spot.Z), false)
+		end
+	end
+end
+
 local function buildCorner(garden: Instance, index: number, turn: CFrame)
-	local spot = turn * CFrame.new(CORNER, 0, CORNER)
-	copyModel(garden, "FlowerBed", spot, false, TREE_SCALE)
+	plantTree(garden, turn * CFrame.new(CORNER, 0, CORNER), index * 1.9)
 	-- Two more flower beds, one beside each path that leads to a house.
 	copyModel(garden, "FlowerBed", turn * CFrame.new(BED_NEAR, 0, BED_FAR), false)
 	copyModel(garden, "FlowerBed", turn * CFrame.new(BED_FAR, 0, BED_NEAR), false)
-	-- Each tree is turned another way, so they do not look the same.
-	copyModel(
-		garden,
-		"Tree",
-		spot * CFrame.Angles(0, index * 1.9, 0) + Vector3.new(0, 0.2, 0),
-		true,
-		TREE_SCALE
-	)
-	hide(Parts.disc(garden, "TrunkWall", 1.8 * TREE_SCALE, 7, spot * CFrame.new(0, 3.5, 0), STONE))
 
 	-- A bench beside the round path, facing the fountain.
 	local bench = turn
@@ -147,6 +169,7 @@ function GardenBuilder.build(parent: Instance): { SpawnLocation }
 	for index = 1, 4 do
 		local turn = CFrame.Angles(0, math.rad(90 * (index - 1)), 0)
 		buildCorner(garden, index, turn)
+		buildSideGardens(garden, index, turn)
 		spawns[index] = buildSpawn(garden, turn)
 	end
 	return spawns

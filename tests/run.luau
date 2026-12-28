@@ -1114,7 +1114,7 @@ test("the houses, their fences and the garden do not stand in each other", funct
 	local houses, beds = {}, {}
 	for _, child in workspace:GetChildren() do
 		if child.Name == "Garden" then
-			for _, item in child:GetChildren() do
+			for _, item in child:GetDescendants() do
 				if item.Name == "FlowerBed" then
 					table.insert(beds, item:FindFirstChild("stone"))
 				end
@@ -1124,12 +1124,23 @@ test("the houses, their fences and the garden do not stand in each other", funct
 		end
 	end
 	equal(#houses, 4)
-	equal(#beds, 12)
+	equal(#beds, 12 + 4 * 8) -- in the garden, and beside the houses
+	for index, bed in beds do
+		local bottom = bed.CFrame.Y - bed.Size.Y / 2
+		assert(bottom > -0.5 and bottom < 0.1, `a flower bed lies at {bottom}`)
+		for other = index + 1, #beds do
+			assert(not overlap(bed, beds[other]), "two flower beds touch")
+		end
+	end
 	for index, house in houses do
 		for _, picket in house:FindFirstChild("Fence"):GetChildren() do
 			for _, bed in beds do
 				assert(not overlap(picket, bed), "a flower bed is in a fence")
 			end
+		end
+		for _, bed in beds do
+			local roof = house:FindFirstChild("Shell"):FindFirstChild("TilesDark")
+			assert(not overlap(roof, bed), "a flower bed is under a roof")
 		end
 		for other = index + 1, #houses do
 			for _, name in { "Roof", "Eave" } do
