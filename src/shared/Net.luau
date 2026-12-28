@@ -30,7 +30,7 @@ local REMOTE_NAMES: { RemoteName } = {
 	"RollRequest", -- carries nothing
 	"PetRequest",
 	"OrderUpdate",
-	"BoardOpen", -- the player clicked their computer
+	"BoardOpen", -- the player used their computer
 	"PetOpen", -- the player pressed E at their pet bed
 	"ProfileUpdate",
 	"Notice",

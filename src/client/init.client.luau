@@ -175,6 +175,7 @@ Net.getRemote("OrderUpdate").OnClientEvent:Connect(function(state: Types.OrderUp
 	menuView.setStreak(state.streak)
 	stage = if state.order then state.order.stage else nil
 	highlightStation(stage)
+	Street.showPrompts(player.UserId, stage ~= nil)
 	checkHouse()
 end)
 
@@ -213,7 +214,7 @@ while true do
 	dailyView.tick()
 	petView.tick()
 	checkHouse()
-	Street.hideGuestPrompts(player.UserId)
+	Street.showPrompts(player.UserId, stage ~= nil)
 	highlightStation(stage)
 	refreshBadges()
 end

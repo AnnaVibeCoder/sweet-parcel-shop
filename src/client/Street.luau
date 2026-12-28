@@ -38,14 +38,20 @@ function Street.isFree(slot: number): boolean
 	return house ~= nil and house:GetAttribute("OwnerId") == nil
 end
 
--- Only the owner sees the E button on a pet perch; guests cannot use it anyway.
-function Street.hideGuestPrompts(userId: number)
+-- Only the owner sees the E buttons on the pet perch and the computer; guests cannot use them
+-- anyway. The computer's is away while its owner packs, as there is nothing to pick then.
+function Street.showPrompts(userId: number, isPacking: boolean)
 	for _, house in Street.houses() do
-		local perch = house:FindFirstChild("Perch")
-		local prompt = perch and perch:FindFirstChildWhichIsA("ProximityPrompt", true)
-		if prompt and prompt:IsA("ProximityPrompt") then
-			prompt.Enabled = house:GetAttribute("OwnerId") == userId
+		local isMine = house:GetAttribute("OwnerId") == userId
+		local function show(name: string, isWanted: boolean)
+			local place = house:FindFirstChild(name)
+			local prompt = place and place:FindFirstChildWhichIsA("ProximityPrompt", true)
+			if prompt and prompt:IsA("ProximityPrompt") then
+				prompt.Enabled = isMine and isWanted
+			end
 		end
+		show("Perch", true)
+		show("Computer", not isPacking)
 	end
 end
 

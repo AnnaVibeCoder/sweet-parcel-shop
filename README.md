@@ -20,6 +20,7 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
 - Garden and houses: `src/server/GardenBuilder.luau`, `src/server/HouseBuilder.luau` (names and
   first colours: `src/shared/Config/Houses.luau`; size: `SCALE` in `HouseBuilder.luau`)
 - Decorations inside the shops: `src/server/InteriorBuilder.luau`
+- The computer: `src/server/ComputerBuilder.luau` (its order list: `src/client/BoardView.luau`)
 - Pets, their traits, odds and growth: `src/shared/Config/Pets.luau` (shapes: `src/shared/PetModels.luau`,
   free-roll time: `GameConfig.luau`; where they walk: `src/shared/PetPath.luau`)
 - What the shop window sells: the tabs in `src/shared/Config/ShopTabs.luau` (empty for now)

@@ -549,7 +549,7 @@ function InteriorBuilder.build(
 	buildWallSign(stations)
 	dressCounter(stations, -7, 11, -3.5, 1.5)
 	dressCounter(stations, 7, 9, -3.5, 1.5)
-	dressCounter(stations, 14.6, 4.4, -3, 1)
+	dressCounter(stations, 16.4, 8, -3.5, 1.5)
 	buildBeam(stations, LAMP_BEAM, { -12, 12 }, 8)
 	for _, x in { 20.6, 27.1 } do
 		buildCabinet(stations, x)

@@ -4,6 +4,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ComputerBuilder = require(script.Parent.ComputerBuilder)
 local CoinIcon = require(ReplicatedStorage.Shared.CoinIcon)
 local Helpers = require(ReplicatedStorage.Shared.Config.Helpers)
 local ItemModels = require(script.Parent.ItemModels)
@@ -33,8 +34,7 @@ export type Studio = {
 	stations: CFrame, -- the same, but moved back so the shelves stand against the wall
 	slot: number, -- which of the houses it is in
 	house: HouseBuilder.House,
-	computerClick: ClickDetector,
-	screen: TextLabel,
+	computer: ComputerBuilder.Computer,
 	jarClick: ClickDetector,
 	parcelClick: ClickDetector,
 	parcel: Model,
@@ -143,33 +143,6 @@ local function buildJar(model: Model, origin: CFrame): (ClickDetector, Folder)
 	return clickTarget(jar, Vector3.new(4, 4, 4), center), group("Tray", "Folder", model)
 end
 
-local function buildComputer(model: Model, origin: CFrame): (ClickDetector, TextLabel)
-	block(model, "Desk", Vector3.new(4.4, 3, 4), origin * CFrame.new(14.6, 1.5, -1), WOOD)
-	local computer = group("Computer", "Model", model)
-	local base = origin * CFrame.new(14.6, 3, -1)
-	block(computer, "Foot", Vector3.new(1.6, 0.2, 1), base * CFrame.new(0, 0.1, -0.6), CREAM)
-	block(computer, "Neck", Vector3.new(0.4, 0.8, 0.3), base * CFrame.new(0, 0.6, -0.7), CREAM)
-	block(computer, "Case", Vector3.new(4, 2.6, 0.4), base * CFrame.new(0, 2.2, -0.6), PINK)
-	local display = block(
-		computer,
-		"Display",
-		Vector3.new(3.6, 2.2, 0.1),
-		base * CFrame.new(0, 2.2, -0.37),
-		INK
-	)
-	block(
-		computer,
-		"Keyboard",
-		Vector3.new(2.6, 0.15, 0.9),
-		base * CFrame.new(-0.4, 0.08, 1),
-		CREAM
-	)
-	block(computer, "Mouse", Vector3.new(0.4, 0.2, 0.6), base * CFrame.new(1.5, 0.1, 1), PINK)
-	local screen = sign(display, "", INK)
-	screen.TextColor3 = CREAM
-	return clickTarget(computer, Vector3.new(4.4, 3.8, 3.4), base * CFrame.new(0, 1.8, 0)), screen
-end
-
 local function buildParcel(model: Model, origin: CFrame): (ClickDetector, Model, Folder)
 	block(model, "PackingTable", Vector3.new(9, 3, 5), origin * CFrame.new(7, 1.5, -1), MINT)
 	local parcel = group("Parcel", "Model", model)
@@ -215,7 +188,8 @@ function StudioBuilder.build(
 	local house = HouseBuilder.build(model, origin, ownerSign, StudioBuilder.houseColors(slot, {}))
 	local stations = origin * CFrame.new(0, 0, SHELVES_BACK - HouseBuilder.Room.halfDepth)
 	local shelves = buildShelves(model, stations)
-	local computerClick, screen = buildComputer(model, stations)
+	block(model, "Desk", Vector3.new(8, 3, 5), stations * CFrame.new(16.4, 1.5, -1), WOOD)
+	local computer = ComputerBuilder.build(model, stations * CFrame.new(16.4, 3.02, -1))
 	local jarClick, tray = buildJar(model, stations)
 	local parcelClick, parcel, contents = buildParcel(model, stations)
 	InteriorBuilder.build(model, origin, stations, house)
@@ -229,8 +203,7 @@ function StudioBuilder.build(
 		stations = stations,
 		slot = slot,
 		house = house,
-		computerClick = computerClick,
-		screen = screen,
+		computer = computer,
 		jarClick = jarClick,
 		parcelClick = parcelClick,
 		parcel = parcel,
@@ -381,14 +354,14 @@ end
 
 -- Between orders: an empty tray, an open, empty box, and orders waiting on the computer.
 function StudioBuilder.showEmpty(studio: Studio, board: { Types.Order }, look: Look)
-	studio.screen.Text = screenText(board)
+	studio.computer.screen.Text = screenText(board)
 	studio.tray:ClearAllChildren()
 	studio.contents:ClearAllChildren()
 	paintBox(studio, look)
 end
 
 function StudioBuilder.showOrder(studio: Studio, order: Types.Order, look: Look)
-	studio.screen.Text = "Packing..."
+	studio.computer.screen.Text = "Packing..."
 	drawTray(studio, order)
 	drawContents(studio, order, look)
 end

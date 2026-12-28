@@ -128,7 +128,7 @@ function OrderView.new(parent: Instance, onSwap: (number) -> (), onLabel: (strin
 			card.Visible = true
 			card.Size = UDim2.fromOffset(CARD_WIDTH, WAITING_HEIGHT)
 			customer.Text = "Ready for an order?"
-			wish.Text = "Click the computer to choose one."
+			wish.Text = "Press E at the computer."
 			streak.Text = ""
 			step.Text = ""
 			for _, row in rows do

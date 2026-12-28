@@ -1,6 +1,6 @@
 --!strict
--- Runs each player's current order in their own shop. Clicks on the jar, shelves and box
--- arrive through server-side ClickDetectors; everything else through checked remotes.
+-- Runs each player's current order in their own shop. Clicks on the jar, shelves and box,
+-- and E at the computer, arrive on the server by themselves; everything else through checked remotes.
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -228,7 +228,12 @@ function OrderService.addPlayer(player: Player, studio: StudioBuilder.Studio)
 			end
 		end)
 	end
-	onOwnerClick(studio.computerClick, useComputer)
+	onOwnerClick(studio.computer.click, useComputer)
+	studio.computer.prompt.Triggered:Connect(function(visitor: Player)
+		if visitor == player then
+			useComputer(player)
+		end
+	end)
 	onOwnerClick(studio.jarClick, scoop)
 	onOwnerClick(studio.parcelClick, wrap)
 	for key, shelf in studio.shelves do

@@ -479,15 +479,26 @@ test("the server runs a whole order and refuses other players", function()
 	orders.addPlayer(player, studio)
 	equal(sent.OrderUpdate.order, nil)
 	equal(#sent.OrderUpdate.board, 3)
-	assert(studio.screen.Text ~= "", "the computer screen is blank")
-	studio.computerClick.MouseClick:Fire(other)
+	assert(studio.computer.screen.Text ~= "", "the computer screen is blank")
+	studio.computer.click.MouseClick:Fire(other)
 	equal(opened, 0)
 	position = inGarden
-	studio.computerClick.MouseClick:Fire(player)
+	studio.computer.click.MouseClick:Fire(player)
 	equal(opened, 0)
 	position = inShop(0, 7)
-	studio.computerClick.MouseClick:Fire(player)
+	studio.computer.click.MouseClick:Fire(player)
 	equal(opened, 1)
+	-- E does the same as a click, with the same checks.
+	local press = studio.computer.prompt.Triggered
+	press:Fire(other)
+	equal(opened, 1)
+	position = inGarden
+	press:Fire(player)
+	equal(opened, 1)
+	position = inShop(0, 7)
+	press:Fire(player)
+	equal(opened, 2)
+	task.wait(0.6) -- the server limits how fast anyone can act
 	studio.jarClick.MouseClick:Fire(player) -- no order yet
 	equal(sent.OrderUpdate.order, nil)
 	orders.requestTake(player, "nonsense")
@@ -495,10 +506,11 @@ test("the server runs a whole order and refuses other players", function()
 	orders.requestTake(player, "order2")
 	equal(sent.OrderUpdate.order.stage, "Scoop")
 	equal(sent.OrderUpdate.board, nil)
-	equal(studio.screen.Text, "Packing...")
+	equal(studio.computer.screen.Text, "Packing...")
 	task.wait(0.6) -- the server limits how fast anyone can act
-	studio.computerClick.MouseClick:Fire(player)
-	equal(opened, 1)
+	studio.computer.click.MouseClick:Fire(player)
+	studio.computer.prompt.Triggered:Fire(player)
+	equal(opened, 2)
 	orders.requestTake(player, "order1") -- one at a time
 	equal(sent.OrderUpdate.order.id, "order2")
 
@@ -1265,17 +1277,22 @@ test("the camera stays on the player's side of the walls, and looks through the 
 	equal(roomAt(floors, real(roblox.Vector3.new(0, 10, -40))), nil)
 end)
 
-test("guests do not see the button on someone else's pet perch", function()
+test("only the owner sees the E buttons in a shop", function()
 	local workspace = roblox.Instance.new("Folder")
 	local load = FakeRoblox.newLoader({ Workspace = workspace, task = {} })
 	local studio = load("src/server/StudioBuilder").build(roblox.CFrame.new(), 1, "Ann", workspace)
 	studio.model:SetAttribute("Slot", 1)
 	studio.model:SetAttribute("OwnerId", 7)
 	local street = load("src/client/Street")
-	street.hideGuestPrompts(8)
+	street.showPrompts(8, false)
 	equal(studio.petPrompt.Enabled, false)
-	street.hideGuestPrompts(7)
+	equal(studio.computer.prompt.Enabled, false)
+	street.showPrompts(7, false)
 	equal(studio.petPrompt.Enabled, true)
+	equal(studio.computer.prompt.Enabled, true)
+	street.showPrompts(7, true) -- packing
+	equal(studio.petPrompt.Enabled, true)
+	equal(studio.computer.prompt.Enabled, false)
 end)
 
 -- In Roblox, server, client and shared code live in different places, so a path from one
