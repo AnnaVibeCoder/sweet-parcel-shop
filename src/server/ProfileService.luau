@@ -19,6 +19,7 @@ local Stock = require(Shared.Stock)
 local Styles = require(Shared.Config.Styles)
 local Sweets = require(Shared.Config.Sweets)
 local Types = require(Shared.Types)
+local Unlocks = require(Shared.Unlocks)
 local Upgrades = require(Shared.Config.Upgrades)
 
 local Profile = require(script.Parent.Profile)
@@ -60,6 +61,9 @@ local function send(userId: number)
 			petFinds = profile.petFinds,
 			lastClaim = profile.lastClaim,
 			lastBonusDay = profile.lastBonusDay,
+			tutorialDone = profile.tutorialDone,
+			hints = profile.hints,
+			soundOff = profile.soundOff,
 		}
 		Net.getRemote("ProfileUpdate"):FireClient(player, view)
 	end
@@ -238,6 +242,9 @@ local function purchaseFor(
 		if not helper or profile.helpers[key] or helper.price > request.price then
 			return nil
 		end
+		if Unlocks.ordersLeft("Helpers", profile) > 0 then
+			return nil
+		end
 		return function(current)
 			return Profile.hire(current, key, helper.price, now)
 		end
@@ -328,6 +335,15 @@ function ProfileService.choosePet(player: Player, look: string): boolean
 	return change(player, function()
 		return function(current)
 			return Profile.choosePet(current, look)
+		end
+	end)
+end
+
+-- Yields. True if the setting changed.
+function ProfileService.changeSetting(player: Player, request: Types.SettingRequest): boolean
+	return change(player, function()
+		return function(current)
+			return Profile.changeSetting(current, request.key, request.isOn)
 		end
 	end)
 end

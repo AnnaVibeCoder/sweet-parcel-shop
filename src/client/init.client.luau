@@ -10,6 +10,7 @@ local Net = require(ReplicatedStorage:WaitForChild("Shared").Net)
 local ShopTabs = require(ReplicatedStorage.Shared.Config.ShopTabs)
 local Stock = require(ReplicatedStorage.Shared.Stock)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Unlocks = require(ReplicatedStorage.Shared.Unlocks)
 
 local BoardView = require(script.BoardView)
 local CloseUp = require(script.CloseUp)
@@ -19,17 +20,21 @@ local DailyView = require(script.DailyView)
 local HouseCamera = require(script.HouseCamera)
 local HouseView = require(script.HouseView)
 local HelperMotion = require(script.HelperMotion)
+local HintsView = require(script.HintsView)
 local MenuView = require(script.MenuView)
 local OrderView = require(script.OrderView)
 local PetMotion = require(script.PetMotion)
 local PetView = require(script.PetView)
 local RoomLight = require(script.RoomLight)
 local ScoopView = require(script.ScoopView)
+local SettingsView = require(script.SettingsView)
 local ShopView = require(script.ShopView)
 local Sounds = require(script.Sounds)
 local StationHighlight = require(script.StationHighlight)
 local Street = require(script.Street)
 local Toast = require(script.Toast)
+local TutorialView = require(script.TutorialView)
+local UpgradeView = require(script.UpgradeView)
 local Widgets = require(script.Widgets)
 
 local DESIGN_HEIGHT = 640
@@ -109,8 +114,44 @@ local houseView = HouseView.new(gui, Street.isFree, Street.at, function(slot: nu
 end)
 local toast = Toast.new(gui)
 
+local function changeSetting(key: Types.SettingKey, isOn: boolean)
+	local request: Types.SettingRequest = { key = key, isOn = isOn }
+	Net.getRemote("SettingRequest"):FireServer(request)
+end
+local tutorialView = TutorialView.new(gui, function()
+	changeSetting("Tutorial", false)
+end)
+local hintsView = HintsView.new(gui, function(isOn: boolean)
+	changeSetting("Hints", isOn)
+end)
+local upgradeView = UpgradeView.new(gui, function(request: Types.BuyRequest)
+	Net.getRemote("BuyRequest"):FireServer(request)
+end)
+
+local profileNow: Types.ProfileView? = nil
+local hasHouse = false
+-- The menu, and all it opens, waits until the player has picked a house, finished or skipped
+-- the tutorial, and said whether they want hints.
+local function isSettledIn(): boolean
+	local own = profileNow
+	return hasHouse and own ~= nil and own.tutorialDone and own.hints ~= ""
+end
+
+local settingsView: SettingsView.SettingsView
+settingsView = SettingsView.new(gui, function(request: Types.SettingRequest)
+	changeSetting(request.key, request.isOn)
+end, function()
+	settingsView.setOpen(not settingsView.isOpen())
+end)
+
 function openPet()
+	local left = if profileNow then Unlocks.ordersLeft("Pets", profileNow) else 0
+	if left > 0 then
+		toast.show({ kind = "Info", text = `Pets move in after {Unlocks.more(left)}!` })
+		return
+	end
 	shopView.close()
+	upgradeView.setOpen(false)
 	collectionView.setOpen(false)
 	dailyView.setOpen(false)
 	boardView.setOpen(false)
@@ -119,16 +160,27 @@ end
 
 -- Opens one screen and closes the others; choosing the open one again closes it.
 local seenStock = -1
-local hasHouse = false -- the menu waits until the player has picked one
-local SHOP_TABS: { [string]: ShopView.Tab } =
-	{ Shop = "Fresh", Style = "Packing", Upgrades = "Upgrades" }
+local seenHelper = false -- looked at the upgrades since helpers opened
+local SHOP_TABS: { [string]: ShopView.Tab } = { Shop = "Fresh", Style = "Packing" }
 local menuView: MenuView.MenuView
+-- The first helper is waiting to be hired.
+local function canHire(): boolean
+	local own = profileNow
+	return own ~= nil and next(own.helpers) == nil and Unlocks.ordersLeft("Helpers", own) == 0
+end
 local function openItem(item: MenuView.Item)
-	if not hasHouse or scoopView.isOpen() then
+	if scoopView.isOpen() then
+		return
+	end
+	if not isSettledIn() then
+		if hasHouse then
+			toast.show({ kind = "Info", text = "Finish your first parcel first!" })
+		end
 		return
 	end
 	local tab = SHOP_TABS[item]
 	local showCollection = item == "Collection" and not collectionView.isOpen()
+	local openUpgrades = item == "Upgrades" and not upgradeView.isOpen()
 	local openRewards = item == "Rewards" and not dailyView.isOpen()
 	local isClosingShop = item == "Shop" and shopView.currentTab() ~= nil
 	if tab and shopView.currentTab() ~= tab and not isClosingShop then
@@ -140,9 +192,14 @@ local function openItem(item: MenuView.Item)
 	petView.setOpen(false)
 	collectionView.setOpen(showCollection)
 	dailyView.setOpen(openRewards)
+	upgradeView.setOpen(openUpgrades)
+	settingsView.setOpen(false)
 	if item == "Shop" then
 		seenStock = Stock.period(serverTime())
 		menuView.setNew("Shop", false)
+	elseif item == "Upgrades" then
+		seenHelper = seenHelper or canHire()
+		menuView.setNew("Upgrades", false)
 	end
 end
 menuView = MenuView.new(gui, openItem)
@@ -165,6 +222,7 @@ local function refreshBadges()
 	local hasFresh = table.find(ShopTabs, "Fresh") ~= nil
 	menuView.setNew("Shop", hasFresh and Stock.period(serverTime()) ~= seenStock)
 	menuView.setNew("Rewards", dailyView.isReady())
+	menuView.setNew("Upgrades", canHire() and not seenHelper)
 end
 local highlightStation = StationHighlight.new(player.UserId, gui.Parent :: Instance)
 
@@ -188,8 +246,6 @@ local function lookAt(house: Instance)
 	end
 end
 
--- The daily bonus waits until the player has picked a house.
-local profileNow: Types.ProfileView? = nil
 local function checkHouse()
 	if not profileNow or hasHouse then
 		return
@@ -199,28 +255,56 @@ local function checkHouse()
 	houseView.setOpen(not hasHouse)
 	if house then
 		lookAt(house)
-		dailyView.update(profileNow)
+	end
+end
+
+local order: Types.Order? = nil
+local function showHints()
+	local own = profileNow
+	local isLearning = own ~= nil and not own.tutorialDone
+	local wantsHints = own ~= nil and own.hints ~= "Off"
+	local isBusy = scoopView.isOpen() or boardView.isOpen()
+	highlightStation(order, hasHouse and (isLearning or wantsHints) and not isBusy)
+end
+
+-- Goes from the tutorial to the question about hints, and from there to the daily bonus.
+local function showProgress()
+	local own = profileNow
+	if not own then
+		return
+	end
+	tutorialView.setOpen(hasHouse and not own.tutorialDone)
+	hintsView.setOpen(hasHouse and own.tutorialDone and own.hints == "")
+	menuView.setOpen(isSettledIn())
+	if isSettledIn() then
+		dailyView.update(own)
 		refreshBadges()
 	end
+	showHints()
 end
 
 local stage: Types.Stage? = nil
 local function showStage()
-	highlightStation(stage, scoopView.isOpen())
+	showHints()
 	Street.showPrompts(player.UserId, stage)
 end
 Net.getRemote("OrderUpdate").OnClientEvent:Connect(function(state: Types.OrderUpdate)
 	orderView.update(state)
 	boardView.update(state.board)
 	menuView.setStreak(state.streak)
+	order = state.order
 	stage = if state.order then state.order.stage else nil
+	tutorialView.update(state.order)
 	scoopView.update(state.order)
 	showStage()
 	checkHouse()
+	showProgress()
 end)
 
 Net.getRemote("BoardOpen").OnClientEvent:Connect(function()
 	shopView.close()
+	upgradeView.setOpen(false)
+	settingsView.setOpen(false)
 	collectionView.setOpen(false)
 	dailyView.setOpen(false)
 	petView.setOpen(false)
@@ -249,6 +333,8 @@ Net.getRemote("ScoopOpen").OnClientEvent:Connect(function()
 	local house = Street.ownedBy(player.UserId)
 	if house and stage == "Scoop" and not scoopView.isOpen() then
 		shopView.close()
+		upgradeView.setOpen(false)
+		settingsView.setOpen(false)
 		collectionView.setOpen(false)
 		dailyView.setOpen(false)
 		petView.setOpen(false)
@@ -263,15 +349,15 @@ Net.getRemote("PetOpen").OnClientEvent:Connect(openPet)
 Net.getRemote("ProfileUpdate").OnClientEvent:Connect(function(profile: Types.ProfileView)
 	shopView.update(profile)
 	profileNow = profile
+	settingsView.update(profile)
+	upgradeView.update(profile)
+	Sounds.setOn(not profile.soundOff)
 	checkHouse()
-	if hasHouse then
-		dailyView.update(profile)
-	end
+	showProgress()
 	collectionView.update(profile)
 	petView.update(profile)
 	menuView.update(profile)
 	boardView.setCoins(profile.coins)
-	refreshBadges()
 	RoomLight.show(profile.equipped)
 end)
 
@@ -285,9 +371,15 @@ while true do
 	shopView.tick()
 	dailyView.tick()
 	petView.tick()
+	local hadHouse = hasHouse
 	checkHouse()
+	if hasHouse and not hadHouse then
+		showProgress()
+	end
 	boardView.tick()
 	ComputerClock.tick()
 	showStage()
-	refreshBadges()
+	if isSettledIn() then
+		refreshBadges()
+	end
 end

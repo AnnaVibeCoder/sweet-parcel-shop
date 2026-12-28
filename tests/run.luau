@@ -19,6 +19,7 @@ local Profile = require("../src/server/Profile")
 local Stock = require("../src/shared/Stock")
 local Styles = require("../src/shared/Config/Styles")
 local Sweets = require("../src/shared/Config/Sweets")
+local Unlocks = require("../src/shared/Unlocks")
 local Upgrades = require("../src/shared/Config/Upgrades")
 
 local passed, failed = 0, 0
@@ -149,6 +150,47 @@ test("saves survive missing and broken data", function()
 	equal(Profile.read({ coins = 12, levels = { Luck = 2 } }).levels.Luck, 2)
 end)
 
+test("settings are saved, and old players are not taught again", function()
+	local new = Profile.read(nil)
+	equal(new.tutorialDone, false)
+	equal(new.hints, "")
+	equal(new.soundOff, false)
+	equal(Profile.changeSetting(new, "Tutorial", true), false)
+	equal(Profile.changeSetting(new, "Tutorial", false), true)
+	equal(Profile.changeSetting(new, "Tutorial", false), false)
+	equal(new.tutorialDone, true)
+	equal(Profile.changeSetting(new, "Hints", false), true)
+	equal(new.hints, "Off")
+	equal(Profile.changeSetting(new, "Hints", false), false)
+	equal(Profile.changeSetting(new, "Sound", false), true)
+	equal(Profile.changeSetting(new, "coins", true), false)
+	local again = Profile.read(new)
+	equal(again.tutorialDone, true)
+	equal(again.hints, "Off")
+	equal(again.soundOff, true)
+	equal(Profile.read({ hints = "Maybe", soundOff = 1 }).hints, "")
+	equal(Profile.read({ shipped = 3 }).tutorialDone, true)
+	local learner = Profile.read(nil)
+	Profile.addReward(learner, "a", 1)
+	equal(learner.tutorialDone, true) -- the first parcel ends it
+end)
+
+test("helpers and pets open after enough orders, and stay open", function()
+	local own = Profile.read(nil)
+	equal(Unlocks.ordersLeft("Helpers", own), 5)
+	equal(Unlocks.ordersLeft("Pets", own), 10)
+	own.shipped = 4
+	equal(Unlocks.more(Unlocks.ordersLeft("Helpers", own)), "1 more order")
+	own.shipped = 5
+	equal(Unlocks.ordersLeft("Helpers", own), 0)
+	equal(Unlocks.more(Unlocks.ordersLeft("Pets", own)), "5 more orders")
+	own.shipped = 0
+	own.helpers.Ginger = true
+	own.petLook = "Cat:Vanilla:Button:Chatty:Calm"
+	equal(Unlocks.ordersLeft("Helpers", own), 0)
+	equal(Unlocks.ordersLeft("Pets", own), 0)
+end)
+
 test("orders pay once and purchases need enough coins", function()
 	local profile = Profile.read(nil)
 	equal(Profile.addReward(profile, "a", 100), true)
@@ -177,6 +219,12 @@ test("bad remote payloads are refused", function()
 		equal(Net.parseBuy({ kind = "Sweet", key = "Cake", price = price }), nil)
 	end
 	equal((Net.parseBuy({ kind = "Style", key = "GoldBox", price = 5 }) :: any).kind, "Style")
+	for _, bad in
+		{ "Hints", {}, { key = "coins", isOn = true }, { key = "Hints", isOn = 1 } } :: { any }
+	do
+		equal(Net.parseSetting(bad), nil)
+	end
+	equal((Net.parseSetting({ key = "Hints", isOn = false }) :: any).isOn, false)
 end)
 
 test("every kind of style has exactly one free look", function()
@@ -597,18 +645,27 @@ test("the server runs a whole order and refuses other players", function()
 
 	-- Hiring puts a helper on the counter, who is paid once a minute.
 	local beforeHire = sent.ProfileUpdate.coins
-	equal(profiles.buy(player, { kind = "Helper", key = "Ginger", price = 399 }, 5000), false)
-	equal(profiles.payHelpers(player, 5000), 0)
+	local sign = studio.helperSign
+	equal(sign:FindFirstChild("Text").Text, "Hire a helper\nOpens after 4 more orders")
 	profiles.get(player).coins += 1000
-	equal(profiles.buy(player, { kind = "Helper", key = "Ginger", price = 400 }, 5000), true)
+	local ginger = { kind = "Helper", key = "Ginger", price = 150 }
+	equal(profiles.buy(player, ginger, 5000), false) -- only one order shipped
+	profiles.get(player).shipped = 5
+	orders.refreshShop(player)
+	equal(sign.Enabled, true)
+	equal(sign:FindFirstChild("Text").Text, "Hire a helper!\nOpen Upgrades")
+	equal(profiles.buy(player, { kind = "Helper", key = "Ginger", price = 149 }, 5000), false)
+	equal(profiles.payHelpers(player, 5000), 0)
+	equal(profiles.buy(player, ginger, 5000), true)
 	orders.refreshShop(player)
 	orders.refreshShop(player)
 	equal(#studio.helpers:GetChildren(), 1)
+	equal(sign.Enabled, false)
 	equal(profiles.payHelpers(player, 5059), 0)
 	local paid, wasAway = profiles.payHelpers(player, 5061)
 	equal(paid, 10)
 	equal(wasAway, false)
-	equal(sent.ProfileUpdate.coins, beforeHire + 610)
+	equal(sent.ProfileUpdate.coins, beforeHire + 860)
 
 	-- The perch opens with E, only up close, and only for its owner.
 	local pets = load("src/server/PetService")
@@ -623,7 +680,23 @@ test("the server runs a whole order and refuses other players", function()
 		return if model then model:GetAttribute("Look") else nil
 	end
 	pets.addPlayer(player, studio)
+	equal(studio.petPrompt.ActionText, "Opens after 5 more orders")
+	studio.petPrompt.Triggered:Fire(player)
+	equal(petsOpened, 0)
+	equal(sent.Notice.text, "Pets move in after 5 more orders!")
+	pets.requestRoll(player, 1_000_000)
+	equal(sent.ProfileUpdate.petRolls, 0)
+	profiles.get(player).shipped = 10
+	pets.refresh(player)
 	equal(studio.petPrompt.ActionText, "Free pet roll!")
+	task.wait(1)
+
+	-- Settings are saved like everything else.
+	equal(profiles.changeSetting(player, { key = "Hints", isOn = false }), true)
+	equal(sent.ProfileUpdate.hints, "Off")
+	equal(profiles.changeSetting(player, { key = "Sound", isOn = false }), true)
+	equal(sent.ProfileUpdate.soundOff, true)
+	equal(sent.ProfileUpdate.tutorialDone, true)
 	equal(petLook(), nil)
 	studio.petPrompt.Triggered:Fire(other)
 	equal(petsOpened, 0)
@@ -1054,6 +1127,158 @@ test("the screens show orders and send the right requests", function()
 	time += GameConfig.FreshSeconds + 1
 	shopView.tick()
 	equal(find("Intro").Text, "25% off! New finds in 4:59")
+end)
+
+test("the tutorial, the hints question, the gear and the upgrades work", function()
+	local load = FakeRoblox.newLoader({ TweenService = {}, task = {} })
+	local parent = roblox.Instance.new("ScreenGui")
+	local function find(name: string): any
+		return assert(parent:FindFirstChild(name, true), `no {name} on screen`)
+	end
+
+	local skips = 0
+	local tutorial = load("src/client/TutorialView").new(parent, function()
+		skips += 1
+	end)
+	local function says(): string
+		return find("Tutorial"):FindFirstChild("Text").Text
+	end
+	equal(find("Tutorial").Visible, false)
+	tutorial.setOpen(true)
+	equal(find("Skip").Visible, true)
+	equal(find("Tutorial"):FindFirstChild("Step").Text, "Step 1 of 6")
+	local order = scooped({})
+	tutorial.update(order)
+	assert(string.find(says(), "0 / 3", 1, true), says())
+	OrderLogic.gather(order, order.candies[1].key)
+	tutorial.update(order)
+	assert(string.find(says(), "1 / 3", 1, true), says())
+	order.stage = "Label"
+	tutorial.update(order)
+	assert(string.find(says(), order.customer, 1, true), says())
+	find("Skip"):FindFirstChild("Button").Activated:Fire()
+	equal(skips, 1)
+
+	local choice: boolean?
+	local hints = load("src/client/HintsView").new(parent, function(isOn)
+		choice = isOn
+	end)
+	hints.setOpen(true)
+	find("NoHints"):FindFirstChild("Choose").Activated:Fire()
+	equal(choice, false)
+	equal(find("HintsPanel").Visible, false)
+	find("WithHints"):FindFirstChild("Choose").Activated:Fire()
+	equal(choice, true)
+
+	local asked: any
+	local gears = 0
+	local settings = load("src/client/SettingsView").new(parent, function(request)
+		asked = request
+	end, function()
+		gears += 1
+	end)
+	find("Gear"):FindFirstChild("Button").Activated:Fire()
+	equal(gears, 1)
+	settings.update({ hints = "On", soundOff = true })
+	equal(find("HintsRow"):FindFirstChild("Switch").Text, "On")
+	equal(find("SoundRow"):FindFirstChild("Switch").Text, "Off")
+	find("HintsRow"):FindFirstChild("Switch").Activated:Fire()
+	equal(asked.key, "Hints")
+	equal(asked.isOn, false)
+	find("SoundRow"):FindFirstChild("Switch").Activated:Fire()
+	equal(asked.key, "Sound")
+	equal(asked.isOn, true)
+
+	local bought: any
+	local upgrades = load("src/client/UpgradeView").new(parent, function(request)
+		bought = request
+	end)
+	local own: any = {
+		coins = 150,
+		shipped = 4,
+		levels = { Swaps = 3 },
+		helpers = {},
+		petLook = "",
+	}
+	upgrades.update(own)
+	local function card(index: number, part: string): any
+		return find(`Upgrade{index}`):FindFirstChild(part)
+	end
+	equal(card(1, "Change").Text, "3 → 4\ntreats in a parcel")
+	equal(card(1, "Buy").Active, false) -- costs 200
+	equal(card(2, "Buy").Text, "Maxed")
+	equal(card(3, "Change").Text, "+0% → +10%\ncoins per parcel")
+	equal(card(4, "Change").Text, "5% → 8%\nchance of a golden bead")
+	equal(card(5, "Buy").Text, "1 more order")
+	card(5, "Buy").Activated:Fire()
+	equal(bought, nil)
+	own.shipped = 5
+	upgrades.update(own)
+	equal(card(5, "Change").Text, "0 → 10\ncoins a minute")
+	card(5, "Buy").Activated:Fire()
+	equal(bought.key, "Ginger")
+	equal(bought.price, 150)
+	own.helpers.Ginger = true
+	upgrades.update(own)
+	equal(card(5, "Title").Text, "Mochi the Dumpling")
+	equal(card(5, "Change").Text, "10 → 35\ncoins a minute")
+	own.helpers.Mochi, own.helpers.Coco = true, true
+	upgrades.update(own)
+	equal(card(5, "Buy").Text, "All hired")
+end)
+
+test("hints point at the next thing to use, and at the right treat", function()
+	local workspace = roblox.Instance.new("Folder")
+	local character = roblox.Instance.new("Model")
+	local root = roblox.Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.CFrame = roblox.CFrame.new(0, 3, 0)
+	root.Parent = character
+	local load = FakeRoblox.newLoader({
+		Players = { LocalPlayer = { Character = character } },
+		TweenService = {
+			Create = function()
+				return { Play = function() end }
+			end,
+		},
+		Workspace = workspace,
+		task = {},
+	})
+	local builder = load("src/server/StudioBuilder")
+	local studio = builder.build(roblox.CFrame.new(), 1, "Ann", roblox.Instance.new("Folder"))
+	builder.showShelves(studio, {})
+	local target = load("src/client/StationHighlight").target
+	local function pointsAt(order: any): string
+		local thing, part = target(studio.model, order)
+		assert((thing == nil) == (part == nil), "an outline without an arrow")
+		return if thing then thing.Name else "nothing"
+	end
+	equal(pointsAt(nil), "Computer")
+	equal(pointsAt({ stage = "Scoop", candies = {} }), "Cup")
+	equal(pointsAt({ stage = "Tissue", candies = {} }), "Parcel")
+	equal(pointsAt({ stage = "Tape", candies = {} }), "Parcel")
+	equal(pointsAt({ stage = "Label", candies = {} }), "nothing")
+	local order = scooped({})
+	order.candies[1].key, order.candies[1].packed = STARTERS[1], true
+	order.candies[2].key = STARTERS[2]
+	local treat = target(studio.model, order)
+	equal(treat.Parent, studio.shelves[STARTERS[2]].display)
+
+	studio.model:SetAttribute("Slot", 1)
+	studio.model:SetAttribute("OwnerId", 7)
+	studio.model.Parent = workspace
+	local gui = roblox.Instance.new("ScreenGui")
+	local show = load("src/client/StationHighlight").new(7, gui)
+	local arrow = gui:FindFirstChild("NextArrow")
+	local path = workspace:FindFirstChild("HintPath", true)
+	show(nil, true)
+	equal(arrow.Enabled, true)
+	equal(path.Enabled, true)
+	equal(path.Attachment0.Parent, root)
+	show(nil, false) -- hints are off
+	equal(arrow.Enabled, false)
+	equal(path.Enabled, false)
+	equal(workspace:FindFirstChild("Highlight").Enabled, false)
 end)
 
 test("stirring in circles fills the ring, and jumping about does not", function()

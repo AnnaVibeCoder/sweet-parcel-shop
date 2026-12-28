@@ -20,6 +20,7 @@ local HELPER_CHECK_SECONDS = 5 -- they are only paid once a minute has passed
 
 -- Buying, equipping and claiming share this.
 local buyLimiter = RateLimiter.new(3, 2)
+local settingLimiter = RateLimiter.new(4, 2)
 
 -- One of every treat, for the pictures in the shop. Clients cannot see ServerStorage.
 local function shareTreats()
@@ -77,6 +78,13 @@ Net.getRemote("BuyRequest").OnServerEvent:Connect(function(player: Player, paylo
 		if ProfileService.buy(player, request, Workspace:GetServerTimeNow()) then
 			OrderService.refreshShop(player)
 		end
+	end
+end)
+
+Net.getRemote("SettingRequest").OnServerEvent:Connect(function(player: Player, payload: unknown)
+	local request = Net.parseSetting(payload)
+	if request and settingLimiter.allow(player, os.clock()) then
+		ProfileService.changeSetting(player, request)
 	end
 end)
 
@@ -151,6 +159,7 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	StudioService.removePlayer(player)
 	ProfileService.removePlayer(player)
 	buyLimiter.clear(player)
+	settingLimiter.clear(player)
 end)
 
 while true do

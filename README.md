@@ -14,7 +14,10 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
 ## Change it
 
 - Treats and their prices: `src/shared/Config/Sweets.luau` (simple shapes: `src/server/ItemModels.luau`)
-- Upgrades: `src/shared/Config/Upgrades.luau`
+- Upgrades: `src/shared/Config/Upgrades.luau` (their window: `src/client/UpgradeView.luau`)
+- After how many orders helpers and pets open: `UnlockOrders` in `src/shared/Config/GameConfig.luau`
+- The tutorial's words: `src/client/TutorialView.luau`. The question about hints: `src/client/HintsView.luau`.
+  The gear and its switches: `src/client/SettingsView.luau`. Arrows and the pink path: `src/client/StationHighlight.luau`
 - Boxes, tissue, tape, room lights, roof and wall paint: `src/shared/Config/Styles.luau`
 - Helpers, their pay and prices: `src/shared/Config/Helpers.luau` (time away: `GameConfig.luau`)
 - Garden and houses: `src/server/GardenBuilder.luau`, `src/server/HouseBuilder.luau` (names and

@@ -88,6 +88,7 @@ function FakeRoblox.newLoader(services: { [string]: any }): (path: string) -> an
 			BindToClose = function() end,
 		},
 		task = services.task,
+		TweenInfo = { new = function() end },
 		Random = {
 			new = function()
 				return {

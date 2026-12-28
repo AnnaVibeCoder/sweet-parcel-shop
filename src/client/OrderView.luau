@@ -80,7 +80,7 @@ function OrderView.new(parent: Instance, onSwap: (number) -> (), onLabel: (strin
 	local card = Widgets.panel(
 		"OrderCard",
 		Vector2.new(1, 0), -- the chat window owns the left side
-		UDim2.new(1, -12, 0, 12),
+		UDim2.new(1, -12, 0, 66), -- under the gear
 		UDim2.fromOffset(CARD_WIDTH, ROWS_TOP),
 		parent
 	)

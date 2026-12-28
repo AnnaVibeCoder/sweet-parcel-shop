@@ -10,6 +10,7 @@ local OrderPay: { [Types.Rarity]: number } = { Common = 1, Rare = 2, Legendary =
 return {
 	OrderChance = OrderChance,
 	OrderPay = OrderPay,
+	UnlockOrders = { Helpers = 5, Pets = 10 }, -- shipped orders before each one opens
 	BoardOrders = 3,
 	DailyCoins = { 50, 75, 100, 150, 200, 300, 500 }, -- one per bonus day
 	BaseOrderSize = 3,

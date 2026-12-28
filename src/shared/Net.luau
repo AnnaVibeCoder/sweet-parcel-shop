@@ -14,6 +14,7 @@ export type RemoteName =
 	| "ClaimRequest"
 	| "RollRequest"
 	| "PetRequest"
+	| "SettingRequest"
 	| "OrderUpdate"
 	| "BoardOpen"
 	| "ScoopOpen"
@@ -32,6 +33,7 @@ local REMOTE_NAMES: { RemoteName } = {
 	"ClaimRequest", -- carries nothing
 	"RollRequest", -- carries nothing
 	"PetRequest",
+	"SettingRequest",
 	"OrderUpdate",
 	"BoardOpen", -- the player used their computer
 	"ScoopOpen", -- the player used their cup of beads
@@ -113,6 +115,23 @@ end
 -- The pet look to use.
 function Net.parsePet(payload: unknown): string?
 	return asText(payload)
+end
+
+function Net.parseSetting(payload: unknown): Types.SettingRequest?
+	if type(payload) ~= "table" then
+		return nil
+	end
+	local request = payload :: { [string]: unknown }
+	local isOn = request.isOn
+	local key: Types.SettingKey? = if request.key == "Tutorial"
+		then "Tutorial"
+		elseif request.key == "Hints" then "Hints"
+		elseif request.key == "Sound" then "Sound"
+		else nil
+	if not key or type(isOn) ~= "boolean" then
+		return nil
+	end
+	return { key = key, isOn = isOn }
 end
 
 function Net.parseBuy(payload: unknown): Types.BuyRequest?

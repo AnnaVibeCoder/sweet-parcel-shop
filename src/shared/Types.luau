@@ -39,7 +39,16 @@ export type ProfileView = {
 	petFinds: { [string]: boolean }, -- every coat and eyes ever rolled, by trait key
 	lastClaim: number, -- see Daily
 	lastBonusDay: number,
+	tutorialDone: boolean,
+	hints: HintChoice,
+	soundOff: boolean,
 }
+
+-- "" until the player has been asked.
+export type HintChoice = "" | "On" | "Off"
+-- Tutorial can only be switched off, which skips it.
+export type SettingKey = "Tutorial" | "Hints" | "Sound"
+export type SettingRequest = { key: SettingKey, isOn: boolean }
 
 export type NoticeKind = "Scoop" | "Pack" | "Wrap" | "Mistake" | "Shipped" | "Info"
 -- coins, if any, are shown after the text with the coin picture.

@@ -13,6 +13,7 @@ local Pets = require(Shared.Config.Pets)
 local Styles = require(Shared.Config.Styles)
 local Sweets = require(Shared.Config.Sweets)
 local Types = require(Shared.Types)
+local Unlocks = require(Shared.Unlocks)
 
 local PetService = require(script.Parent.PetService)
 local ProfileService = require(script.Parent.ProfileService)
@@ -68,6 +69,14 @@ local function show(player: Player, session: Session)
 		streak = session.streak,
 	}
 	Net.getRemote("OrderUpdate"):FireClient(player, update)
+end
+
+local function showHelpers(player: Player, session: Session)
+	local profile = ProfileService.get(player)
+	if profile and sessions[player] == session then
+		local left = Unlocks.ordersLeft("Helpers", profile)
+		StudioBuilder.showHelpers(session.studio, profile.helpers, left)
+	end
 end
 
 -- Orders nobody picked stay on the board; only the gaps are filled.
@@ -156,6 +165,22 @@ local function wrap(player: Player)
 	end)
 end
 
+-- Tells the player when something opens with the order they just shipped.
+local function tellUnlocks(player: Player, shippedBefore: number)
+	local profile = ProfileService.get(player)
+	if not profile or profile.shipped == shippedBefore then
+		return
+	end
+	local function opened(feature: Unlocks.Feature): boolean
+		return profile.shipped == GameConfig.UnlockOrders[feature]
+	end
+	if opened("Helpers") and next(profile.helpers) == nil then
+		notify(player, "Info", "You can hire a helper now! Open Upgrades.")
+	elseif opened("Pets") and profile.petLook == "" then
+		notify(player, "Info", "Pets can move in now! Visit the pet perch.")
+	end
+end
+
 -- Yields while the coins are saved.
 local function ship(
 	player: Player,
@@ -168,14 +193,17 @@ local function ship(
 	local profile = ProfileService.get(player)
 	local petBonus = if profile then Pets.bonus(profile.petLook, profile.petOrders) else 0
 	local coins = OrderLogic.payout(order, session.streak, levels, petBonus)
+	local shippedBefore = if profile then profile.shipped else 0
 	show(player, session)
 	if ProfileService.rewardOrder(player, order.id, coins) then
 		notify(player, "Shipped", if isPerfect then "Perfect parcel!" else "Shipped!", coins)
 		PetService.refresh(player) -- it may have grown
+		showHelpers(player, session)
 	else
 		notify(player, "Mistake", "Your coins couldn't be saved. Please try again later.")
 	end
 	task.wait(GameConfig.NextOrderDelay)
+	tellUnlocks(player, shippedBefore)
 	openBoard(player, session)
 end
 
@@ -276,7 +304,7 @@ function OrderService.refreshShop(player: Player)
 	if session and profile then
 		StudioBuilder.showShelves(session.studio, profile.sweets)
 		StudioBuilder.paintHouse(session.studio, profile.equipped)
-		StudioBuilder.showHelpers(session.studio, profile.helpers)
+		showHelpers(player, session)
 		show(player, session)
 	end
 end

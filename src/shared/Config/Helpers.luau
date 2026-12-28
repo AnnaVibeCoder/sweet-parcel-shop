@@ -21,7 +21,7 @@ local LIST: { Helper } = {
 		name = "Ginger the Cookie",
 		color = { 200, 125, 70 },
 		perMinute = 10,
-		price = 400,
+		price = 150, -- about what the first five orders earn
 		rarity = "Common",
 	},
 	{

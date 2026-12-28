@@ -17,6 +17,7 @@ export type MenuView = {
 	update: (Types.ProfileView) -> (),
 	setStreak: (number) -> (),
 	setNew: (Item, boolean) -> (), -- the red "New" badge
+	setOpen: (boolean) -> (),
 }
 
 type Setup = {
@@ -179,6 +180,7 @@ function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 		parent
 	)
 	menu.BackgroundTransparency = 1
+	menu.Visible = false -- until the tutorial is over
 
 	local bar = Instance.new("Frame")
 	bar.Name = "CoinBar"
@@ -257,6 +259,9 @@ function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 		end,
 		setNew = function(item: Item, isNew: boolean)
 			badges[item].Visible = isNew
+		end,
+		setOpen = function(open: boolean)
+			menu.Visible = open
 		end,
 	}
 end

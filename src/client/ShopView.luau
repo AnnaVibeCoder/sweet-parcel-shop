@@ -15,6 +15,7 @@ local Stock = require(ReplicatedStorage.Shared.Stock)
 local Styles = require(ReplicatedStorage.Shared.Config.Styles)
 local Sweets = require(ReplicatedStorage.Shared.Config.Sweets)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Unlocks = require(ReplicatedStorage.Shared.Unlocks)
 local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
 local ShopPictures = require(script.Parent.ShopPictures)
 local Widgets = require(script.Parent.Widgets)
@@ -354,12 +355,16 @@ function ShopView.new(
 	local function helperCard(helper: Helpers.Helper, own: Types.ProfileView): Card
 		local isHired = own.helpers[helper.key] == true
 		local text, press = saleButton("Helper", helper.key, helper.price, own.coins)
+		local left = Unlocks.ordersLeft("Helpers", own)
+		if left > 0 then
+			text, press = `After {Unlocks.more(left)}`, nil
+		end
 		return {
 			title = helper.name,
 			detail = `+{helper.perMinute} coins a minute`,
 			picture = { kind = "Helper", key = helper.key, color = helper.color },
 			rarity = helper.rarity,
-			price = if isHired then nil else helper.price,
+			price = if isHired or left > 0 then nil else helper.price,
 			button = if isHired then "Hired" else text,
 			press = if isHired then nil else press,
 		}

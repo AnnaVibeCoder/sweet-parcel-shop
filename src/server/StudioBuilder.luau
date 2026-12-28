@@ -19,6 +19,7 @@ local Styles = require(ReplicatedStorage.Shared.Config.Styles)
 local Sweets = require(ReplicatedStorage.Shared.Config.Sweets)
 local Tags = require(ReplicatedStorage.Shared.Tags)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Unlocks = require(ReplicatedStorage.Shared.Unlocks)
 
 export type Look = { box: Color3, tissue: Color3, tape: Color3 }
 
@@ -44,6 +45,7 @@ export type Studio = {
 	tray: Folder,
 	contents: Folder,
 	helpers: Folder,
+	helperSign: BillboardGui, -- where the first helper will stand
 	petPrompt: ProximityPrompt,
 	petHome: CFrame, -- where the pet sits
 	pet: Folder,
@@ -130,6 +132,35 @@ local function buildParcel(model: Model, origin: CFrame): (ClickDetector, Model,
 		group("Contents", "Folder", model)
 end
 
+local function buildHelperSign(model: Model, stations: CFrame): BillboardGui
+	local at = stations * CFrame.new(HELPER_SPOTS[1]) * CFrame.new(0, 1.4, 0)
+	local spot = block(model, "HelperSpot", Vector3.one, at, CREAM)
+	spot.Transparency = 1
+	spot.CanCollide = false
+	spot.CanQuery = false -- never in the way of a click
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "HelperSign"
+	gui.Size = UDim2.fromScale(4.6, 1.3) -- studs
+	gui.MaxDistance = 45
+	gui.Parent = spot
+	local label = Instance.new("TextLabel")
+	label.Name = "Text"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = CREAM
+	label.Font = Enum.Font.GothamBold
+	label.TextColor3 = INK
+	label.TextScaled = true
+	label.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.3, 0)
+	corner.Parent = label
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft, padding.PaddingRight = UDim.new(0.06, 0), UDim.new(0.06, 0)
+	padding.PaddingTop, padding.PaddingBottom = UDim.new(0.1, 0), UDim.new(0.1, 0)
+	padding.Parent = label
+	return gui
+end
+
 -- The house's own colours, unless the player painted over them.
 function StudioBuilder.houseColors(
 	slot: number,
@@ -181,6 +212,7 @@ function StudioBuilder.build(
 		tray = group("Tray", "Folder", model),
 		contents = contents,
 		helpers = group("Helpers", "Folder", model),
+		helperSign = buildHelperSign(model, stations),
 		petPrompt = petPrompt,
 		petHome = petHome,
 		pet = group("Pet", "Folder", model),
@@ -211,7 +243,13 @@ local function buildHelper(helper: Helpers.Helper, feet: CFrame, parent: Instanc
 	model:AddTag(Tags.Helper)
 end
 
-function StudioBuilder.showHelpers(studio: Studio, owned: { [string]: boolean })
+-- ordersLeft: until the first helper can be hired, see Unlocks.
+function StudioBuilder.showHelpers(studio: Studio, owned: { [string]: boolean }, ordersLeft: number)
+	studio.helperSign.Enabled = next(owned) == nil
+	local label = studio.helperSign:FindFirstChild("Text") :: TextLabel
+	label.Text = if ordersLeft > 0
+		then `Hire a helper\nOpens after {Unlocks.more(ordersLeft)}`
+		else "Hire a helper!\nOpen Upgrades"
 	for index, helper in Helpers.List do
 		if owned[helper.key] and not studio.helpers:FindFirstChild(helper.key) then
 			buildHelper(helper, studio.stations * CFrame.new(HELPER_SPOTS[index]), studio.helpers)

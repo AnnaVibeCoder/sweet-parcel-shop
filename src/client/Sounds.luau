@@ -36,9 +36,15 @@ end
 
 local Sounds = {}
 
+local isOn = true
+
+function Sounds.setOn(on: boolean)
+	isOn = on
+end
+
 function Sounds.play(kind: Types.NoticeKind)
 	local sound = sounds[kind]
-	if sound then
+	if sound and isOn then
 		sound:Play()
 	end
 end

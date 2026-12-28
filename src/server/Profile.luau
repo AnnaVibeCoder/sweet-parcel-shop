@@ -2,6 +2,9 @@
 -- What a player's save holds and how it may change. No Roblox APIs, so tests can run it.
 -- Changes return false, leaving the profile alone, when they are not allowed.
 
+-- "" until the player has been asked. The same as in Types.
+export type HintChoice = "" | "On" | "Off"
+
 export type Profile = {
 	revision: number,
 	coins: number,
@@ -21,6 +24,9 @@ export type Profile = {
 	petFinds: { [string]: boolean },
 	lastClaim: number, -- calendar day of the last daily bonus, 0 for never
 	lastBonusDay: number, -- which of the 7 it was
+	tutorialDone: boolean, -- finished or skipped
+	hints: HintChoice,
+	soundOff: boolean,
 	recentPurchases: { string }, -- Robux purchases already given, so none is given twice
 	recentOrders: { string }, -- already paid, so a retried save cannot pay twice
 }
@@ -85,6 +91,10 @@ function Profile.read(raw: any): Profile
 		petFinds = ownedSet(data.petFinds),
 		lastClaim = count(data.lastClaim),
 		lastBonusDay = count(data.lastBonusDay),
+		-- Saves from before the tutorial: whoever has shipped something knows how to play.
+		tutorialDone = data.tutorialDone == true or count(data.shipped) > 0,
+		hints = if data.hints == "On" or data.hints == "Off" then data.hints else "",
+		soundOff = data.soundOff == true,
 		recentPurchases = textList(data.recentPurchases),
 		recentOrders = textList(data.recentOrders),
 	}
@@ -100,6 +110,7 @@ function Profile.addReward(profile: Profile, orderId: string, coins: number): bo
 	end
 	profile.coins += coins
 	profile.shipped += 1
+	profile.tutorialDone = true -- it lasts until the first parcel
 	if profile.petLook ~= "" then
 		profile.petOrders += 1
 	end
@@ -241,6 +252,30 @@ function Profile.claimDaily(
 	profile.lastClaim = today
 	profile.lastBonusDay = bonusDay
 	profile.coins += coins
+	return true
+end
+
+-- key is a Types.SettingKey. The tutorial can be skipped, but not started again.
+function Profile.changeSetting(profile: Profile, key: string, isOn: boolean): boolean
+	if key == "Tutorial" then
+		if isOn or profile.tutorialDone then
+			return false
+		end
+		profile.tutorialDone = true
+	elseif key == "Hints" then
+		local choice: HintChoice = if isOn then "On" else "Off"
+		if profile.hints == choice then
+			return false
+		end
+		profile.hints = choice
+	elseif key == "Sound" then
+		if profile.soundOff == not isOn then
+			return false
+		end
+		profile.soundOff = not isOn
+	else
+		return false
+	end
 	return true
 end
 
