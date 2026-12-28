@@ -2,9 +2,10 @@
 
 export type Color = { number } -- red, green, blue, each 0 to 255
 
-export type Stage = "Scoop" | "Gather" | "Tissue" | "Tape" | "Label" | "Done"
+export type Stage = "Scoop" | "Gather" | "Tissue" | "Tape" | "Label" | "Post" | "Done"
 
-export type Candy = { key: string, golden: boolean, packed: boolean }
+-- held: taken from the shelf, but not in the box yet.
+export type Candy = { key: string, golden: boolean, packed: boolean, held: boolean? }
 
 export type Order = {
 	id: string,

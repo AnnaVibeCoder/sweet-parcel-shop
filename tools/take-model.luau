@@ -5,6 +5,7 @@
 --      and the shop.
 --      Import that file in Studio (File, Import).
 --   2. Save the place in Studio, then run: lune run tools/take-model cupcake
+--      It reads sweet-parcel-shop.rbxlx, or the file named after the model.
 --   3. Build the place again with Rojo.
 
 local fs = require("@lune/fs")
@@ -67,6 +68,12 @@ local RECIPES: { [string]: Recipe } = {
 		centres = "art/sculta/shop-centres.json",
 		isGrouped = true,
 	},
+	extra = {
+		file = "assets/Shop.rbxm", -- added to the shop's own models
+		scale = 1,
+		centres = "art/sculta/extra-centres.json",
+		isGrouped = true,
+	},
 	garden = {
 		file = "assets/Garden.rbxm",
 		scale = 1,
@@ -95,7 +102,7 @@ local RECIPES: { [string]: Recipe } = {
 
 local source = process.args[1]
 local recipe = assert(RECIPES[source], `add {source} to the recipes in this script first`)
-local place = roblox.deserializePlace(fs.readFile("sweet-parcel-shop.rbxlx"))
+local place = roblox.deserializePlace(fs.readFile(process.args[2] or "sweet-parcel-shop.rbxlx"))
 local model = place:GetService("Workspace"):FindFirstChild(source) :: any
 assert(model, `there is no {source} in the saved place`)
 local centres = if recipe.centres then serde.decode("json", fs.readFile(recipe.centres)) else nil
@@ -170,5 +177,13 @@ for _, part in parts do
 	end
 	copy.Parent = parent
 	print(part.Name, copy.CFrame, part.MeshId)
+end
+-- Other models in the same file stay.
+if recipe.isGrouped and fs.isFile(recipe.file) then
+	for _, old in roblox.deserializeModel(fs.readFile(recipe.file))[1]:GetChildren() do
+		if not result:FindFirstChild(old.Name) then
+			old:Clone().Parent = result
+		end
+	end
 end
 fs.writeFile(recipe.file, roblox.serializeModel({ result }))

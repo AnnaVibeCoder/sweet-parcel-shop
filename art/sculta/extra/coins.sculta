@@ -1,0 +1,10 @@
+# Three piles of coins with a star on each coin, for the Income card. About 2 studs wide.
+def star2d(r) = [((r if i % 2 == 0 else r * 0.5) * sin(pi * i / 5), (r if i % 2 == 0 else r * 0.5) * cos(pi * i / 5)) for i in range(10)]
+_coin = revolve([(0, 0), (0.5, 0), (0.55, 0.04), (0.55, 0.16), (0.5, 0.2), (0.42, 0.2), (0.42, 0.165), (0, 0.165)], segs=30) | smooth(35) | mat("gold", color=(1.0, 0.8, 0.36), roughness=0.3)
+_star = extrude2d(star2d(0.26), 0.15, 0.2) | mat("light", color=(1.0, 0.92, 0.62), roughness=0.3)
+_at = [(-0.55 + 0.05 * sin(i * 2), 0.15 + 0.05 * cos(i * 3), 0.205 * i) for i in range(7)] + [(0.6 + 0.04 * sin(i * 3), 0.2 + 0.05 * cos(i * 2), 0.205 * i) for i in range(4)] + [(0.05, -0.6, 0.0), (0.09, -0.57, 0.205)]
+coins = inst(_coin, at=_at, name="coin")
+stars = inst(_star, at=[(-0.55 + 0.05 * sin(12), 0.15 + 0.05 * cos(18), 1.23), (0.6 + 0.04 * sin(9), 0.2 + 0.05 * cos(6), 0.615), (0.09, -0.57, 0.205)], name="star")
+_lean = _coin | rot(72, 0, 28) | move(0.78, -0.62, 0.52)
+leaning = _lean | mat("gold", color=(1.0, 0.8, 0.36), roughness=0.3)
+leaning_star = _star | rot(72, 0, 28) | move(0.78, -0.62, 0.52) | mat("light", color=(1.0, 0.92, 0.62), roughness=0.3)

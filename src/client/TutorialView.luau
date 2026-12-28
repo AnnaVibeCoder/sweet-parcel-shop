@@ -3,22 +3,23 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local OrderLogic = require(ReplicatedStorage.Shared.OrderLogic)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Widgets = require(script.Parent.Widgets)
 
 export type TutorialView = {
 	setOpen: (boolean) -> (),
-	update: (Types.Order?) -> (),
+	update: (Types.Order?, hands: number) -> (),
 }
 
-local STEPS = 6
+local STEPS = 7
 local NUMBERS: { [Types.Stage]: number } =
-	{ Scoop = 2, Gather = 3, Tissue = 4, Tape = 5, Label = 6, Done = 6 }
+	{ Scoop = 2, Gather = 3, Tissue = 4, Tape = 5, Label = 6, Post = 7, Done = 7 }
 
 local TutorialView = {}
 
 -- What to do next, and which step that is.
-function TutorialView.describe(order: Types.Order?): (string, number)
+function TutorialView.describe(order: Types.Order?, hands: number): (string, number)
 	if not order then
 		return "Follow the arrow to the computer and press E to take an order.", 1
 	end
@@ -26,17 +27,21 @@ function TutorialView.describe(order: Types.Order?): (string, number)
 	if order.stage == "Scoop" then
 		text = "Go to the big cup and press E to scoop the beads."
 	elseif order.stage == "Gather" then
-		local packed = 0
+		local found = 0
 		for _, candy in order.candies do
-			packed += if candy.packed then 1 else 0
+			found += if candy.packed or candy.held then 1 else 0
 		end
-		text = `Each bead is a treat! Click the one under the arrow. {packed} / {#order.candies}`
+		text = if OrderLogic.mustPutDown(order, hands)
+			then "Carry them to the packing table and press E."
+			else `Each bead is a treat! Click the one under the arrow. {found} / {#order.candies}`
 	elseif order.stage == "Tissue" then
 		text = "Go to the packing table and press E. Pick a paper you like!"
 	elseif order.stage == "Tape" then
 		text = "Press E at the packing table and pick a tape."
 	elseif order.stage == "Label" then
 		text = `Press E at the packing table and pick the label for {order.customer}.`
+	elseif order.stage == "Post" then
+		text = "Carry the parcel outside and post it in the mailbox!"
 	else
 		text = "Your first parcel is on its way!"
 	end
@@ -81,12 +86,12 @@ function TutorialView.new(parent: Instance, onSkip: () -> ()): TutorialView
 	skip.TextColor3 = Widgets.Colors.Text
 	skip.Activated:Connect(onSkip)
 
-	local function update(order: Types.Order?)
-		local words, number = TutorialView.describe(order)
+	local function update(order: Types.Order?, hands: number)
+		local words, number = TutorialView.describe(order, hands)
 		text.Text = words
 		step.Text = `Step {number} of {STEPS}`
 	end
-	update(nil)
+	update(nil, 1)
 
 	return {
 		setOpen = function(open: boolean)

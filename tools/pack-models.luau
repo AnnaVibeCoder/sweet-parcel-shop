@@ -3,7 +3,9 @@
 -- colour. Run it after changing a model in art/sculta (the garden) or art/sculta/shop:
 --   lune run tools/pack-models garden PATH_TO_SCULTA
 --   lune run tools/pack-models shop PATH_TO_SCULTA
--- It writes art/sculta/garden.glb or shop.glb, and a list of where each mesh belongs and its
+--   lune run tools/pack-models extra PATH_TO_SCULTA
+-- extra is for new models for the shop, so that the others need no new import.
+-- It writes art/sculta/garden.glb, shop.glb or extra.glb, and a list of where each mesh belongs and its
 -- colour for tools/take-model.luau.
 
 local fs = require("@lune/fs")
@@ -50,20 +52,22 @@ local SHOP: { [string]: string } = {
 	bouquet = "Bouquet",
 	helper = "Helper",
 }
+local EXTRA: { [string]: string } = { mailbox = "Mailbox", coins = "Coins", minishop = "MiniShop" }
 type Model = { file: string, name: string, at: { number } }
 local MODELS: { Model } = GARDEN
-assert(set == "garden" or set == "shop", "say which set: garden or shop")
-if set == "shop" then
+local names = if set == "shop" then SHOP elseif set == "extra" then EXTRA else nil
+assert(names or set == "garden", "say which set: garden, shop or extra")
+if names then
 	MODELS = {}
 	local files = {}
-	for file in SHOP do
+	for file in names do
 		table.insert(files, file)
 	end
 	table.sort(files)
 	for index, file in files do
 		local column, row = (index - 1) % 6, (index - 1) // 6
 		local at = { column * 14, 0, row * 10 }
-		table.insert(MODELS, { file = `shop/{file}`, name = SHOP[file], at = at })
+		table.insert(MODELS, { file = `{set}/{file}`, name = names[file], at = at })
 	end
 end
 local FLOAT, UINT = 5126, 5125

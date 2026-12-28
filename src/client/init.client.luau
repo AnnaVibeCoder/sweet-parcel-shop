@@ -8,9 +8,11 @@ local Workspace = game:GetService("Workspace")
 
 local Net = require(ReplicatedStorage:WaitForChild("Shared").Net)
 local ShopTabs = require(ReplicatedStorage.Shared.Config.ShopTabs)
+local OrderLogic = require(ReplicatedStorage.Shared.OrderLogic)
 local Stock = require(ReplicatedStorage.Shared.Stock)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Unlocks = require(ReplicatedStorage.Shared.Unlocks)
+local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
 
 local BoardView = require(script.BoardView)
 local CloseUp = require(script.CloseUp)
@@ -20,6 +22,7 @@ local DailyView = require(script.DailyView)
 local HouseCamera = require(script.HouseCamera)
 local HouseView = require(script.HouseView)
 local HelperMotion = require(script.HelperMotion)
+local CarryMotion = require(script.CarryMotion)
 local HintsView = require(script.HintsView)
 local MenuView = require(script.MenuView)
 local OrderView = require(script.OrderView)
@@ -179,14 +182,8 @@ end
 
 -- Opens one screen and closes the others; choosing the open one again closes it.
 local seenStock = -1
-local seenHelper = false -- looked at the upgrades since helpers opened
 local SHOP_TABS: { [string]: ShopView.Tab } = { Shop = "Fresh", Style = "Packing" }
 local menuView: MenuView.MenuView
--- The first helper is waiting to be hired.
-local function canHire(): boolean
-	local own = profileNow
-	return own ~= nil and next(own.helpers) == nil and Unlocks.ordersLeft("Helpers", own) == 0
-end
 local function openItem(item: MenuView.Item)
 	if scoopView.isOpen() or packView.isOpen() then
 		return
@@ -216,9 +213,6 @@ local function openItem(item: MenuView.Item)
 	if item == "Shop" then
 		seenStock = Stock.period(serverTime())
 		menuView.setNew("Shop", false)
-	elseif item == "Upgrades" then
-		seenHelper = seenHelper or canHire()
-		menuView.setNew("Upgrades", false)
 	end
 end
 menuView = MenuView.new(gui, openItem)
@@ -234,6 +228,7 @@ UserInputService.InputBegan:Connect(function(input: InputObject, isTaken: boolea
 end)
 
 HelperMotion.start()
+CarryMotion.start()
 PetMotion.start(player.UserId, openPet)
 HouseCamera.start()
 
@@ -241,7 +236,9 @@ local function refreshBadges()
 	local hasFresh = table.find(ShopTabs, "Fresh") ~= nil
 	menuView.setNew("Shop", hasFresh and Stock.period(serverTime()) ~= seenStock)
 	menuView.setNew("Rewards", dailyView.isReady())
-	menuView.setNew("Upgrades", canHire() and not seenHelper)
+	if profileNow then
+		menuView.setCount("Upgrades", UpgradeView.affordable(profileNow))
+	end
 end
 local highlightStation = StationHighlight.new(player.UserId, gui.Parent :: Instance)
 
@@ -278,12 +275,15 @@ local function checkHouse()
 end
 
 local order: Types.Order? = nil
+local function handsNow(): number
+	return Upgrades.hands(if profileNow then profileNow.levels else {})
+end
 local function showHints()
 	local own = profileNow
 	local isLearning = own ~= nil and not own.tutorialDone
 	local wantsHints = own ~= nil and own.hints ~= "Off"
 	local isBusy = scoopView.isOpen() or boardView.isOpen() or packView.isOpen()
-	highlightStation(order, hasHouse and (isLearning or wantsHints) and not isBusy)
+	highlightStation(order, hasHouse and (isLearning or wantsHints) and not isBusy, handsNow())
 end
 
 -- Goes from the tutorial to the question about hints, and from there to the daily bonus.
@@ -293,7 +293,9 @@ local function showProgress()
 		return
 	end
 	tutorialView.setOpen(hasHouse and not own.tutorialDone)
-	hintsView.setOpen(hasHouse and own.tutorialDone and own.hints == "")
+	-- Not while the first parcel is still flying into the mailbox.
+	local isSending = order ~= nil and order.stage == "Done"
+	hintsView.setOpen(hasHouse and own.tutorialDone and own.hints == "" and not isSending)
 	menuView.setOpen(isSettledIn())
 	if isSettledIn() then
 		dailyView.update(own)
@@ -305,7 +307,8 @@ end
 local stage: Types.Stage? = nil
 local function showStage()
 	showHints()
-	Street.showPrompts(player.UserId, stage)
+	local isCarrying = order ~= nil and #OrderLogic.held(order) > 0
+	Street.showPrompts(player.UserId, stage, isCarrying)
 end
 Net.getRemote("OrderUpdate").OnClientEvent:Connect(function(state: Types.OrderUpdate)
 	orderView.update(state)
@@ -313,7 +316,7 @@ Net.getRemote("OrderUpdate").OnClientEvent:Connect(function(state: Types.OrderUp
 	menuView.setStreak(state.streak)
 	order = state.order
 	stage = if state.order then state.order.stage else nil
-	tutorialView.update(state.order)
+	tutorialView.update(state.order, handsNow())
 	scoopView.update(state.order)
 	packView.update(state.order)
 	showStage()

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local OrderLogic = require(ReplicatedStorage.Shared.OrderLogic)
 local Street = require(script.Parent.Street)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -16,6 +17,7 @@ local STATIONS: { [Types.Stage]: string } = {
 	Tissue = "Parcel",
 	Tape = "Parcel",
 	Label = "Parcel",
+	Post = "Mailbox",
 }
 local PINK = Color3.fromRGB(245, 75, 140)
 local BOUNCE = TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
@@ -52,7 +54,7 @@ end
 local function nextTreat(house: Instance, order: Types.Order): Instance?
 	local shelves = house:FindFirstChild("Shelves")
 	for _, candy in order.candies do
-		if not candy.packed then
+		if not candy.packed and not candy.held then
 			local shelf = shelves and shelves:FindFirstChild(candy.key)
 			local treats = if shelf then shelf:GetChildren() else {}
 			return treats[2] or treats[1]
@@ -62,9 +64,16 @@ local function nextTreat(house: Instance, order: Types.Order): Instance?
 end
 
 -- What to outline, and the part of it to point at. Nothing once the parcel is sent.
-function StationHighlight.target(house: Instance, order: Types.Order?): (Instance?, BasePart?)
+-- hands is how many treats the player can carry.
+function StationHighlight.target(
+	house: Instance,
+	order: Types.Order?,
+	hands: number
+): (Instance?, BasePart?)
 	local station: Instance?
-	if order and order.stage == "Gather" then
+	if order and OrderLogic.mustPutDown(order, hands) then
+		station = house:FindFirstChild("Parcel")
+	elseif order and order.stage == "Gather" then
 		station = nextTreat(house, order)
 	else
 		local name = if order then STATIONS[order.stage] else "Computer"
@@ -79,7 +88,7 @@ function StationHighlight.target(house: Instance, order: Types.Order?): (Instanc
 end
 
 -- A soft pink line. Its ends are moved by the function that is returned.
-local function buildPath(): (BasePart?) -> ()
+local function buildPath(): (BasePart?, BasePart?) -> ()
 	local finish = Instance.new("Part")
 	finish.Name = "HintPathEnd"
 	finish.Size = Vector3.one * 0.2
@@ -107,7 +116,8 @@ local function buildPath(): (BasePart?) -> ()
 	beam.Enabled = false
 	beam.Parent = finish
 
-	return function(target: BasePart?)
+	-- doorway: the way out, when the target is outside. It faces +Z, away from the room.
+	return function(target: BasePart?, doorway: BasePart?)
 		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if not target or not root or not root:IsA("BasePart") then
@@ -121,7 +131,9 @@ local function buildPath(): (BasePart?) -> ()
 			beam.Attachment0 = from
 			old:Destroy()
 		end
-		local at = target.CFrame.Position
+		local here = root.CFrame.Position
+		local isInside = doorway ~= nil and doorway.CFrame:PointToObjectSpace(here).Z < 0
+		local at = (if isInside then doorway :: BasePart else target).CFrame.Position
 		finish.CFrame = CFrame.new(at.X, root.CFrame.Position.Y + FEET.Y, at.Z)
 		beam.Enabled = true
 	end
@@ -129,7 +141,7 @@ end
 
 -- The returned function takes the order, or nil when there is none, and whether to show hints.
 -- Call it again now and then: the shop may arrive later than the order does.
-function StationHighlight.new(userId: number, gui: Instance): (Types.Order?, boolean) -> ()
+function StationHighlight.new(userId: number, gui: Instance): (Types.Order?, boolean, number) -> ()
 	local highlight = Instance.new("Highlight")
 	highlight.FillTransparency = 1
 	highlight.OutlineColor = PINK
@@ -138,18 +150,28 @@ function StationHighlight.new(userId: number, gui: Instance): (Types.Order?, boo
 	arrow.Parent = gui
 	local showPath = buildPath()
 
-	return function(order: Types.Order?, isShown: boolean)
+	return function(order: Types.Order?, isShown: boolean, hands: number)
 		local mine = if isShown then Street.ownedBy(userId) else nil
 		local station, part = nil :: Instance?, nil :: BasePart?
 		if mine then
-			station, part = StationHighlight.target(mine, order)
+			station, part = StationHighlight.target(mine, order, hands)
 		end
 		highlight.Adornee = station
 		highlight.Enabled = station ~= nil
 		arrow.Adornee = part
-		arrow.StudsOffset = if order and order.stage == "Gather" then OVER_TREAT else Vector3.zero
+		arrow.StudsOffset = if order
+				and order.stage == "Gather"
+				and station
+				and station.Name ~= "Parcel"
+			then OVER_TREAT
+			else Vector3.zero
 		arrow.Enabled = part ~= nil
-		showPath(part)
+		local door = if mine
+				and order
+				and order.stage == "Post"
+			then mine:FindFirstChild("Doorway")
+			else nil
+		showPath(part, if door and door:IsA("BasePart") then door else nil)
 	end
 end
 

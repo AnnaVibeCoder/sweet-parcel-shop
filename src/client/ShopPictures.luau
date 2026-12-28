@@ -20,9 +20,6 @@ local Ball, Block, Cylinder, Wedge =
 
 local WHITE = Color3.fromRGB(255, 250, 245)
 local INK = Color3.fromRGB(95, 65, 80)
-local PINK = Color3.fromRGB(255, 170, 195)
-local MINT = Color3.fromRGB(150, 220, 190)
-local GOLD = Color3.fromRGB(250, 195, 70)
 local WOOD = Color3.fromRGB(205, 160, 115)
 
 local FROM, TOWARDS = Vector3.new(-2, 2.6, 5.6), Vector3.new(0, 0.95, 0)
@@ -85,29 +82,6 @@ local DRAW: { [string]: Draw } = {
 	Wall = function(paint, color)
 		drawHouse(paint, WOOD, color)
 	end,
-	Upgrade = function(paint, _, key)
-		if key == "Scoop" then
-			disc(paint, 1.7, 0.7, 0.6, PINK)
-			local handle = CFrame.new(1.2, 1.1, 0) * CFrame.Angles(0, 0, math.rad(35))
-			paint(Block, Vector3.new(1.4, 0.25, 0.3), handle, PINK)
-			for index, color in { MINT, GOLD, WHITE } do
-				local at = CFrame.new(index * 0.45 - 0.9, 1.1, (index % 2) * 0.3)
-				paint(Ball, Vector3.one * 0.65, at, color)
-			end
-		elseif key == "Swaps" then
-			paint(Ball, Vector3.one * 1.2, CFrame.new(-0.7, 0.8, 0), PINK)
-			paint(Ball, Vector3.one * 1.2, CFrame.new(0.7, 1.2, 0), MINT)
-		elseif key == "Paper" then
-			drawBox(paint, PINK)
-		else
-			paint(Ball, Vector3.one * 1.4, CFrame.new(0, 0.9, 0), GOLD)
-			for index = 0, 3 do
-				local turn = math.rad(45 + index * 90)
-				local at = CFrame.new(math.cos(turn) * 1.1, 0.9 + math.sin(turn) * 0.9, 0)
-				paint(Block, Vector3.one * 0.3, at * CFrame.Angles(0, 0, math.rad(45)), WHITE)
-			end
-		end
-	end,
 }
 
 function ShopPictures.new(position: UDim2, size: UDim2, parent: Instance): ViewportFrame
@@ -150,6 +124,14 @@ function ShopPictures.show(
 	elseif kind == "Helper" and color then
 		local skin = Color3.fromRGB(color[1], color[2], color[3])
 		ShopModels.copy("Helper", CFrame.new(), picture, Vector3.one * 0.85, { skin = skin })
+	elseif kind == "Upgrade" and key == "Income" then
+		ShopModels.copy("Coins", CFrame.new(0, 0.1, 0), picture)
+	elseif kind == "Upgrade" and key == "Studio" then
+		ShopModels.copy("MiniShop", CFrame.new(), picture)
+	elseif kind == "Upgrade" then -- Hands: as many treats as fit
+		ShopModels.copy("Lollipop", CFrame.new(-0.75, 0, -0.5), picture, Vector3.one * 0.85)
+		ShopModels.copy("Pudding", CFrame.new(0.6, 0, -0.4), picture, Vector3.one * 0.95)
+		ShopModels.copy("Macaron", CFrame.new(-0.05, 0, 0.7), picture, Vector3.one * 0.8)
 	elseif DRAW[kind] then
 		local function paint(shape: Enum.PartType, size: Vector3, at: CFrame, tint: Color3): Part
 			local part = Instance.new("Part")

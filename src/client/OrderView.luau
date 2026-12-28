@@ -16,6 +16,7 @@ local INSTRUCTIONS: { [Types.Stage]: string } = {
 	Tissue = "Press E at the packing table.",
 	Tape = "Press E at the packing table.",
 	Label = "Press E at the packing table.",
+	Post = "Take it to the mailbox outside.",
 	Done = "On its way!",
 }
 local CARD_WIDTH = 330
@@ -69,9 +70,10 @@ local function updateRow(row: Row, candy: Types.Candy?, canSwap: boolean)
 		row.dot.BackgroundColor3 = Color3.fromRGB(sweet.color[1], sweet.color[2], sweet.color[3])
 	end
 	local prefix = if candy.packed then "✓ " else ""
-	local suffix = if candy.golden then " ★" else ""
+	local suffix = (if candy.golden then " ★" else "")
+		.. (if candy.held then " · in hand" else "")
 	row.text.Text = prefix .. sweetName(candy.key) .. suffix
-	row.text.TextTransparency = if candy.packed then 0.4 else 0
+	row.text.TextTransparency = if candy.packed or candy.held then 0.4 else 0
 	row.swap.Visible = canSwap
 end
 

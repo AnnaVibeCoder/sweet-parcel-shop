@@ -8,7 +8,7 @@ export type Helper = {
 	key: string,
 	name: string,
 	color: Types.Color,
-	perMinute: number, -- coins earned while the player is in the game
+	perMinute: number, -- coins earned while the player is in the game, before Income
 	price: number,
 	rarity: Types.Rarity,
 }
@@ -20,7 +20,7 @@ local LIST: { Helper } = {
 		key = "Ginger",
 		name = "Ginger the Cookie",
 		color = { 200, 125, 70 },
-		perMinute = 10,
+		perMinute = 4,
 		price = 150, -- about what the first five orders earn
 		rarity = "Common",
 	},
@@ -28,7 +28,7 @@ local LIST: { Helper } = {
 		key = "Mochi",
 		name = "Mochi the Dumpling",
 		color = { 200, 235, 205 },
-		perMinute = 25,
+		perMinute = 8,
 		price = 1500,
 		rarity = "Rare",
 	},
@@ -36,7 +36,7 @@ local LIST: { Helper } = {
 		key = "Coco",
 		name = "Coco the Truffle",
 		color = { 125, 80, 60 },
-		perMinute = 50,
+		perMinute = 12,
 		price = 5000,
 		rarity = "Legendary",
 	},
@@ -53,6 +53,14 @@ function Helpers.find(key: string): Helper?
 	return nil
 end
 
+function Helpers.hired(owned: { [string]: boolean }): number
+	local count = 0
+	for _, helper in LIST do
+		count += if owned[helper.key] then 1 else 0
+	end
+	return count
+end
+
 function Helpers.perMinute(owned: { [string]: boolean }): number
 	local total = 0
 	for _, helper in LIST do
@@ -64,16 +72,17 @@ function Helpers.perMinute(owned: { [string]: boolean }): number
 end
 
 -- Coins earned since paidAt, and the new paidAt. Only whole minutes count; the rest is kept
--- for next time. Time beyond the limit is lost.
+-- for next time. Time beyond the limit is lost. pay is how much Income multiplies it, see Upgrades.
 function Helpers.earned(
 	owned: { [string]: boolean },
 	paidAt: number,
 	now: number,
-	isAway: boolean
+	isAway: boolean,
+	pay: number
 ): (number, number)
 	local minutes = math.max(0, (now - paidAt) // SECONDS)
 	local limit = if isAway then GameConfig.AwayMinutes else GameConfig.CatchUpMinutes
-	local rate = Helpers.perMinute(owned) * (if isAway then GameConfig.AwayRate else 1)
+	local rate = Helpers.perMinute(owned) * pay * (if isAway then GameConfig.AwayRate else 1)
 	return math.floor(math.min(minutes, limit) * rate), paidAt + minutes * SECONDS
 end
 

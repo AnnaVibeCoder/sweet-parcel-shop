@@ -33,6 +33,13 @@ export type Profile = {
 
 local REMEMBERED_ORDERS = 20
 local REMEMBERED_PURCHASES = 50
+-- Upgrades that no longer exist, and what each level cost. Players get those coins back.
+local OLD_UPGRADES: { [string]: { number } } = {
+	Scoop = { 200, 700, 2000 },
+	Swaps = { 120, 500, 1500 },
+	Paper = { 150, 350, 800, 1600, 3000 },
+	Luck = { 100, 300, 700, 1500 },
+}
 
 local Profile = {}
 
@@ -62,6 +69,19 @@ local function textList(raw: any): { string }
 	return list
 end
 
+-- Takes the old upgrades out, and returns what they had cost. Until the save is written again it
+-- still holds them, so reading it twice gives the same coins, not twice as many.
+local function takeOldUpgrades(levels: { [string]: number }): number
+	local coins = 0
+	for key, prices in OLD_UPGRADES do
+		for index = 1, math.min(#prices, levels[key] or 0) do
+			coins += prices[index]
+		end
+		levels[key] = nil
+	end
+	return coins
+end
+
 -- Makes a safe copy of whatever the save contained, filling in anything missing.
 function Profile.read(raw: any): Profile
 	local data = if type(raw) == "table" then raw else {}
@@ -72,9 +92,10 @@ function Profile.read(raw: any): Profile
 	for kind, key in if type(data.equipped) == "table" then data.equipped else {} do
 		equipped[kind] = if type(key) == "string" then key else nil
 	end
+	local refund = takeOldUpgrades(levels)
 	return {
 		revision = count(data.revision),
-		coins = count(data.coins),
+		coins = count(data.coins) + refund,
 		shipped = count(data.shipped),
 		levels = levels,
 		sweets = ownedSet(data.sweets),
@@ -127,6 +148,26 @@ function Profile.buyLevel(profile: Profile, key: string, fromLevel: number, pric
 	return true
 end
 
+-- Buys a level of the Studio, with the gift that comes with it: a style, or what it costs for a
+-- player who already has it.
+function Profile.expand(
+	profile: Profile,
+	fromLevel: number,
+	price: number,
+	gift: string?,
+	giftPrice: number
+): boolean
+	if not Profile.buyLevel(profile, "Studio", fromLevel, price) then
+		return false
+	end
+	if gift and not profile.styles[gift] then
+		profile.styles[gift] = true
+	else
+		profile.coins += giftPrice
+	end
+	return true
+end
+
 local function unlock(
 	profile: Profile,
 	owned: { [string]: boolean },
@@ -162,7 +203,11 @@ function Profile.hire(profile: Profile, key: string, price: number, now: number)
 end
 
 -- Works out coins and the new paidAt from who is hired and the old paidAt; see Helpers.earned.
-export type EarnedRule = (owned: { [string]: boolean }, paidAt: number) -> (number, number)
+export type EarnedRule = (
+	owned: { [string]: boolean },
+	paidAt: number,
+	levels: { [string]: number }
+) -> (number, number)
 
 -- Pays what helpers earned since last time. Safe to retry: paid time is never paid again.
 -- Returns the coins, 0 if nothing was due.
@@ -170,7 +215,7 @@ function Profile.payHelpers(profile: Profile, earned: EarnedRule): number
 	if next(profile.helpers) == nil then
 		return 0
 	end
-	local coins, paidAt = earned(profile.helpers, profile.helpersPaidAt)
+	local coins, paidAt = earned(profile.helpers, profile.helpersPaidAt, profile.levels)
 	profile.helpersPaidAt = paidAt
 	profile.coins += coins
 	return coins

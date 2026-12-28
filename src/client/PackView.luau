@@ -269,6 +269,19 @@ function PackView.new(parent: ScreenGui, now: () -> number, actions: Actions): P
 		end
 	end
 
+	-- By now the real parcel is in the player's hands, who cannot be seen from this close.
+	local function drawFinished()
+		local base = findBase()
+		if base and order then
+			local box = Styles.equipped("Box", if profile then profile.equipped else {})
+			local tape = Styles.find(order.tape or "") or pickedStyle("Tape")
+			ParcelModels.lid(preview, base, toColor(box.color), 0)
+			ParcelModels.tape(preview, base, tape, 1)
+			ParcelModels.label(preview, base, order.customer)
+		end
+		setContentsHidden(true)
+	end
+
 	local rows: { [string]: Frame } = {}
 	local swatches: { [string]: { Swatch } } = {}
 	local labelButtons: { TextButton } = {}
@@ -306,7 +319,7 @@ function PackView.new(parent: ScreenGui, now: () -> number, actions: Actions): P
 			return
 		end
 		customer.Text = `Parcel for {order.customer}`
-		local number = #STEPS + 1 -- Done
+		local number = #STEPS + 1 -- Post
 		for index, step in STEPS do
 			number = if step.stage == stage then index else number
 		end
@@ -329,7 +342,7 @@ function PackView.new(parent: ScreenGui, now: () -> number, actions: Actions): P
 		end
 		title.Text = if stage == "Label"
 			then "Who is it for? Pick the right label."
-			elseif stage == "Done" then "On its way!"
+			elseif stage == "Post" then "All packed! Now take it to the mailbox."
 			elseif kind then pickedStyle(kind).name
 			else ""
 		if kind then
@@ -340,8 +353,8 @@ function PackView.new(parent: ScreenGui, now: () -> number, actions: Actions): P
 				swatch.lock.Visible = not isOwned(swatch.style)
 			end
 		end
-		leavePanel.Visible = stage ~= "Done"
-		tray.Size = UDim2.fromOffset(520, if stage == "Done" then 40 else 114)
+		leavePanel.Visible = stage ~= "Post"
+		tray.Size = UDim2.fromOffset(520, if stage == "Post" then 40 else 114)
 		renderNext()
 	end
 
@@ -430,6 +443,8 @@ function PackView.new(parent: ScreenGui, now: () -> number, actions: Actions): P
 			preview:ClearAllChildren()
 			if stage == "Tissue" then
 				drawPaper()
+			elseif stage == "Post" then
+				drawFinished()
 			end
 		end
 		render()
@@ -455,7 +470,7 @@ function PackView.new(parent: ScreenGui, now: () -> number, actions: Actions): P
 				drawTape()
 			end
 			setContentsHidden(stageTime >= LID_SECONDS * 0.7)
-		elseif shownStage == "Done" and stageTime > DONE_SECONDS then
+		elseif shownStage == "Post" and stageTime > DONE_SECONDS then
 			close()
 		end
 	end

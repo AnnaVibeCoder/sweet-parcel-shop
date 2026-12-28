@@ -1,6 +1,6 @@
 --!strict
 -- The shop: a wide window of picture cards that scrolls sideways, with one tab for each kind of
--- thing: Fresh deals, treats, packing looks, room lights, house paint, upgrades, helpers, pets.
+-- thing: Fresh deals, treats, packing looks, room lights, house paint, pets.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -8,15 +8,12 @@ local TweenService = game:GetService("TweenService")
 local CoinIcon = require(ReplicatedStorage.Shared.CoinIcon)
 local Format = require(ReplicatedStorage.Shared.Format)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
-local Helpers = require(ReplicatedStorage.Shared.Config.Helpers)
 local Pets = require(ReplicatedStorage.Shared.Config.Pets)
 local ShopTabs = require(ReplicatedStorage.Shared.Config.ShopTabs)
 local Stock = require(ReplicatedStorage.Shared.Stock)
 local Styles = require(ReplicatedStorage.Shared.Config.Styles)
 local Sweets = require(ReplicatedStorage.Shared.Config.Sweets)
 local Types = require(ReplicatedStorage.Shared.Types)
-local Unlocks = require(ReplicatedStorage.Shared.Unlocks)
-local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
 local ShopPictures = require(script.Parent.ShopPictures)
 local Widgets = require(script.Parent.Widgets)
 
@@ -61,9 +58,6 @@ local INTROS: { [Tab]: string } = {
 	Packing = "Collect boxes, tissue and tape, then pick your look.",
 	Room = "Choose a cozy light for your shop.",
 	House = "Paint your roof and walls. Everyone in the garden can see it!",
-	Upgrades = "Make your shop work better.",
-	Helpers = `They earn while you play, and {GameConfig.AwayRate * 100}% for up to `
-		.. `{GameConfig.AwayMinutes // 60} hours while you are away.`,
 	Pets = "Roll for a cat or a dog! They earn you extra coins, and grow with every order.",
 }
 local TAB_OF_KIND: { [Types.StyleKind]: Tab } = {
@@ -334,42 +328,6 @@ function ShopView.new(
 		return card
 	end
 
-	local function upgradeCard(upgrade: Upgrades.Upgrade, own: Types.ProfileView): Card
-		local level = own.levels[upgrade.key] or 0
-		local price = upgrade.prices[level + 1]
-		local card: Card = {
-			title = upgrade.name,
-			detail = `{upgrade.description} (level {level}/{#upgrade.prices})`,
-			picture = { kind = "Upgrade", key = upgrade.key },
-			rarity = nil,
-			price = price,
-			button = "Maxed",
-			press = nil,
-		}
-		if price then
-			card.button, card.press = saleButton("Upgrade", upgrade.key, price, own.coins)
-		end
-		return card
-	end
-
-	local function helperCard(helper: Helpers.Helper, own: Types.ProfileView): Card
-		local isHired = own.helpers[helper.key] == true
-		local text, press = saleButton("Helper", helper.key, helper.price, own.coins)
-		local left = Unlocks.ordersLeft("Helpers", own)
-		if left > 0 then
-			text, press = `After {Unlocks.more(left)}`, nil
-		end
-		return {
-			title = helper.name,
-			detail = `+{helper.perMinute} coins a minute`,
-			picture = { kind = "Helper", key = helper.key, color = helper.color },
-			rarity = helper.rarity,
-			price = if isHired or left > 0 then nil else helper.price,
-			button = if isHired then "Hired" else text,
-			press = if isHired then nil else press,
-		}
-	end
-
 	-- The player's own pet, if any, then a cat and a dog. All of them open the pet screen, which
 	-- shows the chances before anything is rolled.
 	local function petCards(own: Types.ProfileView): { Card }
@@ -411,16 +369,8 @@ function ShopView.new(
 			for _, sweet in Sweets.List do
 				table.insert(cards, sweetCard(sweet, own))
 			end
-		elseif tab == "Helpers" then
-			for _, helper in Helpers.List do
-				table.insert(cards, helperCard(helper, own))
-			end
 		elseif tab == "Pets" then
 			return petCards(own)
-		elseif tab == "Upgrades" then
-			for _, upgrade in Upgrades.List do
-				table.insert(cards, upgradeCard(upgrade, own))
-			end
 		else
 			for _, style in Styles.List do
 				if TAB_OF_KIND[style.kind] == tab then

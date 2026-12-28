@@ -33,7 +33,9 @@ type Card = {
 	take: TextButton,
 }
 
-local WINDOW_WIDTH, WINDOW_HEIGHT = 900, 420
+local WINDOW_WIDTH, WINDOW_HEIGHT = 1010, 420
+local CARD_WIDTH = 232
+local MOST_CARDS = 4 -- with the biggest Studio, see Upgrades
 local CARDS_TOP, CARD_HEIGHT, CARD_GAP = 100, 300, 14
 local EDGE = 14 -- of the pink frame around the screen, in pixels
 local BAR_HEIGHT = 44
@@ -100,10 +102,9 @@ local function centered(
 	return label
 end
 
-local function buildCard(index: number, width: number, parent: Instance): Card
-	local at = UDim2.fromOffset(20 + (index - 1) * (width + CARD_GAP), CARDS_TOP)
-	local size = UDim2.fromOffset(width, CARD_HEIGHT)
-	local frame = newFrame(`Offer{index}`, at, size, WHITE, parent)
+local function buildCard(index: number, parent: Instance): Card
+	local size = UDim2.fromOffset(CARD_WIDTH, CARD_HEIGHT)
+	local frame = newFrame(`Offer{index}`, UDim2.new(), size, WHITE, parent)
 	Widgets.round(frame)
 	local edge = Instance.new("UIStroke")
 	edge.Thickness = 3
@@ -251,12 +252,10 @@ function BoardView.new(
 		end
 	end
 
-	local count = GameConfig.BoardOrders
-	local width = (WINDOW_WIDTH - 40 - CARD_GAP * (count - 1)) / count
 	local ids: { string } = {}
 	local cards: { Card } = {}
-	for index = 1, count do
-		local card = buildCard(index, width, window)
+	for index = 1, MOST_CARDS do
+		local card = buildCard(index, window)
 		card.take.Activated:Connect(function()
 			local id = ids[index]
 			if id then
@@ -319,7 +318,11 @@ function BoardView.new(
 				setOpen(false)
 			end
 			badge.Text = tostring(if board then #board else 0)
+			local count = if board then #board else 0
+			local left = (WINDOW_WIDTH - count * (CARD_WIDTH + CARD_GAP) + CARD_GAP) / 2
 			for index, card in cards do
+				local x = left + (index - 1) * (CARD_WIDTH + CARD_GAP)
+				card.frame.Position = UDim2.fromOffset(x, CARDS_TOP)
 				local order = if board then board[index] else nil
 				card.frame.Visible = order ~= nil
 				ids[index] = if order then order.id else nil :: any

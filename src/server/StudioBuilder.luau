@@ -1,6 +1,7 @@
 --!strict
 -- Builds one player's shop and redraws the parts of it that change during an order.
--- The open front faces +Z. The client finds Computer, Cup, Shelves and Parcel by name to highlight them.
+-- The open front faces +Z. The client finds Computer, Cup, Shelves, Parcel and Mailbox by name to
+-- highlight them.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -33,6 +34,13 @@ type Shelf = {
 	base: CFrame,
 }
 
+export type Mailbox = {
+	click: ClickDetector,
+	prompt: ProximityPrompt,
+	slot: CFrame, -- where parcels go in
+	hearts: ParticleEmitter,
+}
+
 export type Studio = {
 	model: Model,
 	origin: CFrame, -- middle of the floor, at floor height
@@ -47,6 +55,7 @@ export type Studio = {
 	shelves: { [string]: Shelf },
 	tray: Folder,
 	contents: Folder,
+	mailbox: Mailbox,
 	helpers: Folder,
 	helperSign: BillboardGui, -- on the packing table, until the first helper is hired
 	petPrompt: ProximityPrompt,
@@ -75,6 +84,8 @@ local GRID_COLUMNS = 3 -- treats in the box
 local DESK = CFrame.new(HouseBuilder.Room.halfWidth, 0, HouseBuilder.SideWindows.middles[2])
 	* CFrame.Angles(0, math.rad(-90), 0)
 local SCOOP = CFrame.new(24.2, 0, 3 - SHELVES_BACK)
+-- In the front yard, beside the path, from the middle of the floor. Its front looks at the door.
+local MAILBOX = CFrame.new(7.7, 0, 34.5) * CFrame.Angles(0, math.rad(-150), 0)
 local PARCEL = CFrame.new(0, 3, -1) -- from the stations; the middle of the packing table's top
 
 local CREAM = Color3.fromRGB(255, 246, 232)
@@ -157,6 +168,39 @@ local function buildParcel(
 	return click, prompt, parcel, group("Contents", "Folder", model)
 end
 
+local function buildMailbox(model: Model, origin: CFrame): Mailbox
+	local at = origin * MAILBOX
+	local mailbox = group("Mailbox", "Model", model) :: Model
+	ShopModels.copy("Mailbox", at, mailbox)
+	local click = clickTarget(mailbox, Vector3.new(2.6, 5.4, 2.6), at * CFrame.new(0, 2.7, 0))
+	local target = click.Parent :: Part
+	target.CanCollide = true
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.ActionText = "Post the parcel"
+	prompt.MaxActivationDistance = 11
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = target
+	local hearts = Instance.new("ParticleEmitter")
+	hearts.Enabled = false
+	hearts.Rate = 26
+	hearts.Lifetime = NumberRange.new(0.8, 1.4)
+	hearts.Speed = NumberRange.new(4, 7)
+	hearts.SpreadAngle = Vector2.new(35, 35)
+	hearts.Size = NumberSequence.new(0.6, 0)
+	hearts.Color = ColorSequence.new(Color3.fromRGB(255, 130, 175))
+	hearts.LightEmission = 0.5
+	hearts.Parent = target
+	-- The path to the mailbox leads through here, not through a wall.
+	local door = CFrame.new(0, 1, HouseBuilder.Room.halfDepth + 3)
+	local doorway = block(model, "Doorway", Vector3.one, origin * door, CREAM)
+	doorway.Transparency = 1
+	doorway.CanCollide = false
+	doorway.CanQuery = false
+	local slot = at * CFrame.new(0, 3.35, 0.9)
+	return { click = click, prompt = prompt, slot = slot, hearts = hearts }
+end
+
 local function buildHelperSign(model: Model, stations: CFrame): BillboardGui
 	local at = stations * CFrame.new(-4.2, 1.5, 2.4) -- in front of the packing table
 	local spot = block(model, "HelperSpot", Vector3.one, at, CREAM)
@@ -237,6 +281,7 @@ function StudioBuilder.build(
 		shelves = shelves,
 		tray = group("Tray", "Folder", model),
 		contents = contents,
+		mailbox = buildMailbox(model, origin),
 		helpers = group("Helpers", "Folder", model),
 		helperSign = buildHelperSign(model, stations),
 		petPrompt = petPrompt,
@@ -299,7 +344,7 @@ end
 local function drawTray(studio: Studio, order: Types.Order)
 	studio.tray:ClearAllChildren()
 	for index, candy in order.candies do
-		if not candy.packed then
+		if not candy.packed and not candy.held then
 			local at = studio.scoop.origin * CFrame.new(ScoopLayout.trayBead(index))
 			local color = ItemModels.candyColor(candy.key)
 			local ball = block(studio.tray, "Bead", Vector3.one * ScoopLayout.BEAD, at, color)
@@ -338,7 +383,7 @@ local function drawContents(studio: Studio, order: Types.Order, look: Look)
 	paintBox(studio, look)
 
 	local stage = order.stage
-	showFlaps(studio, stage ~= "Label" and stage ~= "Done")
+	showFlaps(studio, stage ~= "Label")
 	if stage == "Gather" or stage == "Tissue" or stage == "Tape" then
 		for index, candy in order.candies do
 			if candy.packed then
@@ -346,14 +391,12 @@ local function drawContents(studio: Studio, order: Types.Order, look: Look)
 				ItemModels.build(candy.key, at, 0.85, contents)
 			end
 		end
-	elseif stage == "Label" or stage == "Done" then
+	elseif stage == "Label" then
 		ParcelModels.lid(contents, base, look.box, 0)
 		ParcelModels.tape(contents, base, look.tape, 1)
 	end
 	if stage == "Tape" then
 		ParcelModels.paper(contents, base, look.tissue)
-	elseif stage == "Done" then
-		ParcelModels.label(contents, base, order.customer)
 	end
 end
 
@@ -380,7 +423,7 @@ function StudioBuilder.showEmpty(studio: Studio, board: { Types.Order }, look: L
 end
 
 function StudioBuilder.showOrder(studio: Studio, order: Types.Order, look: Look)
-	studio.computer.screen.Text = "Packing..."
+	studio.computer.screen.Text = if order.stage == "Post" then "Post it!" else "Packing..."
 	studio.computer.bubble.Enabled = false
 	drawTray(studio, order)
 	drawContents(studio, order, look)

@@ -1,0 +1,20 @@
+# A tiny sweet shop for the Studio card: 2.3 studs wide and 2.2 high.
+walls = box(2.0, 1.4, 1.35, z0=0) | bevel(vertical, 0.08, segs=2) | mat("wall", color=(1.0, 0.86, 0.9), roughness=0.8)
+ground = box(2.4, 1.9, 0.08, z0=-0.02) | bevel(vertical, 0.2, segs=3) | mat("grass", color=(0.62, 0.84, 0.6), roughness=1)
+door = extrude2d(fillet2d([(-0.24, 0.06, 0), (0.24, 0.06, 0), (0.24, 0.92, 0.22), (-0.24, 0.92, 0.22)], segs=5), 0, 0.08, plane="xz") | move(-0.5, -0.71, 0) | mat("door", color=(0.93, 0.42, 0.58), roughness=0.6)
+_frame = box(0.86, 0.1, 0.66) | bevel(all, 0.03) | move(0.42, -0.71, 0.66)
+frame = _frame | mat("white", color=(1.0, 0.98, 0.97), roughness=0.6)
+glass = box(0.7, 0.05, 0.5) | move(0.42, -0.76, 0.66) | mat("glass", color=(0.72, 0.9, 1.0), roughness=0.2)
+knob = icosphere(0.045, subdiv=1) | move(-0.33, -0.8, 0.45) | mat("gold", color=(1.0, 0.82, 0.42), roughness=0.3)
+# The striped awning with round ends.
+_strip = box(0.29, 0.85, 0.07) | rot(28, 0, 0)
+def edge(x) = cyl(0.145, 0.07, segs=18, axis=y) | move(x, -1.13, 1.12)
+pink_strips = union([_strip | move(-1.02 + 0.29 * i, -0.8, 1.33) for i in [0, 2, 4, 6]] + [edge(-1.02 + 0.29 * i) for i in [0, 2, 4, 6]]) | mat("door", color=(0.93, 0.42, 0.58), roughness=0.6)
+white_strips = union([_strip | move(-1.02 + 0.29 * i, -0.8, 1.33) for i in [1, 3, 5, 7]] + [edge(-1.02 + 0.29 * i) for i in [1, 3, 5, 7]]) | mat("white", color=(1.0, 0.98, 0.97), roughness=0.6)
+roof = extrude2d(fillet2d([(-0.85, 1.32, 0.05), (0.85, 1.32, 0.05), (0, 2.1, 0.14)], segs=4), -1.12, 1.12, plane="yz") | mat("roof", color=(0.98, 0.62, 0.76), roughness=0.7)
+_bush = icosphere(0.19, subdiv=1) | smooth(80)
+bushes = union([_bush | move(-0.98, -0.78, 0.18), _bush | scale(0.8, 0.8, 0.8) | move(-0.78, -0.85, 0.14), _bush | move(1.0, -0.78, 0.18)]) | mat("leaf", color=(0.41, 0.65, 0.41), roughness=0.9)
+sign = cyl(0.3, 0.1, segs=26, axis=y) | move(0, -1.05, 1.72) | mat("white", color=(1.0, 0.98, 0.97), roughness=0.6)
+def heart2d(s, segs=24) = [(s * sin(2 * pi * i / segs) ** 3, s * (13 * cos(2 * pi * i / segs) - 5 * cos(4 * pi * i / segs) - 2 * cos(6 * pi * i / segs) - cos(8 * pi * i / segs)) / 16) for i in range(segs)]
+heart = extrude2d(heart2d(0.19), 0, 0.06, plane="xz") | move(0, -1.14, 1.72) | mat("door", color=(0.93, 0.42, 0.58), roughness=0.6)
+post = box(0.12, 0.5, 0.12) | move(0, -0.8, 1.72) | mat("white", color=(1.0, 0.98, 0.97), roughness=0.6)

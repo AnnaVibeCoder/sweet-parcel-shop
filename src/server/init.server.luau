@@ -84,6 +84,7 @@ Net.getRemote("BuyRequest").OnServerEvent:Connect(function(player: Player, paylo
 	if request and buyLimiter.allow(player, os.clock()) then
 		if ProfileService.buy(player, request, Workspace:GetServerTimeNow()) then
 			OrderService.refreshShop(player)
+			OrderService.celebrate(player, request)
 		end
 	end
 end)

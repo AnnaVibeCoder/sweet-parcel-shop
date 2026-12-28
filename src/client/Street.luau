@@ -43,8 +43,9 @@ end
 
 -- Only the owner sees the E buttons in a shop; guests cannot use them anyway. The computer's
 -- is there between orders, the one at the cup of beads when it is time to scoop, and the one
--- at the packing table when all the treats are in the box.
-function Street.showPrompts(userId: number, stage: Types.Stage?)
+-- at the packing table with treats in hand or a full box, and at the mailbox with a parcel.
+-- isCarrying: treats that can go into the box.
+function Street.showPrompts(userId: number, stage: Types.Stage?, isCarrying: boolean)
 	for _, house in Street.houses() do
 		local isMine = house:GetAttribute("OwnerId") == userId
 		local function show(name: string, isWanted: boolean)
@@ -57,7 +58,8 @@ function Street.showPrompts(userId: number, stage: Types.Stage?)
 		show("Perch", true)
 		show("Computer", stage == nil)
 		show("Cup", stage == "Scoop")
-		show("Parcel", stage == "Tissue" or stage == "Tape" or stage == "Label")
+		show("Parcel", isCarrying or stage == "Tissue" or stage == "Tape" or stage == "Label")
+		show("Mailbox", stage == "Post")
 	end
 end
 

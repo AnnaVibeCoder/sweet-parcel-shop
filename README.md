@@ -14,7 +14,9 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
 ## Change it
 
 - Treats and their prices: `src/shared/Config/Sweets.luau` (each needs a model with the name of its key)
-- Upgrades: `src/shared/Config/Upgrades.luau` (their window: `src/client/UpgradeView.luau`)
+- Upgrades: `src/shared/Config/Upgrades.luau`, with what each Studio level brings and its gift
+  (their window: `src/client/UpgradeView.luau`)
+- What players carry in their hands: `src/server/Carrier.luau`. The mailbox: `buildMailbox` in `src/server/StudioBuilder.luau`
 - After how many orders helpers and pets open: `UnlockOrders` in `src/shared/Config/GameConfig.luau`
 - The tutorial's words: `src/client/TutorialView.luau`. The question about hints: `src/client/HintsView.luau`.
   The gear and its switches: `src/client/SettingsView.luau`. Arrows and the pink path: `src/client/StationHighlight.luau`
@@ -42,7 +44,7 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
   `sculta eval --scene --render tree.png --view quad tree.sculta`. `tools/pack-models.luau`
   joins them into one file for Studio; the finished ones are in `assets/Garden.rbxm`
 - Treats, the parcel, café table, plants, lamps, gifts and the helper: `art/sculta/shop/`, made the
-  same way; the finished ones are in `assets/Shop.rbxm`, and `src/shared/ShopModels.luau` copies them
+  same way; newer ones are in `art/sculta/extra/`. The finished ones are in `assets/Shop.rbxm`, and `src/shared/ShopModels.luau` copies them
 - Sounds: `src/client/Sounds.luau`
 
 ## Check it

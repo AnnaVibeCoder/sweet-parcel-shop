@@ -9,7 +9,6 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local Pets = require(ReplicatedStorage.Shared.Config.Pets)
 local Types = require(ReplicatedStorage.Shared.Types)
-local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
 local Widgets = require(script.Parent.Widgets)
 
 export type Item = "Shop" | "Style" | "Upgrades" | "Collection" | "Rewards"
@@ -17,6 +16,7 @@ export type MenuView = {
 	update: (Types.ProfileView) -> (),
 	setStreak: (number) -> (),
 	setNew: (Item, boolean) -> (), -- the red "New" badge
+	setCount: (Item, number) -> (), -- the same badge with a number, hidden at 0
 	setOpen: (boolean) -> (),
 }
 
@@ -236,7 +236,7 @@ function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 		badges[setup.item] = buildItem(setup, menu, onOpen)
 	end
 
-	local steadyBonus, streak = 0, 0 -- steady: from paper and the pet
+	local steadyBonus, streak = 0, 0 -- steady: from the pet
 	local function showBonus()
 		local streakBonus = math.min(streak * GameConfig.StreakBonus, GameConfig.MaxStreakBonus)
 		local percent = math.floor((steadyBonus + streakBonus) * 100 + 0.5)
@@ -249,8 +249,7 @@ function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 		update = function(profile: Types.ProfileView)
 			coins.Text = Format.short(profile.coins)
 			showGain(profile.coins)
-			steadyBonus = Upgrades.value("Paper", profile.levels)
-				+ Pets.bonus(profile.petLook, profile.petOrders)
+			steadyBonus = Pets.bonus(profile.petLook, profile.petOrders)
 			showBonus()
 		end,
 		setStreak = function(count: number)
@@ -259,6 +258,10 @@ function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 		end,
 		setNew = function(item: Item, isNew: boolean)
 			badges[item].Visible = isNew
+		end,
+		setCount = function(item: Item, count: number)
+			badges[item].Text = tostring(count)
+			badges[item].Visible = count > 0
 		end,
 		setOpen = function(open: boolean)
 			menu.Visible = open

@@ -56,24 +56,100 @@ local function scooped(levels: { [string]: number }): any
 	return order
 end
 
-test("an order runs from scoop to label", function()
+test("an order runs from scoop to post", function()
 	local order = scooped({})
-	equal(#order.candies, GameConfig.BaseOrderSize)
+	equal(#order.candies, 3)
+	equal(OrderLogic.putDown(order), "Refused")
 	for _, candy in order.candies do
-		equal(OrderLogic.gather(order, candy.key), "Ok")
+		equal(OrderLogic.gather(order, candy.key, 3), "Ok")
 	end
+	equal(order.stage, "Gather") -- still in the hands
+	equal(OrderLogic.putDown(order), "Ok")
 	equal(order.stage, "Tissue")
 	equal(OrderLogic.wrap(order), "Ok")
 	equal(OrderLogic.wrap(order), "Ok")
 	equal(OrderLogic.wrap(order), "Refused")
+	equal(OrderLogic.post(order), "Refused")
 	equal(OrderLogic.label(order, order.customer), "Ok")
+	equal(order.stage, "Post")
+	equal(OrderLogic.post(order), "Ok")
+	equal(OrderLogic.post(order), "Refused") -- paid only once
 	equal(order.stage, "Done")
 	equal(order.mistakes, 0)
 end)
 
+test("hands hold only so many treats, and extra ones are no mistake", function()
+	local order = scooped({ Studio = 2 }) -- five of the same
+	equal(#order.candies, 5)
+	local key = order.candies[1].key
+	for _ = 1, 3 do
+		equal(OrderLogic.gather(order, key, 3), "Ok")
+		equal(OrderLogic.mustPutDown(order, 3), #OrderLogic.held(order) == 3)
+	end
+	equal(OrderLogic.gather(order, key, 3), "Full")
+	equal(OrderLogic.gather(order, key, 4), "Ok")
+	equal(OrderLogic.putDown(order), "Ok")
+	equal(order.stage, "Gather")
+	equal(#OrderLogic.held(order), 0)
+	equal(OrderLogic.gather(order, key, 3), "Ok")
+	equal(OrderLogic.mustPutDown(order, 3), true) -- it was the last one
+	equal(OrderLogic.gather(order, key, 3), "Enough")
+	equal(order.mistakes, 0)
+	equal(OrderLogic.putDown(order), "Ok")
+	equal(order.stage, "Tissue")
+end)
+
+test("the studio decides how far the other upgrades go", function()
+	equal(#Upgrades.Studios, 5)
+	for _, upgrade in Upgrades.List do
+		if upgrade.caps then
+			equal(#upgrade.caps, #Upgrades.Studios)
+			equal(upgrade.caps[#upgrade.caps], #upgrade.prices + 1) -- all of it can be bought
+		end
+	end
+	for level, studio in Upgrades.Studios do
+		local levels = { Studio = level - 1 }
+		equal(Upgrades.level("Studio", levels), level)
+		assert(studio.treats <= 6, "OrderView has 6 rows")
+		assert(studio.orders <= 4, "the computer has room for 4 orders")
+		equal(studio.gift == nil, level == 1)
+		assert(not studio.gift or Styles.find(studio.gift), `level {level} has no such gift`)
+	end
+	equal(Upgrades.pay({}), 1)
+	equal(Upgrades.pay({ Income = 2 }), 4)
+	equal(Upgrades.pay({ Income = 99 }), 20)
+	equal(Upgrades.hands({}), 3)
+	equal(Upgrades.mustExpand("Hands", {}), true)
+	equal(Upgrades.mustExpand("Hands", { Studio = 1 }), false)
+	equal(Upgrades.mustExpand("Income", { Income = 1 }), false)
+	equal(Upgrades.mustExpand("Income", { Income = 2 }), true)
+	equal(Upgrades.mustExpand("Studio", { Studio = 3 }), false)
+	equal(Upgrades.nextPrice("Studio", { Studio = 4 }), nil)
+	equal(Upgrades.mustExpandToHire(0, {}), false)
+	equal(Upgrades.mustExpandToHire(1, {}), true)
+end)
+
+test("old upgrades are paid back once, and expanding brings a gift", function()
+	local raw = { coins = 10, levels = { Scoop = 2, Paper = 1, Income = 1 } }
+	local profile = Profile.read(raw)
+	equal(profile.coins, 10 + 200 + 700 + 150)
+	equal(profile.levels.Scoop, nil)
+	equal(profile.levels.Income, 1)
+	equal(Profile.read(raw).coins, 1060)
+	equal(Profile.read(profile).coins, 1060) -- saved: nothing left to pay back
+	equal(Profile.expand(profile, 0, 2000, "MintTissue", 80), false)
+	equal(Profile.expand(profile, 0, 600, "MintTissue", 80), true)
+	equal(profile.levels.Studio, 1)
+	equal(profile.styles.MintTissue, true)
+	equal(profile.coins, 460)
+	equal(Profile.expand(profile, 0, 100, "MintTissue", 80), false) -- a retried save
+	equal(Profile.expand(profile, 1, 100, "MintTissue", 80), true)
+	equal(profile.coins, 440) -- owned already, so its price instead
+end)
+
 test("steps cannot be skipped or repeated", function()
 	local order = OrderLogic.new("a", STARTERS, {}, highest)
-	equal(OrderLogic.gather(order, STARTERS[1]), "Refused")
+	equal(OrderLogic.gather(order, STARTERS[1], 3), "Refused")
 	equal(OrderLogic.wrap(order), "Refused")
 	equal(OrderLogic.label(order, order.customer), "Refused")
 	OrderLogic.scoop(order, STARTERS, {}, highest)
@@ -83,7 +159,7 @@ end)
 
 test("wrong treats and wrong labels count as mistakes", function()
 	local order = scooped({}) -- every candy is the last starter
-	equal(OrderLogic.gather(order, STARTERS[1]), "Mistake")
+	equal(OrderLogic.gather(order, STARTERS[1], 3), "Mistake")
 	order.stage = "Label"
 	equal(OrderLogic.label(order, "Somebody Else"), "Refused")
 	for _, address in order.addresses do
@@ -96,12 +172,12 @@ test("wrong treats and wrong labels count as mistakes", function()
 end)
 
 test("swaps change the colour, run out, and stop once packing starts", function()
-	local order = scooped({ Swaps = 1 })
+	local order = scooped({ Studio = 2 })
 	local before = order.candies[1].key
 	equal(OrderLogic.swap(order, 1, STARTERS, {}, highest), "Ok")
 	assert(order.candies[1].key ~= before, "the swap gave the same colour")
 	equal(OrderLogic.swap(order, 99, STARTERS, {}, highest), "Refused")
-	OrderLogic.gather(order, order.candies[2].key)
+	OrderLogic.gather(order, order.candies[2].key, 3)
 	equal(OrderLogic.swap(order, 1, STARTERS, {}, highest), "Refused")
 
 	local other = scooped({})
@@ -109,12 +185,12 @@ test("swaps change the colour, run out, and stop once packing starts", function(
 	equal(OrderLogic.swap(other, 1, STARTERS, {}, highest), "Refused")
 end)
 
-test("pay adds treats, wishes, gold, streak and paper", function()
+test("pay adds treats, wishes, gold, streak and income", function()
 	local order = scooped({}) -- three Lemon Tarts, which the customer also loves
 	equal(order.wish, "Tart")
 	equal(OrderLogic.payout(order, 0, {}, 0), 64) -- 10 + 3 * 12 * 1.5
 	equal(OrderLogic.payout(order, 2, {}, 0), 70) -- +10%
-	equal(OrderLogic.payout(order, 99, { Paper = 5 }, 0), 112) -- +25% +50%
+	equal(OrderLogic.payout(order, 99, { Income = 1 }, 0), 160) -- +25%, twice
 	order.wish = "Macaron"
 	order.candies[1].golden = true
 	equal(OrderLogic.payout(order, 0, {}, 0), 70) -- 10 + 36 + 12 + 12
@@ -134,10 +210,7 @@ test("configs are complete and orders fit on screen", function()
 		assert(not seen[item.key], `{item.key} is listed twice`)
 		seen[item.key] = true
 	end
-	local scoop = Upgrades.find("Scoop")
-	assert(scoop, "no Scoop upgrade")
 	equal(#Helpers.List, 3) -- StudioBuilder has 3 spots
-	equal(GameConfig.BaseOrderSize + #scoop.prices * scoop.step, 6) -- OrderView has 6 rows
 end)
 
 test("saves survive missing and broken data", function()
@@ -147,7 +220,7 @@ test("saves survive missing and broken data", function()
 	equal(profile.coins, 0)
 	equal(profile.shipped, 0)
 	equal(profile.sweets.Cake, nil)
-	equal(Profile.read({ coins = 12, levels = { Luck = 2 } }).levels.Luck, 2)
+	equal(Profile.read({ coins = 12, levels = { Income = 2 } }).levels.Income, 2)
 end)
 
 test("settings are saved, and old players are not taught again", function()
@@ -299,7 +372,7 @@ test("taking an order uses today's upgrades and works once", function()
 		OrderLogic.new("b", STARTERS, {}, highest),
 	}
 	equal(OrderLogic.take(board, "zzz", {}), nil)
-	local order = OrderLogic.take(board, "b", { Scoop = 2, Swaps = 1 })
+	local order = OrderLogic.take(board, "b", { Studio = 2 })
 	assert(order, "the order was refused")
 	equal(order.size, 5)
 	equal(order.swapsLeft, 2)
@@ -323,8 +396,8 @@ end)
 
 test("helpers earn by the minute, less while away, and never twice", function()
 	local function pay(profile: any, now: number, isAway: boolean): number
-		return Profile.payHelpers(profile, function(owned, paidAt)
-			return Helpers.earned(owned, paidAt, now, isAway)
+		return Profile.payHelpers(profile, function(owned, paidAt, levels)
+			return Helpers.earned(owned, paidAt, now, isAway, Upgrades.pay(levels))
 		end)
 	end
 	local profile = Profile.read({ coins = 2000 })
@@ -332,15 +405,16 @@ test("helpers earn by the minute, less while away, and never twice", function()
 	equal(Profile.hire(profile, "Ginger", 400, 1000.5), true)
 	equal(Profile.hire(profile, "Ginger", 400, 1000.5), false)
 	equal(pay(profile, 1059, false), 0)
-	equal(pay(profile, 1125, false), 20)
+	equal(pay(profile, 1125, false), 8)
 	equal(profile.helpersPaidAt, 1120) -- the 5 spare seconds are kept
 	equal(pay(profile, 1125, false), 0)
 	equal(Profile.hire(profile, "Mochi", 1500, 1130), true)
 	equal(profile.helpersPaidAt, 1120)
-	equal(profile.coins, 120)
+	equal(profile.coins, 108)
 
-	equal(pay(profile, 1120 + 600, true), 175) -- 10 minutes x 35, halved
-	equal(pay(profile, 1720 + 7 * 86400, true), 3150) -- stops at 3 hours
+	equal(pay(profile, 1120 + 600, true), 60) -- 10 minutes x 12, halved
+	profile.levels.Income = 1 -- everything twice
+	equal(pay(profile, 1720 + 7 * 86400, true), 2160) -- stops at 3 hours
 	equal(pay(profile, 500, true), 0) -- a clock running behind
 	equal(pay(Profile.read(profile), 1720 + 7 * 86400, true), 0)
 end)
@@ -456,11 +530,19 @@ test("the server runs a whole order and refuses other players", function()
 	end
 	local other: any = { UserId = 2, DisplayName = "Visitor" }
 	local position = roblox.CFrame.new(0, 3, 7)
+	player.CharacterAdded = FakeRoblox.signal()
+	local root = roblox.Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	local body = roblox.Instance.new("Model")
+	root.Parent = body
 	player.Character = {
 		GetPivot = function()
 			return position
 		end,
 		PivotTo = function() end,
+		FindFirstChild = function(_, name)
+			return body:FindFirstChild(name)
+		end,
 	}
 	local workspace = roblox.Instance.new("Folder")
 	local load = FakeRoblox.newLoader({
@@ -586,8 +668,12 @@ test("the server runs a whole order and refuses other players", function()
 		studio.shelves[candy.key].click.MouseClick:Fire(player)
 		task.wait(0.25) -- the server limits how fast anyone can act
 	end
-	equal(order.stage, "Tissue")
-	equal(#studio.contents:GetChildren(), 3)
+	equal(order.stage, "Gather")
+	equal(#studio.contents:GetChildren(), 0)
+	equal(#OrderLogic.held(order), 3)
+	local carried = body:FindFirstChild("Carried")
+	equal(#carried:GetChildren(), 4) -- a plate with three treats
+	equal(carried:FindFirstChild("Plate").Anchored, false)
 	-- The box opens the packing screen; paper and tape must be the player's own.
 	local packs = 0
 	local plainRemote = net.getRemote
@@ -597,8 +683,11 @@ test("the server runs a whole order and refuses other players", function()
 	end
 	studio.parcelClick.MouseClick:Fire(other)
 	equal(packs, 0)
-	studio.parcelPrompt.Triggered:Fire(player)
+	studio.parcelPrompt.Triggered:Fire(player) -- puts them down, and the box is complete
 	equal(packs, 1)
+	equal(order.stage, "Tissue")
+	equal(#studio.contents:GetChildren(), 3)
+	equal(body:FindFirstChild("Carried"), nil)
 	net.getRemote = plainRemote
 	task.wait(0.8)
 	for _, wrong in { "nonsense", "MintTape", "MintTissue" } do -- a tape, and one to buy
@@ -616,7 +705,28 @@ test("the server runs a whole order and refuses other players", function()
 	equal(#studio.contents:GetChildren(), 4) -- lid, tape and its two ends
 	task.wait(0.5)
 	orders.requestLabel(player, order.customer)
+	equal(order.stage, "Post")
+	equal(sent.ProfileUpdate.shipped, 0) -- nobody is paid before it is posted
+	assert(body:FindFirstChild("Carried"):FindFirstChild("Lid"), "the parcel is not in the hands")
+	equal(#studio.contents:GetChildren(), 0) -- and no longer on the table
+	body:FindFirstChild("Carried"):Destroy()
+	player.CharacterAdded:Fire({ WaitForChild = function() end }) -- somebody's old body
+	equal(body:FindFirstChild("Carried"), nil)
+	player.Character.WaitForChild = function() end
+	player.CharacterAdded:Fire(player.Character) -- a new body gets the parcel again
+	assert(body:FindFirstChild("Carried"), "the parcel is lost with the old body")
+	local atMailbox = studio.origin * roblox.CFrame.new(5, 3, 34)
+	studio.mailbox.prompt.Triggered:Fire(player) -- from inside the shop
+	equal(order.stage, "Post")
+	position = atMailbox
+	studio.mailbox.prompt.Triggered:Fire(other)
+	equal(order.stage, "Post")
+	task.wait(0.5)
+	studio.mailbox.click.MouseClick:Fire(player)
 	equal(order.stage, "Done")
+	equal(body:FindFirstChild("Carried"), nil)
+	equal(studio.mailbox.hearts.Enabled, false)
+	position = inShop(0, 7)
 	assert(sent.ProfileUpdate.coins > GameConfig.StudioTestCoins, "no coins were paid")
 	equal(sent.ProfileUpdate.shipped, 1)
 	equal(sent.OrderUpdate.order, nil) -- back to the board, with the gap filled
@@ -666,8 +776,34 @@ test("the server runs a whole order and refuses other players", function()
 	orders.refreshShop(player)
 	equal(roofGreen(), Houses[2].roof[2])
 
+	-- Upgrades: Income goes to level 3, and then the Studio must grow. That brings a gift.
+	local function upgrade(key: string, price: number): boolean
+		return profiles.buy(player, { kind = "Upgrade", key = key, price = price }, quiet)
+	end
+	local ownCoins = profiles.get(player).coins
+	profiles.get(player).coins = 10000
+	equal(upgrade("Hands", 400), false)
+	equal(upgrade("Income", 39), false)
+	equal(upgrade("Income", 40), true)
+	equal(upgrade("Income", 250), true)
+	equal(upgrade("Income", 1200), false)
+	equal(upgrade("Studio", 600), true)
+	orders.celebrate(player, { kind = "Upgrade", key = "Studio", price = 600 })
+	equal(sent.Notice.text, "Your studio is level 2! Gift: Mint Tissue")
+	equal(sent.ProfileUpdate.styles.MintTissue, true)
+	equal(#sent.OrderUpdate.board, 3)
+	orders.refreshShop(player)
+	equal(#sent.OrderUpdate.board, 4) -- one more order, right away
+	equal(sent.OrderUpdate.board[1].size, 4)
+	equal(upgrade("Income", 1200), true)
+	equal(upgrade("Hands", 400), true)
+	equal(sent.ProfileUpdate.coins, 10000 - 40 - 250 - 600 - 1200 - 400)
+	profiles.get(player).coins = ownCoins
+	profiles.get(player).levels = {}
+	profiles.get(player).styles.MintTissue = nil
+
 	-- Hiring puts a helper on the counter, who is paid once a minute.
-	local beforeHire = sent.ProfileUpdate.coins
+	local beforeHire = profiles.get(player).coins
 	local sign = studio.helperSign
 	equal(sign:FindFirstChild("Text").Text, "Hire a helper\nOpens after 4 more orders")
 	profiles.get(player).coins += 1000
@@ -686,9 +822,9 @@ test("the server runs a whole order and refuses other players", function()
 	equal(sign.Enabled, false)
 	equal(profiles.payHelpers(player, 5059), 0)
 	local paid, wasAway = profiles.payHelpers(player, 5061)
-	equal(paid, 10)
+	equal(paid, 4)
 	equal(wasAway, false)
-	equal(sent.ProfileUpdate.coins, beforeHire + 860)
+	equal(sent.ProfileUpdate.coins, beforeHire + 854)
 
 	-- The perch opens with E, only up close, and only for its owner.
 	local pets = load("src/server/PetService")
@@ -851,7 +987,7 @@ test("the screens show orders and send the right requests", function()
 	equal(emptyScreen:FindFirstChild("Row1", true), nil)
 	equal((emptyScreen:FindFirstChild("TabBar", true) :: any).Visible, false)
 	equal((emptyScreen:FindFirstChild("Balance", true) :: any).Text, "160")
-	for _, name in { "Fresh", "Treats", "Packing", "Room", "House", "Upgrades", "Helpers", "Pets" } do
+	for _, name in { "Fresh", "Treats", "Packing", "Room", "House", "Pets" } do
 		table.insert(tabs, name)
 	end
 	local shopView = load("src/client/ShopView").new(parent, function()
@@ -978,7 +1114,7 @@ test("the screens show orders and send the right requests", function()
 	menu.update(menuProfile)
 	menu.setStreak(2)
 	equal(find("Coins").Text, "2.23M")
-	equal(find("Menu"):FindFirstChild("Bonus", true).Text, "+40%")
+	equal(find("Menu"):FindFirstChild("Bonus", true).Text, "+20%")
 	equal(find("Gain").Visible, false)
 	menuProfile.coins += 35
 	menu.update(menuProfile)
@@ -1123,11 +1259,6 @@ test("the screens show orders and send the right requests", function()
 	equal(buttonFor("Lilac Walls").Text, "450")
 	find("Room").Activated:Fire()
 	equal(buttonFor("Morning Sun").Text, "Using")
-	find("ShopPanel"):FindFirstChild("Upgrades").Activated:Fire()
-	equal(buttonFor("Bigger Scoop").Text, "200")
-	find("ShopPanel"):FindFirstChild("Helpers").Activated:Fire()
-	equal(buttonFor("Ginger the Cookie").Text, "Hired")
-	equal(buttonFor("Mochi the Dumpling").Text, "1500")
 	-- The player's own dog, a cat and a dog; each opens the pet screen.
 	find("ShopPanel"):FindFirstChild("Pets").Activated:Fire()
 	equal(find("Row1"):FindFirstChild("Detail").Text, "Your pet · +10% coins")
@@ -1163,15 +1294,20 @@ test("the tutorial, the hints question, the gear and the upgrades work", functio
 	equal(find("Tutorial").Visible, false)
 	tutorial.setOpen(true)
 	equal(find("Skip").Visible, true)
-	equal(find("Tutorial"):FindFirstChild("Step").Text, "Step 1 of 6")
+	equal(find("Tutorial"):FindFirstChild("Step").Text, "Step 1 of 7")
 	local order = scooped({})
-	tutorial.update(order)
+	tutorial.update(order, 3)
 	assert(string.find(says(), "0 / 3", 1, true), says())
-	OrderLogic.gather(order, order.candies[1].key)
-	tutorial.update(order)
+	OrderLogic.gather(order, order.candies[1].key, 3)
+	tutorial.update(order, 3)
 	assert(string.find(says(), "1 / 3", 1, true), says())
+	tutorial.update(order, 1)
+	assert(string.find(says(), "packing table", 1, true), says())
+	order.stage = "Post"
+	tutorial.update(order, 3)
+	assert(string.find(says(), "mailbox", 1, true), says())
 	order.stage = "Label"
-	tutorial.update(order)
+	tutorial.update(order, 3)
 	assert(string.find(says(), order.customer, 1, true), says())
 	find("Skip"):FindFirstChild("Button").Activated:Fire()
 	equal(skips, 1)
@@ -1207,41 +1343,67 @@ test("the tutorial, the hints question, the gear and the upgrades work", functio
 	equal(asked.isOn, true)
 
 	local bought: any
-	local upgrades = load("src/client/UpgradeView").new(parent, function(request)
+	local upgradeView = load("src/client/UpgradeView")
+	local upgrades = upgradeView.new(parent, function(request)
 		bought = request
 	end)
-	local own: any = {
-		coins = 150,
-		shipped = 4,
-		levels = { Swaps = 3 },
-		helpers = {},
-		petLook = "",
-	}
-	upgrades.update(own)
-	local function card(index: number, part: string): any
-		return find(`Upgrade{index}`):FindFirstChild(part)
+	local own: any = { coins = 45, shipped = 4, levels = {}, helpers = {}, petLook = "" }
+	local function card(name: string, part: string): any
+		return find(`{name}Card`):FindFirstChild(part, true)
 	end
-	equal(card(1, "Change").Text, "3 → 4\ntreats in a parcel")
-	equal(card(1, "Buy").Active, false) -- costs 200
-	equal(card(2, "Buy").Text, "Maxed")
-	equal(card(3, "Change").Text, "+0% → +10%\ncoins per parcel")
-	equal(card(4, "Change").Text, "5% → 8%\nchance of a golden bead")
-	equal(card(5, "Buy").Text, "1 more order")
-	card(5, "Buy").Activated:Fire()
-	equal(bought, nil)
-	own.shipped = 5
 	upgrades.update(own)
-	equal(card(5, "Change").Text, "0 → 10\ncoins a minute")
-	card(5, "Buy").Activated:Fire()
+	equal(card("Hands", "Change").Text, "3 → 4 treats in hand")
+	equal(card("Hands", "Buy").Text, "Expand first")
+	equal(card("Income", "Change").Text, "Pay ×1 → ×2")
+	equal(card("Income", "Price").Text, "40")
+	equal(card("Income", "Buy").Active, true)
+	equal(card("Studio", "Change").Text, "+1 order  +1 treat")
+	equal(card("Studio", "Buy").Active, false) -- costs 600
+	equal(card("Studio", "Price").Visible, true)
+	equal(card("Helper", "Buy").Text, "1 more order")
+	card("Helper", "Buy").Activated:Fire()
+	equal(bought, nil)
+	equal(upgradeView.affordable(own), 1)
+	equal(find("Pointer").Visible, false)
+
+	-- It points at the first helper, and then at the first Income.
+	own.shipped, own.coins = 5, 150
+	upgrades.update(own)
+	equal(find("Words").Text, "Hire a helper!")
+	equal(card("Helper", "Shade").Visible, false)
+	equal(card("Income", "Shade").Visible, true)
+	equal(card("Helper", "Change").Text, "0 → 4 coins / min")
+	card("Helper", "Buy").Activated:Fire()
 	equal(bought.key, "Ginger")
 	equal(bought.price, 150)
 	own.helpers.Ginger = true
 	upgrades.update(own)
-	equal(card(5, "Title").Text, "Mochi the Dumpling")
-	equal(card(5, "Change").Text, "10 → 35\ncoins a minute")
+	equal(find("Words").Text, "Buy this one!")
+	equal(card("Helper", "Buy").Text, "Expand first")
+	equal(card("Helper", "Level").Text, "Lvl 2")
+	card("Income", "Buy").Activated:Fire()
+	equal(bought.key, "Income")
+	own.levels.Income = 1
+	upgrades.update(own)
+	equal(find("Pointer").Visible, false)
+	equal(card("Helper", "Change").Text, "8 → 24 coins / min") -- twice as much now
+
+	-- The bar fills with the coins for the next Studio, and gifts wait at the levels ahead.
+	own.coins = 300
+	upgrades.update(own)
+	local half = find("Fill").Size.X.Offset
+	own.coins, own.levels.Studio = 0, 1
+	upgrades.update(own)
+	equal(math.round(find("Fill").Size.X.Offset / half), 2)
+	equal(find("Gift2").Visible, false)
+	equal(find("Gift3").Visible, true)
+	equal(find("Circle2").Text, "2")
+	own.levels.Studio, own.levels.Hands = 4, 3
 	own.helpers.Mochi, own.helpers.Coco = true, true
 	upgrades.update(own)
-	equal(card(5, "Buy").Text, "All hired")
+	equal(card("Studio", "Buy").Text, "Maxed")
+	equal(card("Hands", "Change").Text, "6 treats in hand")
+	equal(card("Helper", "Buy").Text, "All hired")
 end)
 
 test("packing goes from paper to tape to label, and sells locked papers", function()
@@ -1336,9 +1498,10 @@ test("packing goes from paper to tape to label, and sells locked papers", functi
 	equal(labelled, order.addresses[1])
 	view.update(order) -- the wrong one: try again
 	equal(find("Label2").Active, true)
-	order.stage = "Done"
+	order.stage = "Post"
 	view.update(order)
 	equal(view.isOpen(), true)
+	assert(preview:FindFirstChild("Tag"), "the finished parcel has no name tag")
 	view.update(nil)
 	equal(view.isOpen(), false)
 	equal(parent.Enabled, false)
@@ -1367,7 +1530,7 @@ test("hints point at the next thing to use, and at the right treat", function()
 	builder.showShelves(studio, {})
 	local target = load("src/client/StationHighlight").target
 	local function pointsAt(order: any): string
-		local thing, part = target(studio.model, order)
+		local thing, part = target(studio.model, order, 3)
 		assert((thing == nil) == (part == nil), "an outline without an arrow")
 		return if thing then thing.Name else "nothing"
 	end
@@ -1376,12 +1539,17 @@ test("hints point at the next thing to use, and at the right treat", function()
 	equal(pointsAt({ stage = "Tissue", candies = {} }), "Parcel")
 	equal(pointsAt({ stage = "Tape", candies = {} }), "Parcel")
 	equal(pointsAt({ stage = "Label", candies = {} }), "Parcel")
+	equal(pointsAt({ stage = "Post", candies = {} }), "Mailbox")
 	equal(pointsAt({ stage = "Done", candies = {} }), "nothing")
 	local order = scooped({})
 	order.candies[1].key, order.candies[1].packed = STARTERS[1], true
 	order.candies[2].key = STARTERS[2]
-	local treat = target(studio.model, order)
+	local treat = target(studio.model, order, 3)
 	equal(treat.Parent, studio.shelves[STARTERS[2]].display)
+	order.candies[2].held = true
+	equal(pointsAt(order) == "Parcel", false)
+	order.candies[3].held = true
+	equal(pointsAt(order), "Parcel")
 
 	studio.model:SetAttribute("Slot", 1)
 	studio.model:SetAttribute("OwnerId", 7)
@@ -1390,11 +1558,19 @@ test("hints point at the next thing to use, and at the right treat", function()
 	local show = load("src/client/StationHighlight").new(7, gui)
 	local arrow = gui:FindFirstChild("NextArrow")
 	local path = workspace:FindFirstChild("HintPath", true)
-	show(nil, true)
+	show(nil, true, 3)
 	equal(arrow.Enabled, true)
 	equal(path.Enabled, true)
 	equal(path.Attachment0.Parent, root)
-	show(nil, false) -- hints are off
+	-- To the mailbox: first through the door, and from the yard straight there.
+	local goal = workspace:FindFirstChild("HintPathEnd")
+	local parcel: any = { stage = "Post", candies = {} }
+	show(parcel, true, 3)
+	equal(goal.CFrame.X, studio.model:FindFirstChild("Doorway").CFrame.X)
+	root.CFrame = roblox.CFrame.new(0, 3, 30)
+	show(parcel, true, 3)
+	assert(math.abs(goal.CFrame.X - 7.7) < 0.1, "the path does not lead to the mailbox")
+	show(nil, false, 3) -- hints are off
 	equal(arrow.Enabled, false)
 	equal(path.Enabled, false)
 	equal(workspace:FindFirstChild("Highlight").Enabled, false)
@@ -1435,7 +1611,7 @@ test("the cup holds only colors the player can scoop, and beads land in the tray
 	end
 	equal(colorCount({}), 3)
 	equal(colorCount({ Donut = true }), 4)
-	local most = GameConfig.BaseOrderSize + 3
+	local most = 6 -- in the biggest Studio
 	for index = 1, most do
 		local offset = layout.trayBead(index) - layout.TRAY
 		assert(math.abs(offset.X) < 1.8 and math.abs(offset.Z) < 0.95, `bead {index} misses`)
@@ -1707,19 +1883,27 @@ test("only the owner sees the E buttons in a shop", function()
 	studio.model:SetAttribute("Slot", 1)
 	studio.model:SetAttribute("OwnerId", 7)
 	local street = load("src/client/Street")
-	street.showPrompts(8, nil)
+	street.showPrompts(8, nil, false)
 	equal(studio.petPrompt.Enabled, false)
 	equal(studio.computer.prompt.Enabled, false)
-	street.showPrompts(7, nil)
+	street.showPrompts(7, nil, false)
 	equal(studio.petPrompt.Enabled, true)
 	equal(studio.computer.prompt.Enabled, true)
 	equal(studio.scoop.prompt.Enabled, false)
-	street.showPrompts(7, "Scoop")
+	street.showPrompts(7, "Scoop", false)
 	equal(studio.scoop.prompt.Enabled, true)
 	equal(studio.petPrompt.Enabled, true)
 	equal(studio.computer.prompt.Enabled, false)
 	equal(studio.parcelPrompt.Enabled, false)
-	street.showPrompts(7, "Tape")
+	street.showPrompts(7, "Gather", false)
+	equal(studio.parcelPrompt.Enabled, false)
+	street.showPrompts(7, "Gather", true)
+	equal(studio.parcelPrompt.Enabled, true)
+	equal(studio.mailbox.prompt.Enabled, false)
+	street.showPrompts(7, "Post", false)
+	equal(studio.mailbox.prompt.Enabled, true)
+	equal(studio.parcelPrompt.Enabled, false)
+	street.showPrompts(7, "Tape", false)
 	equal(studio.parcelPrompt.Enabled, true)
 	equal(studio.scoop.prompt.Enabled, false)
 end)

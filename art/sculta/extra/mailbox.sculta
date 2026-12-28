@@ -1,0 +1,23 @@
+# The mailbox outside a house: 2.6 studs wide and 5.6 high, on z = 0. The slot faces -y.
+def heart2d(s, segs=28) = [(s * sin(2 * pi * i / segs) ** 3, s * (13 * cos(2 * pi * i / segs) - 5 * cos(4 * pi * i / segs) - 2 * cos(6 * pi * i / segs) - cos(8 * pi * i / segs)) / 16) for i in range(segs)]
+base = revolve([(0, 0), (1.3, 0), (1.34, 0.1), (1.3, 0.3), (1.12, 0.42), (0, 0.44)], segs=36) | smooth(40) | mat("white", color=(1.0, 0.98, 0.97), roughness=0.6)
+_body = revolve([(0, 0.4), (1.02, 0.4), (1.04, 0.5), (1.04, 3.9), (1.0, 4.0), (0, 4.0)], segs=44)
+body = _body | cut(box(1.5, 0.7, 0.34, at=(0, -1.0, 3.35))) | smooth(40) | mat("pink", color=(0.98, 0.55, 0.71), roughness=0.4)
+slot = box(1.44, 0.1, 0.3) | move(0, -0.7, 3.35) | mat("ink", color=(0.33, 0.2, 0.25), roughness=0.8)
+_flap = box(1.62, 0.12, 0.13) | bevel(all, 0.04, segs=2)
+lips = union([_flap | move(0, -1.0, 3.58), _flap | move(0, -1.0, 3.12)]) | mat("gold", color=(1.0, 0.82, 0.42), roughness=0.3)
+bands = union([pipe(1.1, 0.98, 0.16) | move(0, 0, 0.62), pipe(1.12, 0.98, 0.2) | move(0, 0, 3.92)]) | smooth(40) | mat("white", color=(1.0, 0.98, 0.97), roughness=0.6)
+# A roof like icing, with drips all around and a cherry on top.
+_dome = revolve([(0, 3.98), (1.2, 3.98), (1.3, 4.08), (1.28, 4.24), (1.12, 4.6), (0.78, 4.94), (0.36, 5.1), (0, 5.14)], segs=44)
+_drips = [sweep(circle2d(0.15, segs=8), [(1.1, 0, 4.2), (1.18, 0, 4.02), (1.19, 0, 3.86 - 0.24 * abs(sin(i * 1.9)))], cap="round") | rot(0, 0, 360 * i / 14 + 13) for i in range(14)]
+roof = union([_dome] + _drips) | smooth(60) | mat("white", color=(1.0, 0.98, 0.97), roughness=0.4)
+cherry = sphere(0.3, segs=22, rings=14) | move(0, 0, 5.36) | smooth(80) | mat("cherry", color=(0.92, 0.25, 0.38), roughness=0.2)
+stem = tube(bezier([(0, 0, 5.6), (0.04, 0, 5.85), (0.26, 0, 6.0)], segs=6), r=0.035) | mat("leaf", color=(0.41, 0.65, 0.41), roughness=0.8)
+_plate = extrude2d(rect2d(1.1, 0.82, r=0.12, segs=4), 0, 0.14, plane="xz") | move(0, -1.13, 2.3)
+plate = _plate | mat("white", color=(1.0, 0.98, 0.97), roughness=0.6)
+# An envelope with a heart on the front.
+envelope = tube([(-0.44, -1.17, 2.6), (0, -1.17, 2.24), (0.44, -1.17, 2.6)], r=0.03) | mat("pink", color=(0.98, 0.55, 0.71), roughness=0.4)
+heart = extrude2d(heart2d(0.17), 0, 0.12, plane="xz") | move(0, -1.21, 2.2) | mat("cherry", color=(0.92, 0.25, 0.38), roughness=0.4)
+big_heart = extrude2d(heart2d(0.42), 0, 0.16, plane="xz") | move(0, -1.12, 1.25) | mat("white", color=(1.0, 0.98, 0.97), roughness=0.6)
+# The little flag on the side.
+flag = union([box(0.1, 0.12, 0.95, at=(1.12, -0.1, 2.75)), extrude2d(fillet2d([(-0.1, 2.85, 0.04), (0.55, 2.85, 0.06), (0.4, 3.04, 0.03), (0.55, 3.23, 0.06), (-0.1, 3.23, 0.04)], segs=3), -0.05, 0.05, plane="yz") | move(1.12, 0, 0)]) | mat("gold", color=(1.0, 0.82, 0.42), roughness=0.3)

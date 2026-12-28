@@ -11,12 +11,8 @@ return {
 	OrderChance = OrderChance,
 	OrderPay = OrderPay,
 	UnlockOrders = { Helpers = 5, Pets = 10 }, -- shipped orders before each one opens
-	BoardOrders = 3,
 	DailyCoins = { 50, 75, 100, 150, 200, 300, 500 }, -- one per bonus day
-	BaseOrderSize = 3,
-	BaseSwaps = 1,
 	BasePay = 10,
-	GoldenChance = 5, -- percent
 	GoldenMultiplier = 3,
 	WishBonus = 0.5,
 	StreakBonus = 0.05, -- per perfect parcel in a row
@@ -34,6 +30,7 @@ return {
 	PetRollProductId = 0,
 	PetRollSeconds = 2.6, -- how long a roll takes to show its four traits
 	PetRecent = 3, -- how many earlier looks can still be chosen
+	MailboxDistance = 16, -- studs from the player to their mailbox when they post a parcel
 	MaxActionDistance = 40, -- studs from the middle of the player's own shop: just its inside
 	StudioTestCoins = 500, -- Studio play tests never touch real saves
 	Customers = {

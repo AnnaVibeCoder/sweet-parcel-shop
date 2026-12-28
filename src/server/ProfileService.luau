@@ -185,11 +185,15 @@ function ProfileService.payHelpers(player: Player, now: number): (number, boolea
 	if not profile or paying[userId] then
 		return 0, isAway
 	end
-	local function earned(owned: { [string]: boolean }, paidAt: number): (number, number)
-		return Helpers.earned(owned, paidAt, now, isAway)
+	local function earned(
+		owned: { [string]: boolean },
+		paidAt: number,
+		levels: { [string]: number }
+	): (number, number)
+		return Helpers.earned(owned, paidAt, now, isAway, Upgrades.pay(levels))
 	end
 	-- Look before saving: most of the time there is nothing to pay yet.
-	if earned(profile.helpers, profile.helpersPaidAt) == 0 then
+	if earned(profile.helpers, profile.helpersPaidAt, profile.levels) == 0 then
 		isSettled[userId] = true
 		return 0, isAway
 	end
@@ -217,13 +221,24 @@ local function purchaseFor(
 	local key = request.key
 	if request.kind == "Upgrade" then
 		local upgrade = Upgrades.find(key)
+		local price = upgrade and Upgrades.nextPrice(upgrade.key, profile.levels)
+		if not upgrade or not price or price > request.price then
+			return nil
+		end
+		if Upgrades.mustExpand(upgrade.key, profile.levels) then
+			return nil
+		end
 		local level = profile.levels[key] or 0
-		local price = upgrade and upgrade.prices[level + 1]
-		return if price and price <= request.price
-			then function(current)
+		if upgrade.key ~= "Studio" then
+			return function(current)
 				return Profile.buyLevel(current, key, level, price)
 			end
-			else nil
+		end
+		local gift = Upgrades.Studios[level + 2].gift
+		local style = Styles.find(gift or "")
+		return function(current)
+			return Profile.expand(current, level, price, gift, if style then style.price else 0)
+		end
 	end
 	if request.kind == "Sweet" then
 		local sweet = Sweets.find(key)
@@ -242,7 +257,10 @@ local function purchaseFor(
 		if not helper or profile.helpers[key] or helper.price > request.price then
 			return nil
 		end
-		if Unlocks.ordersLeft("Helpers", profile) > 0 then
+		if
+			Unlocks.ordersLeft("Helpers", profile) > 0
+			or Upgrades.mustExpandToHire(Helpers.hired(profile.helpers), profile.levels)
+		then
 			return nil
 		end
 		return function(current)
