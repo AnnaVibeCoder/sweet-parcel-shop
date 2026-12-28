@@ -1489,10 +1489,17 @@ test("packing goes from paper to tape to label, and sells locked papers", functi
 	equal(find("TapeRow").Visible, true)
 	equal(preview:FindFirstChild("Tissue"), nil)
 	find("LemonTape").Activated:Fire()
+	-- The real lid can arrive just before the news that the box is taped.
+	local lid: any = roblox.Instance.new("Part")
+	lid.Name = "RealLid"
+	lid.Parent = studio.contents
+	frames:Fire(1)
+	equal(lid.LocalTransparencyModifier, 1)
 	go.Activated:Fire()
 	equal(wrapped, "LemonTape")
 	order.stage = "Label"
 	view.update(order)
+	equal(lid.LocalTransparencyModifier, 0)
 	equal(find("Next").Visible, false)
 	find("Label1").Activated:Fire()
 	equal(labelled, order.addresses[1])
@@ -1734,6 +1741,52 @@ test("the whole shop is near enough to work in, and the garden is not", function
 	local reach = load("src/shared/Config/GameConfig").MaxActionDistance
 	local corner = math.sqrt(room.halfWidth ^ 2 + room.halfDepth ^ 2)
 	assert(reach > corner and reach < corner + 3, `the corner is {corner} studs away`)
+end)
+
+test("the working corner is beside the door, and nothing in it overlaps", function()
+	local load = FakeRoblox.newLoader({ Workspace = roblox.Instance.new("Folder") })
+	local parent = roblox.Instance.new("Folder")
+	local studio = load("src/server/StudioBuilder").build(roblox.CFrame.new(), 1, "Ann", parent)
+	local room = load("src/server/HouseBuilder").Room
+	local places: { { name: string, low: any, high: any } } = {}
+	local function add(name: string, part: any)
+		local at, half = part.CFrame, part.Size / 2
+		local x = math.abs(at.RightVector.X) * half.X + math.abs(at.LookVector.X) * half.Z
+		local z = math.abs(at.RightVector.Z) * half.X + math.abs(at.LookVector.Z) * half.Z
+		local reach = roblox.Vector3.new(x, 0, z)
+		table.insert(places, { name = name, low = at.Position - reach, high = at.Position + reach })
+	end
+	for _, name in { "PackingTable", "Counter", "Parcel" } do
+		local found = studio.model:FindFirstChild(name, true)
+		if found:IsA("BasePart") then
+			add(name, found)
+		end
+	end
+	for _, part in studio.model:FindFirstChild("Desk"):GetChildren() do
+		if part:IsA("BasePart") and part.CanCollide then
+			add("Desk", part)
+		end
+	end
+	for _, part in studio.model:GetDescendants() do
+		if part.Name == "PostParcel" then
+			add("Gift", part)
+		end
+	end
+	assert(#places >= 6, "something is missing from the corner")
+	for index, place in places do
+		assert(place.low.X > 9, `{place.name} stands in the way of the door`)
+		assert(place.low.Z > -3, `{place.name} is not in the corner`)
+		assert(place.high.X < room.halfWidth + 0.1, `{place.name} is in the side wall`)
+		assert(place.high.Z < room.halfDepth + 0.1, `{place.name} is in the front wall`)
+		for other = index + 1, #places do
+			local b = places[other]
+			local isApart = place.high.X <= b.low.X
+				or b.high.X <= place.low.X
+				or place.high.Z <= b.low.Z
+				or b.high.Z <= place.low.Z
+			assert(place.name == b.name or isApart, `{place.name} and {b.name} overlap`)
+		end
+	end
 end)
 
 test("nothing solid hides the view through the side windows", function()

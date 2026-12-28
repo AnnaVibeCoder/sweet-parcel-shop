@@ -243,7 +243,7 @@ local function buildCase(kit: Shapes.Kit): { Row }
 	return buildBoard(board)
 end
 
--- Jars of beads on a shelf above the station.
+-- Jars of beads on a shelf high up.
 local function buildJarShelf(kit: Shapes.Kit)
 	local shelf = CFrame.new(0, 10.6, -1.7)
 	kit.add("JarShelf", Vector3.new(9, 0.3, 1.5), shelf, WHITE)
@@ -281,7 +281,6 @@ function ScoopBuilder.build(model: Model, origin: CFrame): Station
 	local kit = Shapes.new(station, origin)
 	buildCounter(kit, station, origin)
 	local rows = buildCase(kit)
-	buildJarShelf(kit)
 	buildSpoon(station, origin)
 	-- The corner is far from the lamps on the beams.
 	local lamp = kit.add("Lamp", Vector3.one, CFrame.new(-1, 9.6, 3), WHITE)
@@ -315,6 +314,11 @@ function ScoopBuilder.build(model: Model, origin: CFrame): Station
 	prompt.Parent = spot
 
 	return { click = click, prompt = prompt, origin = origin, beads = beads, rows = rows }
+end
+
+-- The shelf of jars, on any wall. at is on the floor, 3 studs in front of it.
+function ScoopBuilder.buildJars(model: Model, at: CFrame)
+	buildJarShelf(Shapes.new(Parts.group("Jars", "Folder", model), at))
 end
 
 -- Fills the cup with the colours this player can scoop, and names them on the board.

@@ -2,7 +2,7 @@
 -- Everything in a shop that is only there to be pretty: the awning over the shelves, cupboards,
 -- lamps, windows, plants and a little table. None of it catches clicks, and only the pieces
 -- made with solid() stop people. There are two sets of tools: "room" measures from the middle
--- of the floor, "stations" from where StudioBuilder puts the shelves and counters.
+-- of the floor, "stations" from where StudioBuilder puts the shelves.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -482,6 +482,7 @@ function InteriorBuilder.build(
 	model: Model,
 	origin: CFrame,
 	stationsAt: CFrame,
+	tableAt: CFrame,
 	house: HouseBuilder.House
 )
 	local folder = Parts.group("Decor", "Folder", model)
@@ -490,7 +491,7 @@ function InteriorBuilder.build(
 
 	buildShelfWall(stations)
 	buildWallSign(stations)
-	dressCounter(stations, 0, 13, -3.5, 1.5)
+	dressCounter(newKit(folder, tableAt, house), 0, 13, -3.5, 1.5)
 	buildBeam(stations, LAMP_BEAM, { -12, 12 }, 8)
 	buildPetCorner(stations)
 
@@ -500,13 +501,16 @@ function InteriorBuilder.build(
 		for _, z in WINDOWS.middles do
 			buildWindow(room, side, z)
 		end
-		buildTallPlant(room, CFrame.new(side * (WALL_X - 2.2), 0, WALL_Z - 2.2))
 		buildHangingPlant(room, side * 17)
 	end
+	-- One beside the door on the left, one in the back corner on the right.
+	buildTallPlant(room, CFrame.new(2.2 - WALL_X, 0, WALL_Z - 2.2))
+	buildTallPlant(room, CFrame.new(WALL_X - 3, 0, 3 - WALL_Z))
 	buildPictures(room)
 	buildWallShelf(room)
 	buildTable(room, CFrame.new(7.7 - WALL_X, 0, WALL_Z - 9.1))
-	buildParcels(room, CFrame.new(WALL_X - 6.7, 0, WALL_Z - 9.1))
+	-- In the corner between the packing table and the desk.
+	buildParcels(room, CFrame.new(WALL_X - 3.7, 0, WALL_Z - 1.8))
 end
 
 return InteriorBuilder

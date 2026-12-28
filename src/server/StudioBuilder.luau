@@ -44,7 +44,7 @@ export type Mailbox = {
 export type Studio = {
 	model: Model,
 	origin: CFrame, -- middle of the floor, at floor height
-	stations: CFrame, -- the same, but moved back so the shelves stand against the wall
+	tableAt: CFrame, -- the middle of the packing table, on the floor; its front faces +Z
 	slot: number, -- which of the houses it is in
 	house: HouseBuilder.House,
 	computer: ComputerBuilder.Computer,
@@ -68,7 +68,7 @@ local SHELVES_BACK = 14 -- how far the back of the shelves is behind the middle 
 -- Where each helper stands: free corners of the counters, in the order of Helpers.List.
 local HELPER_SPOTS =
 	{ Vector3.new(-5.6, 3, 0.75), Vector3.new(5.7, 3, 0.75), Vector3.new(-5.5, 3, -2.6) }
--- What lies on the packing table, from the stations.
+-- What lies on the packing table, from its middle.
 local TABLE_THINGS: { { name: string, at: CFrame } } = {
 	{ name = "CuttingMat", at = CFrame.new(0, 3, -1) },
 	{ name = "Dispenser", at = CFrame.new(4.9, 3.05, -1.9) * CFrame.Angles(0, math.rad(-25), 0) },
@@ -79,14 +79,18 @@ local TABLE_THINGS: { { name: string, at: CFrame } } = {
 local HELPER_SIZE = 0.9
 local SIGN_COIN = 43 -- pixels, on signs 45 pixels high
 local GRID_COLUMNS = 3 -- treats in the box
--- Both stand against a wall: the desk under the middle window on the right, from the middle of
--- the floor, and the beads in the back corner beside the shelves, from the stations.
-local DESK = CFrame.new(HouseBuilder.Room.halfWidth, 0, HouseBuilder.SideWindows.middles[2])
-	* CFrame.Angles(0, math.rad(-90), 0)
-local SCOOP = CFrame.new(24.2, 0, 3 - SHELVES_BACK)
+-- The working corner, on the right when you come in, from the middle of the floor. The packing
+-- table stands along the front wall, beside the door. The desk is on the side wall under the
+-- first window, and the beads are next to it.
+local ROOM = HouseBuilder.Room
+local TO_LEFT = CFrame.Angles(0, math.rad(-90), 0) -- with the back against the right wall
+local TABLE = CFrame.new(16.3, 0, ROOM.halfDepth - 3.9) * CFrame.Angles(0, math.rad(180), 0)
+local DESK = CFrame.new(ROOM.halfWidth, 0, HouseBuilder.SideWindows.middles[3]) * TO_LEFT
+local SCOOP = CFrame.new(ROOM.halfWidth - 3, 0, 3.4) * TO_LEFT
+local JARS = CFrame.new(24.2, 0, 3 - ROOM.halfDepth) -- on the back wall, beside the shelves
 -- In the front yard, beside the path, from the middle of the floor. Its front looks at the door.
 local MAILBOX = CFrame.new(7.7, 0, 34.5) * CFrame.Angles(0, math.rad(-150), 0)
-local PARCEL = CFrame.new(0, 3, -1) -- from the stations; the middle of the packing table's top
+local PARCEL = CFrame.new(0, 3, -1) -- from the middle of the packing table; on its top
 
 local CREAM = Color3.fromRGB(255, 246, 232)
 local WOOD = Color3.fromRGB(226, 184, 140)
@@ -201,8 +205,8 @@ local function buildMailbox(model: Model, origin: CFrame): Mailbox
 	return { click = click, prompt = prompt, slot = slot, hearts = hearts }
 end
 
-local function buildHelperSign(model: Model, stations: CFrame): BillboardGui
-	local at = stations * CFrame.new(-4.2, 1.5, 2.4) -- in front of the packing table
+local function buildHelperSign(model: Model, tableAt: CFrame): BillboardGui
+	local at = tableAt * CFrame.new(-4.2, 1.5, 2.4) -- in front of the packing table
 	local spot = block(model, "HelperSpot", Vector3.one, at, CREAM)
 	spot.Transparency = 1
 	spot.CanCollide = false
@@ -259,10 +263,12 @@ function StudioBuilder.build(
 	local house = HouseBuilder.build(model, origin, ownerSign, StudioBuilder.houseColors(slot, {}))
 	local stations = origin * CFrame.new(0, 0, SHELVES_BACK - HouseBuilder.Room.halfDepth)
 	local shelves = buildShelves(model, stations)
+	local tableAt = origin * TABLE
 	local computer = ComputerBuilder.build(model, origin * DESK)
-	local scoop = ScoopBuilder.build(model, stations * SCOOP)
-	local parcelClick, parcelPrompt, parcel, contents = buildParcel(model, stations)
-	InteriorBuilder.build(model, origin, stations, house)
+	local scoop = ScoopBuilder.build(model, origin * SCOOP)
+	ScoopBuilder.buildJars(model, origin * JARS)
+	local parcelClick, parcelPrompt, parcel, contents = buildParcel(model, tableAt)
+	InteriorBuilder.build(model, origin, stations, tableAt, house)
 	HouseBuilder.paint(house, StudioBuilder.houseColors(slot, {})) -- the decorations too
 
 	local petPrompt, petHome = PerchBuilder.build(model, stations)
@@ -270,7 +276,7 @@ function StudioBuilder.build(
 	return {
 		model = model,
 		origin = origin,
-		stations = stations,
+		tableAt = tableAt,
 		slot = slot,
 		house = house,
 		computer = computer,
@@ -283,7 +289,7 @@ function StudioBuilder.build(
 		contents = contents,
 		mailbox = buildMailbox(model, origin),
 		helpers = group("Helpers", "Folder", model),
-		helperSign = buildHelperSign(model, stations),
+		helperSign = buildHelperSign(model, tableAt),
 		petPrompt = petPrompt,
 		petHome = petHome,
 		pet = group("Pet", "Folder", model),
@@ -309,7 +315,7 @@ function StudioBuilder.showHelpers(studio: Studio, owned: { [string]: boolean },
 		else "Hire a helper!\nOpen Upgrades"
 	for index, helper in Helpers.List do
 		if owned[helper.key] and not studio.helpers:FindFirstChild(helper.key) then
-			buildHelper(helper, studio.stations * CFrame.new(HELPER_SPOTS[index]), studio.helpers)
+			buildHelper(helper, studio.tableAt * CFrame.new(HELPER_SPOTS[index]), studio.helpers)
 		end
 	end
 end
@@ -378,7 +384,7 @@ end
 
 local function drawContents(studio: Studio, order: Types.Order, look: Look)
 	local contents = studio.contents
-	local base = studio.stations * PARCEL
+	local base = studio.tableAt * PARCEL
 	contents:ClearAllChildren()
 	paintBox(studio, look)
 

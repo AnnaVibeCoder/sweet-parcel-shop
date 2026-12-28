@@ -38,6 +38,13 @@ giveSignal("GuiButton", "Activated")
 giveSignal("ClickDetector", "MouseClick")
 giveSignal("ProximityPrompt", "Triggered")
 
+-- Lune does not know this property, which only changes what one player sees.
+roblox.implementProperty("BasePart", "LocalTransparencyModifier", function(part: any)
+	return part:GetAttribute("HiddenHere") or 0
+end, function(part: any, value: any)
+	part:SetAttribute("HiddenHere", value)
+end)
+
 -- A stand-in for a ModuleScript: indexing it walks down the folders.
 local paths: { [any]: string } = {}
 local function modulePath(path: string): any

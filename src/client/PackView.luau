@@ -441,6 +441,8 @@ function PackView.new(parent: ScreenGui, now: () -> number, actions: Actions): P
 			shownStage = stage
 			stageTime, pickTime = 0, 0
 			preview:ClearAllChildren()
+			-- The server's lid may have arrived while the treats were still being hidden.
+			setContentsHidden(false)
 			if stage == "Tissue" then
 				drawPaper()
 			elseif stage == "Post" then
