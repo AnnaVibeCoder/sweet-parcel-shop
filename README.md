@@ -16,6 +16,8 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
 - Treats and their prices: `src/shared/Config/Sweets.luau` (each needs a model with the name of its key)
 - Upgrades: `src/shared/Config/Upgrades.luau`, with what each Studio level brings and its gift
   (their window: `src/client/UpgradeView.luau`; what new players are led to buy: `suggestion` in it)
+- The room behind the shelves, which grows with the Studio: `src/server/ExtensionBuilder.luau` (what stands in it; how deep it
+  gets at each level: `deeper` in `src/shared/Config/Upgrades.luau`)
 - What players carry in their hands: `src/server/Carrier.luau`. The mailboxes, one
   design for each house: `src/server/MailboxBuilder.luau` (where they stand: `MAILBOX` in `src/server/StudioBuilder.luau`)
 - After how many orders helpers and pets open: `UnlockOrders` in `src/shared/Config/GameConfig.luau`

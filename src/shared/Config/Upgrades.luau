@@ -15,6 +15,7 @@ export type Studio = {
 	treats: number, -- in every parcel
 	swaps: number, -- per order
 	golden: number, -- percent chance of a golden bead
+	deeper: number, -- studs behind the shelves, see ExtensionBuilder
 	perks: string, -- what is new compared to the level before
 	gift: string?, -- the style that comes free with this level
 }
@@ -39,12 +40,13 @@ local PAY = { 1, 2, 4, 8, 12, 16, 20 } -- times the normal coins
 local HELPER_CAPS = { 1, 2, 3, 3, 3 } -- helpers at each level of the Studio
 -- A parcel never holds more than 6 treats: OrderView has 6 rows.
 local STUDIOS: { Studio } = {
-	{ orders = 3, treats = 3, swaps = 1, golden = 5, perks = "" },
+	{ orders = 3, treats = 3, swaps = 1, golden = 5, deeper = 0, perks = "" },
 	{
 		orders = 4,
 		treats = 4,
 		swaps = 1,
 		golden = 5,
+		deeper = 12,
 		perks = "+1 order  +1 treat",
 		gift = "MintTissue",
 	},
@@ -53,6 +55,7 @@ local STUDIOS: { Studio } = {
 		treats = 5,
 		swaps = 2,
 		golden = 5,
+		deeper = 20,
 		perks = "+1 treat  +1 swap",
 		gift = "BerryTape",
 	},
@@ -61,6 +64,7 @@ local STUDIOS: { Studio } = {
 		treats = 6,
 		swaps = 2,
 		golden = 10,
+		deeper = 28,
 		perks = "+1 treat  +5% golden",
 		gift = "LilacTissue",
 	},
@@ -69,10 +73,12 @@ local STUDIOS: { Studio } = {
 		treats = 6,
 		swaps = 3,
 		golden = 15,
+		deeper = 36,
 		perks = "+1 swap  +5% golden",
 		gift = "StarryTape",
 	},
 }
+local WIDTH, DEPTH = 61, 48 -- of the shop at first, in whole studs; HouseBuilder.Room has the exact size
 type Levels = { [string]: number }
 
 local Upgrades = { List = LIST, Studios = STUDIOS }
@@ -93,6 +99,15 @@ end
 
 function Upgrades.studio(levels: Levels): Studio
 	return STUDIOS[Upgrades.level("Studio", levels)]
+end
+
+-- How big the shop is, such as "61 × 60". The next one is nil at the last level.
+function Upgrades.sizes(levels: Levels): (string, string?)
+	local bigger = STUDIOS[Upgrades.level("Studio", levels) + 1]
+	local function size(studio: Studio): string
+		return `{WIDTH} × {DEPTH + studio.deeper}`
+	end
+	return size(Upgrades.studio(levels)), if bigger then size(bigger) else nil
 end
 
 function Upgrades.hands(levels: Levels): number

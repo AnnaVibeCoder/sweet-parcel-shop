@@ -28,6 +28,12 @@ local DOOR_BACK, DOOR_FRONT = 14, 17.4
 local LANTERNS: Box = { low = Vector3.new(-19.6, 5, 16), high = Vector3.new(19.6, 14, 17.4) }
 local ROOF: Box = { low = Vector3.new(-21, 12.4, -18.9), high = Vector3.new(21, 26, 18.9) }
 
+-- The room behind the shelves, once the Studio has grown: Floor has its depth as Deeper, in studs.
+-- It is lower than the shop. Players walk into it on both sides of the shelves, from LANE_X on.
+local BEHIND, BEHIND_TOP, BEHIND_ROOF = -14, 7.7, 13.4
+local LANE_X = 11
+local WALL_SPACE = 1.6 -- from the back of the room to where the camera may be
+
 local REFRESH_SECONDS = 0.25 -- houses are built again when somebody picks one
 local GLIDE = 8 -- how fast the camera moves back out; it moves in at once
 -- These parts of the Shell reach down through the ceiling, so they are hidden from inside.
@@ -86,6 +92,35 @@ local function stayShare(box: Box, from: Vector3, to: Vector3): number
 	return math.clamp(math.min(x, y, z), 0, 1)
 end
 
+local function deeper(floor: BasePart): number
+	local studs = floor:GetAttribute("Deeper")
+	return if type(studs) == "number" then studs / (floor.Size.X / FLOOR_WIDTH) else 0
+end
+
+-- The places inside a grown shop where the camera may be: the room behind, and the two ways into
+-- it, which are open all the way to the front wall.
+local function boxesBehind(depth: number): { Box }
+	local back = BEHIND - 1 - depth + WALL_SPACE
+	local side = ROOM.high.X
+	return {
+		{ low = Vector3.new(-side, 0.3, back), high = Vector3.new(side, BEHIND_TOP, BEHIND - 1.4) },
+		{
+			low = Vector3.new(-side, 0.3, back),
+			high = Vector3.new(-LANE_X, BEHIND_TOP, ROOM.high.Z),
+		},
+		{ low = Vector3.new(LANE_X, 0.3, back), high = Vector3.new(side, BEHIND_TOP, ROOM.high.Z) },
+	}
+end
+
+local function isInside(point: Vector3, depth: number): boolean
+	if contains(INSIDE, point) then
+		return true
+	end
+	local low = Vector3.new(INSIDE.low.X, INSIDE.low.Y, BEHIND - 1 - depth)
+	local high = Vector3.new(INSIDE.high.X, BEHIND_TOP + 0.5, BEHIND)
+	return depth > 0 and contains({ low = low, high = high }, point)
+end
+
 local function goesThroughDoor(from: Vector3, to: Vector3): boolean
 	local way = to - from
 	if math.abs(way.Z) < 1e-6 then
@@ -108,11 +143,19 @@ function HouseCamera.freeShare(floors: { BasePart }, from: Vector3, to: Vector3)
 		local start = floor.CFrame:PointToObjectSpace(from) / scale
 		local finish = floor.CFrame:PointToObjectSpace(to) / scale
 		local isAtWall = contains(WALLS, start)
-		if contains(INSIDE, start) then
+		local depth = deeper(floor)
+		if isInside(start, depth) then
 			if finish.Z > ROOM.high.Z and goesThroughDoor(start, finish) then
 				share = math.min(share, freeShare(ROOF, start, finish))
 			else
-				share = math.min(share, stayShare(ROOM, start, finish))
+				local isInShop = contains(INSIDE, start)
+				local free = if isInShop then stayShare(ROOM, start, finish) else 0
+				for _, box in if depth > 0 then boxesBehind(depth) else {} do
+					if contains(box, start) then
+						free = math.max(free, stayShare(box, start, finish))
+					end
+				end
+				share = math.min(share, free)
 			end
 		elseif
 			start.Z > DOORSTEP
@@ -127,7 +170,12 @@ function HouseCamera.freeShare(floors: { BasePart }, from: Vector3, to: Vector3)
 				local high = Vector3.new(WALLS.high.X, WALLS.high.Y, start.Z - 0.01)
 				walls = { low = WALLS.low, high = high }
 			end
-			for _, box in { walls, LANTERNS, ROOF } do
+			local solid = { walls, LANTERNS, ROOF }
+			if depth > 0 then
+				local low = Vector3.new(-21, -1, BEHIND - 3 - depth)
+				table.insert(solid, { low = low, high = Vector3.new(21, BEHIND_ROOF, WALLS.low.Z) })
+			end
+			for _, box in solid do
 				share = math.min(share, freeShare(box, start, finish))
 			end
 		end
@@ -151,7 +199,7 @@ end
 function HouseCamera.roomAt(floors: { BasePart }, point: Vector3): BasePart?
 	for _, floor in floors do
 		local scale = floor.Size.X / FLOOR_WIDTH
-		if contains(INSIDE, floor.CFrame:PointToObjectSpace(point) / scale) then
+		if isInside(floor.CFrame:PointToObjectSpace(point) / scale, deeper(floor)) then
 			return floor
 		end
 	end

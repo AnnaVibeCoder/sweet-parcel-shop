@@ -9,6 +9,7 @@ local ComputerBuilder = require(script.Parent.ComputerBuilder)
 local CoinIcon = require(ReplicatedStorage.Shared.CoinIcon)
 local ItemModels = require(script.Parent.ItemModels)
 local Houses = require(ReplicatedStorage.Shared.Config.Houses)
+local ExtensionBuilder = require(script.Parent.ExtensionBuilder)
 local HelperModels = require(ReplicatedStorage.Shared.HelperModels)
 local HelperPath = require(ReplicatedStorage.Shared.HelperPath)
 local HouseBuilder = require(script.Parent.HouseBuilder)
@@ -50,6 +51,9 @@ export type Studio = {
 	tableAt: CFrame, -- the middle of the packing table, on the floor; its front faces +Z
 	slot: number, -- which of the houses it is in
 	house: HouseBuilder.House,
+	back: Folder, -- the back wall, and the room behind it
+	backHouse: HouseBuilder.House, -- what is painted there
+	depth: number, -- of the room behind, see showSize; -1 before anything is built
 	computer: ComputerBuilder.Computer,
 	scoop: ScoopBuilder.Station,
 	parcelClick: ClickDetector,
@@ -291,7 +295,33 @@ function StudioBuilder.houseColors(
 end
 
 function StudioBuilder.paintHouse(studio: Studio, equipped: { [string]: string })
-	HouseBuilder.paint(studio.house, StudioBuilder.houseColors(studio.slot, equipped))
+	local colors = StudioBuilder.houseColors(studio.slot, equipped)
+	HouseBuilder.paint(studio.house, colors)
+	HouseBuilder.paint(studio.backHouse, colors)
+end
+
+-- How many studs the shop is deeper than at first. Paint the house after it changes. Clients read
+-- the attribute, to keep the camera inside.
+function StudioBuilder.showSize(studio: Studio, depth: number)
+	if studio.depth == depth then
+		return
+	end
+	studio.depth = depth
+	studio.back:ClearAllChildren()
+	studio.backHouse.painted = {}
+	local room = studio.model:FindFirstChild("Room") :: Folder
+	local wall = room:FindFirstChild("BackWall") :: BasePart
+	local isOpen = depth > 0
+	wall.Transparency = if isOpen then 1 else 0
+	wall.CanCollide, wall.CanQuery = not isOpen, not isOpen
+	wall.CastShadow = not isOpen
+	local kit = InteriorBuilder.newKit(studio.back, studio.origin, studio.backHouse)
+	InteriorBuilder.buildBack(kit, isOpen)
+	if isOpen then
+		ExtensionBuilder.build(kit, depth)
+	end
+	local floor = room:FindFirstChild("Floor") :: BasePart
+	floor:SetAttribute("Deeper", depth)
 end
 
 function StudioBuilder.build(
@@ -310,16 +340,18 @@ function StudioBuilder.build(
 	local scoop = ScoopBuilder.build(model, origin * SCOOP)
 	local parcelClick, parcelPrompt, parcel, contents = buildParcel(model, tableAt)
 	InteriorBuilder.build(model, origin, stations, tableAt, house)
-	HouseBuilder.paint(house, StudioBuilder.houseColors(slot, {})) -- the decorations too
 
 	local petPrompt, petHome = PerchBuilder.build(model, origin * PET_TOWER)
 
-	return {
+	local studio: Studio = {
 		model = model,
 		origin = origin,
 		tableAt = tableAt,
 		slot = slot,
 		house = house,
+		back = group("Back", "Folder", model),
+		backHouse = { painted = {} },
+		depth = -1,
 		computer = computer,
 		scoop = scoop,
 		parcelClick = parcelClick,
@@ -336,6 +368,9 @@ function StudioBuilder.build(
 		petHome = petHome,
 		pet = group("Pet", "Folder", model),
 	}
+	StudioBuilder.showSize(studio, 0)
+	StudioBuilder.paintHouse(studio, {}) -- the decorations too
+	return studio
 end
 
 -- The girl behind her own table. Only she is tagged: clients make her walk and work. What she

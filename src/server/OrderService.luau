@@ -415,6 +415,7 @@ function OrderService.refreshShop(player: Player)
 	local profile = ProfileService.get(player)
 	if session and profile then
 		StudioBuilder.showShelves(session.studio, profile.sweets)
+		StudioBuilder.showSize(session.studio, Upgrades.studio(profile.levels).deeper)
 		StudioBuilder.paintHouse(session.studio, profile.equipped)
 		showHelper(player, session)
 		if not session.order then
@@ -441,7 +442,7 @@ function OrderService.celebrate(player: Player, request: Types.BuyRequest)
 		local gift = Styles.find(Upgrades.studio(profile.levels).gift or "")
 		local level = Upgrades.level("Studio", profile.levels)
 		local present = if gift then ` Gift: {gift.name}` else ""
-		notify(player, "Shipped", `Your studio is level {level}!{present}`)
+		notify(player, "Shipped", `Your studio grew! Level {level}.{present}`)
 	elseif request.kind == "Upgrade" then
 		local isFirst = (profile.levels.Hands or 0) + (profile.levels.Income or 0) == 1
 		notify(player, "Shipped", if isFirst then "Nice! First upgrade ✓" else "Upgraded! ✓")

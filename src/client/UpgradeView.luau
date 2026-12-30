@@ -133,6 +133,7 @@ function UpgradeView.cards(own: Types.ProfileView): { Card }
 	local pay, morePay = Upgrades.pay(levels), Upgrades.nextPay(levels)
 	local studio = Upgrades.level("Studio", levels)
 	local bigger = Upgrades.Studios[studio + 1]
+	local size, nextSize = Upgrades.sizes(levels)
 	return {
 		upgradeCard(
 			"Hands",
@@ -153,7 +154,8 @@ function UpgradeView.cards(own: Types.ProfileView): { Card }
 		helperCard(own),
 		upgradeCard(
 			"Studio",
-			if bigger then bigger.perks else "The best studio there is!",
+			change(size, nextSize, "\n")
+				.. (if bigger then bigger.perks else "The biggest there is!"),
 			"Expand",
 			levels
 		),

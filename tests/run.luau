@@ -789,11 +789,12 @@ test("the server runs a whole order and refuses other players", function()
 	equal(upgrade("Income", 1200), false)
 	equal(upgrade("Studio", 600), true)
 	orders.celebrate(player, { kind = "Upgrade", key = "Studio", price = 600 })
-	equal(sent.Notice.text, "Your studio is level 2! Gift: Mint Tissue")
+	equal(sent.Notice.text, "Your studio grew! Level 2. Gift: Mint Tissue")
 	equal(sent.ProfileUpdate.styles.MintTissue, true)
 	equal(#sent.OrderUpdate.board, 3)
 	orders.refreshShop(player)
 	equal(#sent.OrderUpdate.board, 4) -- one more order, right away
+	equal(studio.depth, Upgrades.Studios[2].deeper) -- there is a room behind the shelves now
 	equal(sent.OrderUpdate.board[1].size, 4)
 	equal(upgrade("Income", 1200), true)
 	equal(upgrade("Hands", 400), true)
@@ -1391,7 +1392,7 @@ test("the tutorial, the hints question, the gear and the upgrades work", functio
 	equal(card("Income", "Change").Text, "Pay ×1 → ×2")
 	equal(card("Income", "Price").Text, "40")
 	equal(card("Income", "Buy").Active, true)
-	equal(card("Studio", "Change").Text, "+1 order  +1 treat")
+	equal(card("Studio", "Change").Text, "61 × 48 → 61 × 60\n+1 order  +1 treat")
 	equal(card("Studio", "Buy").Active, false) -- costs 600
 	equal(card("Studio", "Price").Visible, true)
 	equal(card("Helper", "Buy").Text, "1 more order")
@@ -2169,6 +2170,133 @@ test("petals sway down from a tree, land on the grass, and vanish", function()
 	end
 	assert(landedAt and landedAt > 4 and landedAt < 7, "it does not fall gently")
 	equal(fall.at(petal, 20), nil)
+end)
+
+test("the shop grows backwards with the Studio, and nothing is in the way", function()
+	local workspace = roblox.Instance.new("Folder")
+	local load = FakeRoblox.newLoader({
+		Workspace = workspace,
+		Players = {},
+		RunService = {},
+		task = {},
+	})
+	local studios = load("src/server/StudioService")
+	studios.start()
+	local builder = load("src/server/StudioBuilder")
+	local room = load("src/server/HouseBuilder").Room
+	equal(
+		Upgrades.sizes({}),
+		`{math.round(room.halfWidth * 2)} × {math.round(room.halfDepth * 2)}`
+	)
+	local all = {}
+	for slot = 1, 2 do
+		local player: any = { UserId = slot, DisplayName = "Ann" }
+		all[slot] = studios.choose(player, slot)
+	end
+	local studio = all[1]
+	local back = studio.back
+	local wall = studio.model:FindFirstChild("Room"):FindFirstChild("BackWall")
+	local floor = studio.model:FindFirstChild("Room"):FindFirstChild("Floor")
+	local atFirst = #back:GetChildren()
+	equal(wall.CanCollide, true)
+	local wallZ = -room.halfDepth
+	-- The eight corners of a part, from the middle of the floor.
+	local function corners(part: any, origin: any): { any }
+		local list = {}
+		local at = origin:ToObjectSpace(part.CFrame)
+		for x = -1, 1, 2 do
+			for y = -1, 1, 2 do
+				for z = -1, 1, 2 do
+					local half = part.Size / 2
+					table.insert(list, at * roblox.Vector3.new(x * half.X, y * half.Y, z * half.Z))
+				end
+			end
+		end
+		return list
+	end
+	local before = 0
+	for level = 2, #Upgrades.Studios do
+		local depth = Upgrades.Studios[level].deeper
+		assert(depth > before, "the studio does not grow")
+		before = depth
+		for _, one in all do
+			builder.showSize(one, depth)
+			builder.paintHouse(one, {})
+		end
+		equal(wall.CanCollide, false)
+		equal(floor:GetAttribute("Deeper"), depth)
+		local lowest = 0
+		for _, part in back:GetDescendants() do
+			if part:IsA("BasePart") then
+				equal(part.CanQuery, false) -- never in the way of a click
+				for _, corner in corners(part, studio.origin) do
+					assert(corner.Z > wallZ - depth - 6, `{part.Name} sticks out at the back`)
+					assert(math.abs(corner.X) < 37, `{part.Name} sticks out at the side`)
+					lowest = math.min(lowest, corner.Z)
+					local isUnderEave = corner.Z > -29 and corner.Z < wallZ - 1.8
+					assert(not isUnderEave or corner.Y < 23, `{part.Name} is in the big roof`)
+				end
+			end
+		end
+		assert(lowest < wallZ - depth, "the room is not as deep as it should be")
+		-- People can walk in on both sides of the shelves, and all the way to the back.
+		for _, side in { -1, 1 } do
+			for step = 0, depth + 6 do
+				local spot = roblox.Vector3.new(side * 22.5, 2.5, wallZ + 6 - step)
+				for _, part in studio.model:GetDescendants() do
+					if part:IsA("BasePart") and part.CanCollide then
+						local at = (studio.origin:ToObjectSpace(part.CFrame)):PointToObjectSpace(
+							spot
+						)
+						local half = part.Size / 2 + roblox.Vector3.new(1, 1, 1)
+						local isIn = math.abs(at.X) < half.X
+							and math.abs(at.Y) < half.Y
+							and math.abs(at.Z) < half.Z
+						local isWay = step < depth + 4
+						assert(not isIn or not isWay, `{part.Name} stands in the way at {step}`)
+					end
+				end
+			end
+		end
+	end
+	-- Two neighbours of the largest size, and the trees between them.
+	local function near(part: any, other: any): boolean
+		for _, corner in corners(part, other.origin) do
+			if math.abs(corner.X) < 36 and corner.Z < wallZ and corner.Z > wallZ - before - 5 then
+				return true
+			end
+		end
+		return false
+	end
+	for _, part in all[1].back:GetDescendants() do
+		if part:IsA("BasePart") then
+			assert(not near(part, all[2]), "two grown shops touch")
+		end
+	end
+	for _, item in workspace:FindFirstChild("Garden"):GetDescendants() do
+		if item.Name == "TrunkWall" or item.Name == "stone" and item.Parent.Name == "FlowerBed" then
+			assert(not near(item, studio), "a grown shop stands in the garden")
+		end
+	end
+	-- The camera stays in the room behind, follows the player around the shelves, and stays out
+	-- when the player is outside.
+	local camera = load("src/client/HouseCamera")
+	local function share(from: any, to: any): number
+		return camera.freeShare({ floor }, studio.origin * from, studio.origin * to)
+	end
+	local V = roblox.Vector3.new
+	equal(camera.roomAt({ floor }, studio.origin * V(0, 5, wallZ - 20)), floor)
+	equal(share(V(0, 5, wallZ - 12), V(0, 9, wallZ - 24)), 1)
+	assert(share(V(0, 5, wallZ - 30), V(0, 9, wallZ - 60)) < 0.5, "the camera is behind the house")
+	assert(share(V(0, 5, wallZ - 12), V(0, 9, wallZ + 8)) < 0.8, "the camera is in the shelves")
+	equal(share(V(23, 5, wallZ - 8), V(23, 9, wallZ + 8)), 1)
+	equal(share(V(23, 5, wallZ + 2), V(23, 9, wallZ + 14)), 1)
+	assert(share(V(60, 5, wallZ - 15), V(10, 8, wallZ - 15)) < 0.6, "it looks in through the wall")
+	-- And back to the beginning.
+	builder.showSize(studio, 0)
+	equal(#back:GetChildren(), atFirst)
+	equal(wall.CanCollide, true)
+	equal(wall.Transparency, 0)
 end)
 
 test("only the owner sees the E buttons in a shop", function()
