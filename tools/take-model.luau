@@ -87,7 +87,14 @@ local RECIPES: { [string]: Recipe } = {
 		centres = "art/blender/helpergirl-centres.json",
 		isGrouped = true,
 	},
-	nature = { -- the tree and the grass, made by tools/grow-garden
+	tree = { -- made by tools/grow-garden
+		file = "assets/Garden.rbxm", -- added to the garden's other models
+		scale = 1,
+		centres = "art/nature/tree-centres.json",
+		isGrouped = true,
+		isThin = true,
+	},
+	nature = { -- the grass and the petals on it, made by tools/grow-garden
 		file = "assets/Garden.rbxm", -- added to the garden's other models
 		scale = 1,
 		centres = "art/nature/nature-centres.json",

@@ -24,8 +24,12 @@ local SPAWN_DISTANCE = 62 -- from the middle; a few seconds from the door
 
 -- Tufts of grass grow in round patches this wide from their middle, all over the lawn.
 local PATCH, PATCH_STEP = 3, 4.2
+local BLADES = 0.6 -- how high the blades are, next to their model
 local GRASS_FROM, GRASS_TO = 28, 84 -- from behind the benches to in front of the fences
-local GRASS = Color3.fromRGB(200, 250, 178) -- the Ground in default.project.json has it too
+local GRASS = Color3.fromRGB(158, 236, 118) -- the Ground in default.project.json has it too
+-- Soft and even; the material called Grass is rough. Nothing clear may lie on the lawn: Roblox
+-- would draw it over the pink path of the hints.
+local LAWN_MATERIAL = Enum.Material.Carpet
 local STONE = Color3.fromRGB(245, 230, 215)
 local DROPS = Color3.fromRGB(215, 242, 255)
 
@@ -95,27 +99,20 @@ local function buildLawn(garden: Instance)
 	local size = Vector3.new(2 * LAWN * math.tan(STEP / 2), 0.5, LAWN)
 	for slot in Houses do
 		local at = GardenBuilder.turnOf(slot) * CFrame.new(0, -0.25, -LAWN / 2)
-		Parts.block(garden, "Lawn", size, at, GRASS).Material = Enum.Material.Grass
+		Parts.block(garden, "Lawn", size, at, GRASS).Material = LAWN_MATERIAL
 	end
 end
 
 -- Stepping stones: a ring around the fountain, and from there a path to every house.
 local function buildPaths(garden: Instance)
 	local function lay(name: string, at: CFrame)
-		local stones = copyModel(garden, name, at, false)
-		for _, item in stones:GetChildren() do
-			if string.find(item.Name, "^rock") then
-				(item :: MeshPart).Material = Enum.Material.Slate
-			end
-		end
+		copyModel(garden, name, at, false)
 	end
 	lay("StoneRing", CFrame.new())
 	for slot in Houses do
 		for piece = 1, math.round((LAWN - RING) / PATH_PIECE) do
 			local at = CFrame.new(0, 0, -RING - (piece - 0.5) * PATH_PIECE)
-			-- Every other piece is turned around, so that nobody sees them repeat.
-			local turned = CFrame.Angles(0, (piece + slot) % 2 * math.pi, 0)
-			lay("StonePath", GardenBuilder.turnOf(slot) * at * turned)
+			lay("StonePath", GardenBuilder.turnOf(slot) * at)
 		end
 	end
 end
@@ -135,9 +132,7 @@ end
 local function plantTree(parent: Instance, spot: CFrame, turned: number)
 	copyModel(parent, "FlowerBed", spot, false, TREE_SCALE)
 	local at = spot * CFrame.Angles(0, turned, 0) + Vector3.new(0, 0.2, 0)
-	local tree = copyModel(parent, "Tree", at, true, TREE_SCALE)
-	local bark = tree:FindFirstChild("bark") :: MeshPart
-	bark.Material = Enum.Material.Wood
+	copyModel(parent, "Tree", at, true, TREE_SCALE)
 	hide(Parts.disc(parent, "TrunkWall", 1.8 * TREE_SCALE, 7, spot * CFrame.new(0, 3.5, 0), STONE))
 end
 
@@ -212,7 +207,11 @@ local function buildGrass(garden: Instance)
 			local z = row * PATCH_STEP * 0.87 + math.cos(row * 39.3 + column * 11.1)
 			if canGrow(x, z) then
 				local at = CFrame.new(x, 0, z) * CFrame.Angles(0, wobble * 9, 0)
-				copyModel(lawn, "Grass", at, false)
+				for _, item in copyModel(lawn, "Grass", at, false):GetChildren() do
+					local blades = item :: MeshPart
+					blades.Size *= Vector3.new(1, BLADES, 1)
+					blades.CFrame -= Vector3.new(0, blades.CFrame.Y * (1 - BLADES), 0)
+				end
 			end
 		end
 	end

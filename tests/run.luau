@@ -2139,6 +2139,38 @@ test("the house tour shows a whole house, above the trees and between the button
 	equal(stops, 1)
 end)
 
+test("petals sway down from a tree, land on the grass, and vanish", function()
+	local fall = FakeRoblox.newLoader({ RunService = {}, Workspace = {} })("src/client/PetalFall")
+	local petal = {
+		from = roblox.Vector3.new(3, 9, 4),
+		sway = 1,
+		phase = 2,
+		drift = roblox.Vector3.new(0.3, 0, 0.1),
+	}
+	local before = petal.from
+	local landedAt
+	for tick = 0, 200 do
+		local place, faded = fall.at(petal, tick / 10)
+		if not place then
+			break
+		end
+		local at = place.Position
+		assert(at.Y <= before.Y + 0.001 and at.Y > 0.2, `the petal is at height {at.Y}`)
+		assert((at - before).Magnitude < 0.6, "the petal jumps")
+		assert(landedAt or faded == 0, "the petal vanishes in the air")
+		if at.Y < 0.23 then
+			landedAt = landedAt or tick / 10
+			assert(
+				tick / 10 - landedAt < 0.1 or (at - before).Magnitude < 0.01,
+				"it slides on the ground"
+			)
+		end
+		before = at
+	end
+	assert(landedAt and landedAt > 4 and landedAt < 7, "it does not fall gently")
+	equal(fall.at(petal, 20), nil)
+end)
+
 test("only the owner sees the E buttons in a shop", function()
 	local workspace = roblox.Instance.new("Folder")
 	local load = FakeRoblox.newLoader({ Workspace = workspace, task = {} })
@@ -2299,6 +2331,7 @@ test("the built place has its ground just under the shop floors", function()
 		local gap = math.abs(ground.Color[channel] - lawn[channel])
 		assert(gap < 0.01, "the lawn and the ground around it have different colours")
 	end
+	equal(ground.Material, (parent :: any):FindFirstChild("Lawn", true).Material)
 end)
 
 print(`\n{passed} passed, {failed} failed`)
