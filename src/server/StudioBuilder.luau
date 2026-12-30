@@ -13,6 +13,7 @@ local HelperModels = require(ReplicatedStorage.Shared.HelperModels)
 local HelperPath = require(ReplicatedStorage.Shared.HelperPath)
 local HouseBuilder = require(script.Parent.HouseBuilder)
 local InteriorBuilder = require(script.Parent.InteriorBuilder)
+local MailboxBuilder = require(script.Parent.MailboxBuilder)
 local Parts = require(script.Parent.Parts)
 local ParcelModels = require(ReplicatedStorage.Shared.ParcelModels)
 local PerchBuilder = require(script.Parent.PerchBuilder)
@@ -197,10 +198,10 @@ local function buildHearts(parent: BasePart): ParticleEmitter
 	return hearts
 end
 
-local function buildMailbox(model: Model, origin: CFrame): Mailbox
+local function buildMailbox(model: Model, origin: CFrame, slotOfHouse: number): Mailbox
 	local at = origin * MAILBOX
 	local mailbox = group("Mailbox", "Model", model) :: Model
-	ShopModels.copy("Mailbox", at, mailbox)
+	MailboxBuilder.build(mailbox, at, slotOfHouse)
 	local click = clickTarget(mailbox, Vector3.new(2.6, 5.4, 2.6), at * CFrame.new(0, 2.7, 0))
 	local target = click.Parent :: Part
 	target.CanCollide = true
@@ -317,7 +318,7 @@ function StudioBuilder.build(
 		shelves = shelves,
 		tray = group("Tray", "Folder", model),
 		contents = contents,
-		mailbox = buildMailbox(model, origin),
+		mailbox = buildMailbox(model, origin, slot),
 		helpers = group("Helpers", "Folder", model),
 		helperSign = buildHelperSign(model, origin * HELPER_SPOT),
 		helperMark = buildHelperMark(model, origin * HELPER_SPOT),

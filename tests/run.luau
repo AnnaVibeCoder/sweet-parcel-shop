@@ -1882,6 +1882,34 @@ test("nothing solid hides the view through the side windows", function()
 	equal(glass, #windows.middles * 2)
 end)
 
+test("every house has a mailbox of its own, with a topping on the icing", function()
+	local load = FakeRoblox.newLoader({ Workspace = roblox.Instance.new("Folder") })
+	local toppings, colors = {}, {}
+	for slot, house in Houses do
+		equal(toppings[house.topping], nil)
+		toppings[house.topping] = true
+		local parent = roblox.Instance.new("Folder")
+		load("src/server/MailboxBuilder").build(parent, roblox.CFrame.new(), slot)
+		local mailbox: any = parent:FindFirstChild("Mailbox")
+		local body = mailbox:FindFirstChild("pink").Color:ToHex()
+		equal(colors[body], nil)
+		colors[body] = true
+		equal(mailbox:FindFirstChild("cherry"), nil)
+		local top, count = 0, 0
+		for _, part in mailbox:GetChildren() do
+			count += 1
+			equal(part.CanCollide, false)
+			equal(part.CanQuery, false) -- or it would catch the click on the mailbox
+			local at = part.CFrame.Position
+			top = math.max(top, at.Y)
+			local isWide = math.abs(at.X) > 1.4 or math.abs(at.Z) > 1.4
+			assert(not isWide, `{part.Name} of {house.topping} sticks out`)
+		end
+		assert(top > 5.5 and top < 7.4, `the topping of {house.topping} ends at {top}`)
+		assert(count < 60, `the mailbox of {house.topping} has {count} parts`)
+	end
+end)
+
 test("the houses, their fences and the garden do not stand in each other", function()
 	local workspace = roblox.Instance.new("Folder")
 	local load = FakeRoblox.newLoader({ Workspace = workspace })
