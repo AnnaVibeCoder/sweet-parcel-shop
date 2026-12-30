@@ -1123,10 +1123,26 @@ test("the screens show orders and send the right requests", function()
 	equal(opened, "Collection")
 	menu.setNew("Shop", true)
 	equal(find("Menu"):FindFirstChild("Shop"):FindFirstChild("New").Visible, true)
+	-- Everything but the Upgrades button goes dark, until the player follows.
+	local upgradesButton = find("Menu"):FindFirstChild("Upgrades")
+	local dark = find("Menu"):FindFirstChild("Dim")
+	equal(dark.Visible, false)
+	menu.guide("Hire a helper! Tap here")
+	equal(find("Menu"):FindFirstChild("Words", true).Text, "Hire a helper! Tap here")
+	equal(dark.Visible, true)
+	equal(dark.Active, false)
+	assert(upgradesButton.ZIndex > dark.ZIndex, "the button is dark too")
+	assert(find("Menu"):FindFirstChild("Shop").ZIndex < dark.ZIndex, "the shop is not dark")
+	menu.guide(nil)
+	equal(dark.Visible, false)
 
 	local collection = load("src/client/CollectionView").new(parent)
-	collection.update(menuProfile)
-	equal(find("CollectionPanel"):FindFirstChild("Title").Text, "Collection: 17 of 58")
+	collection.setOpen(true)
+	equal(find("CollectionPanel").Visible, true)
+	assert(
+		string.find(find("CollectionPanel"):FindFirstChild("Empty").Text, "coming soon", 1, true)
+	)
+	collection.setOpen(false)
 
 	local rolls, used = 0, nil
 	local petTime, mayBuy = 1_000_000, false
@@ -1370,8 +1386,13 @@ test("the tutorial, the hints question, the gear and the upgrades work", functio
 	own.shipped, own.coins = 5, 150
 	upgrades.update(own)
 	equal(find("Words").Text, "Hire a helper!")
-	equal(card("Helper", "Shade").Visible, false)
-	equal(card("Income", "Shade").Visible, true)
+	equal(find("UpgradePanel"):FindFirstChild("Dim").Visible, true)
+	equal(card("Helper", "Glow").Enabled, true)
+	equal(card("Income", "Glow").Enabled, false)
+	assert(
+		find("HelperCard").ZIndex > find("UpgradePanel"):FindFirstChild("Dim").ZIndex,
+		"too dark"
+	)
 	equal(card("Helper", "Change").Text, "0 → 4 coins / min")
 	card("Helper", "Buy").Activated:Fire()
 	equal(bought.key, "Ginger")
@@ -1385,6 +1406,8 @@ test("the tutorial, the hints question, the gear and the upgrades work", functio
 	equal(bought.key, "Income")
 	own.levels.Income = 1
 	upgrades.update(own)
+	equal(find("UpgradePanel"):FindFirstChild("Dim").Visible, false)
+	equal(find("IncomeCard").ZIndex, 1)
 	equal(find("Pointer").Visible, false)
 	equal(card("Helper", "Change").Text, "8 → 24 coins / min") -- twice as much now
 
@@ -2008,6 +2031,20 @@ test("no script reaches into another top folder by path", function()
 end)
 
 -- Rojo silently ignores some properties, so check the place it really builds.
+test("the main script only calls what its windows offer", function()
+	local main = fs.readFile("src/client/init.client.luau")
+	local checked = 0
+	for name, method in string.gmatch(main, "%f[%w](%l%w+View)%.(%a+)") do
+		local file = string.upper(string.sub(name, 1, 1)) .. string.sub(name, 2)
+		local source = fs.readFile(`src/client/{file}.luau`)
+		-- The type at the top of the file, which lists what the window can do.
+		local offers = string.match(source, `export type {file} = (%b\{\})`) or ""
+		assert(string.find(offers, `%f[%w]{method}: `), `{file} has no {method}`)
+		checked += 1
+	end
+	assert(checked > 40, "the calls were not found")
+end)
+
 test("the built place has its ground just under the shop floors", function()
 	local result = process.exec("rojo", { "build", "-o", "verify.rbxlx" })
 	assert(result.ok, result.stderr)

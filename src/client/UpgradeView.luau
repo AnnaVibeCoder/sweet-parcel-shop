@@ -1,7 +1,8 @@
 --!strict
 -- The Upgrades window: Hands, Income, Helper and Studio. Every card shows what the player has
 -- now and what they would get. Along the bottom are the levels of the Studio, with a gift at each;
--- the bar fills up with the coins for the next one. The first time, it points at what to buy.
+-- the bar fills up with the coins for the next one. The first time, everything but the card to buy
+-- goes dark.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -42,7 +43,7 @@ type Slot = {
 	verb: TextLabel,
 	price: TextLabel,
 	coin: ImageLabel,
-	shade: Frame,
+	glow: UIStroke, -- around the card a new player should buy
 	request: Types.BuyRequest?,
 }
 type Step = { circle: TextLabel, gift: TextLabel, free: TextLabel, name: TextLabel }
@@ -53,6 +54,8 @@ local CARDS = 4
 local WIDTH = MARGIN * 2 + CARDS * (CARD_WIDTH + GAP) - GAP
 local BAR_TOP = 70 + CARD_HEIGHT + 12
 local BAR_HEIGHT = 84
+local POINTER_TOP = BAR_TOP + 10
+local TIP_Y = 70 - 78 - POINTER_TOP -- the arrow is above the card, the words are below it
 local LEVELS = #Upgrades.Studios
 local ARROW = "→"
 local WHITE = Color3.fromRGB(255, 255, 255)
@@ -232,17 +235,12 @@ local function buildSlot(
 		Widgets.label("Price", UDim2.new(0.5, 34, 0, 0), UDim2.new(0.5, -36, 1, 0), button, 18)
 	price.Font = Enum.Font.FredokaOne
 
-	local shade = Instance.new("Frame")
-	shade.Name = "Shade"
-	shade.Size = UDim2.fromScale(1, 1)
-	shade.BackgroundColor3 = INK
-	shade.BackgroundTransparency = 0.45
-	shade.BorderSizePixel = 0
-	shade.ZIndex = 4
-	shade.Active = false -- only darkens; the button below still works
-	shade.Visible = false
-	shade.Parent = frame
-	Widgets.round(shade)
+	local glow = Instance.new("UIStroke")
+	glow.Name = "Glow"
+	glow.Color = WHITE
+	glow.Thickness = 6
+	glow.Enabled = false
+	glow.Parent = frame
 
 	local slot: Slot = {
 		frame = frame,
@@ -254,7 +252,7 @@ local function buildSlot(
 		verb = verb,
 		price = price,
 		coin = coin,
-		shade = shade,
+		glow = glow,
 		request = nil,
 	}
 	button.Activated:Connect(function()
@@ -405,44 +403,27 @@ function UpgradeView.new(parent: Instance, onBuy: (Types.BuyRequest) -> ()): Upg
 	end
 	local showLevels = buildLevels(panel)
 
-	-- Points at the card a new player should buy; the others are darker.
-	local pointer = Instance.new("Frame")
-	pointer.Name = "Pointer"
-	pointer.Size = UDim2.fromOffset(250, 62)
-	pointer.BackgroundColor3 = WHITE
-	pointer.BorderSizePixel = 0
+	local dim = Widgets.dim(panel)
+	dim.ZIndex = 4
+	local pointer, words =
+		Widgets.pointer(UDim2.fromOffset(300, 66), "▼", UDim2.new(0.5, -45, 0, TIP_Y), panel)
 	pointer.ZIndex = 6
-	pointer.Parent = panel
-	Widgets.round(pointer)
-	local edge = Instance.new("UIStroke")
-	edge.Color = Widgets.Colors.Button
-	edge.Thickness = 3
-	edge.Parent = pointer
-	local words = Widgets.label("Words", UDim2.new(), UDim2.fromScale(1, 1), pointer, 24)
-	words.Font = Enum.Font.FredokaOne
-	words.TextColor3 = INK
-	words.TextXAlignment = Enum.TextXAlignment.Center
-	words.ZIndex = 6
-	local tip =
-		Widgets.label("Tip", UDim2.new(0.5, -25, 0, -38), UDim2.fromOffset(50, 40), pointer, 38)
-	tip.TextColor3 = Widgets.Colors.Button
-	tip.TextXAlignment = Enum.TextXAlignment.Center
-	tip.Text = "▲"
-	tip.ZIndex = 6
 
 	return {
 		update = function(own: Types.ProfileView)
 			balance.Text = Format.short(own.coins)
 			local wanted, text = UpgradeView.suggestion(own)
-			pointer.Visible = wanted ~= nil
+			pointer.Visible, dim.Visible = wanted ~= nil, wanted ~= nil
 			words.Text = text
 			for index, card in UpgradeView.cards(own) do
 				local slot = slots[index]
 				showCard(slot, card, own.coins)
-				slot.shade.Visible = wanted ~= nil and wanted ~= card.name
-				if wanted == card.name then
+				local isWanted = wanted == card.name
+				slot.glow.Enabled = isWanted
+				slot.frame.ZIndex = if isWanted then 5 else 1
+				if isWanted then
 					local middle = MARGIN + (index - 1) * (CARD_WIDTH + GAP) + CARD_WIDTH / 2
-					pointer.Position = UDim2.fromOffset(middle - 125, BAR_TOP + 16)
+					pointer.Position = UDim2.fromOffset(middle - 150, POINTER_TOP)
 				end
 			end
 			local price = Upgrades.nextPrice("Studio", own.levels)

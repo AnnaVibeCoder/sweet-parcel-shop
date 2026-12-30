@@ -17,6 +17,8 @@ export type MenuView = {
 	setStreak: (number) -> (),
 	setNew: (Item, boolean) -> (), -- the red "New" badge
 	setCount: (Item, number) -> (), -- the same badge with a number, hidden at 0
+	-- Darkens the screen and points at the Upgrades button with these words; nil ends it.
+	guide: (string?) -> (),
 	setOpen: (boolean) -> (),
 }
 
@@ -114,8 +116,12 @@ local function pill(
 	return label
 end
 
--- Returns the button's "New" badge.
-local function buildItem(setup: Setup, parent: Instance, onOpen: (Item) -> ()): TextLabel
+-- Returns the button, and its "New" badge.
+local function buildItem(
+	setup: Setup,
+	parent: Instance,
+	onOpen: (Item) -> ()
+): (TextButton, TextLabel)
 	local button = Widgets.button(
 		setup.item,
 		UDim2.fromOffset(setup.x, setup.y),
@@ -168,7 +174,7 @@ local function buildItem(setup: Setup, parent: Instance, onOpen: (Item) -> ()): 
 		button
 	)
 	new.Visible = false
-	return new
+	return button, new
 end
 
 function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
@@ -232,9 +238,24 @@ function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 	end
 
 	local badges: { [string]: TextLabel } = {}
+	local buttons: { [string]: TextButton } = {}
 	for _, setup in SETUPS do
-		badges[setup.item] = buildItem(setup, menu, onOpen)
+		buttons[setup.item], badges[setup.item] = buildItem(setup, menu, onOpen)
 	end
+
+	local dim = Widgets.dim(menu)
+	dim.ZIndex = 4
+	local upgrades = buttons.Upgrades
+	local pointer, words =
+		Widgets.pointer(UDim2.fromOffset(330, 64), "◀", UDim2.new(0, -86, 0.5, -45), menu)
+	pointer.Position = upgrades.Position + UDim2.fromOffset(192, 12)
+	pointer.ZIndex = 5
+	local ring = Instance.new("UIStroke")
+	ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	ring.Color = Widgets.Colors.ButtonText
+	ring.Thickness = 5
+	ring.Enabled = false
+	ring.Parent = upgrades
 
 	local steadyBonus, streak = 0, 0 -- steady: from the pet
 	local function showBonus()
@@ -262,6 +283,13 @@ function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 		setCount = function(item: Item, count: number)
 			badges[item].Text = tostring(count)
 			badges[item].Visible = count > 0
+		end,
+		guide = function(text: string?)
+			local isShown = text ~= nil
+			dim.Visible, pointer.Visible, ring.Enabled = isShown, isShown, isShown
+			words.Text = text or ""
+			upgrades.ZIndex = if isShown then 5 else 1
+			menu.ZIndex = if isShown then 4 else 1 -- above the order card, below the windows
 		end,
 		setOpen = function(open: boolean)
 			menu.Visible = open

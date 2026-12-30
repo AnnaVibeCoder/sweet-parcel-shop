@@ -111,6 +111,53 @@ function Widgets.closeButton(panel: Frame)
 	end)
 end
 
+-- Darkens the whole screen, whatever the size of its parent. It only darkens: what lies below can
+-- still be used. Lift things above it with their ZIndex.
+function Widgets.dim(parent: Instance): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = "Dim"
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.5)
+	frame.Size = UDim2.fromOffset(9000, 9000)
+	frame.BackgroundColor3 = Color3.fromRGB(60, 30, 75)
+	frame.BackgroundTransparency = 0.35
+	frame.BorderSizePixel = 0
+	frame.Active = false
+	frame.Visible = false
+	frame.Parent = parent
+	return frame
+end
+
+-- A white card with big words, and an arrow beside or above it.
+function Widgets.pointer(
+	size: UDim2,
+	arrow: string,
+	arrowAt: UDim2,
+	parent: Instance
+): (Frame, TextLabel)
+	local card = Instance.new("Frame")
+	card.Name = "Pointer"
+	card.Size = size
+	card.BackgroundColor3 = Widgets.Colors.ButtonText
+	card.BorderSizePixel = 0
+	card.Visible = false
+	card.Parent = parent
+	Widgets.round(card)
+	local words = Widgets.label("Words", UDim2.new(), UDim2.fromScale(1, 1), card, 24)
+	words.Font = Enum.Font.FredokaOne
+	words.TextColor3 = Color3.fromRGB(60, 30, 75)
+	words.TextXAlignment = Enum.TextXAlignment.Center
+	local tip = Widgets.label("Tip", arrowAt, UDim2.fromOffset(90, 90), card, 84)
+	tip.TextColor3 = Widgets.Colors.Button
+	tip.TextXAlignment = Enum.TextXAlignment.Center
+	tip.Text = arrow
+	local edge = Instance.new("UIStroke")
+	edge.Color = Widgets.Colors.ButtonText
+	edge.Thickness = 3
+	edge.Parent = tip
+	return card, words
+end
+
 function Widgets.setEnabled(button: TextButton, enabled: boolean, color: Color3?)
 	button.Active = enabled
 	button.AutoButtonColor = enabled

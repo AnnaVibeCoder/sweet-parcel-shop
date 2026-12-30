@@ -15,6 +15,7 @@ export type PetView = {
 	update: (Types.ProfileView) -> (),
 	tick: () -> (), -- call about once a second, for the countdown
 	setOpen: (boolean) -> (),
+	isOpen: () -> boolean,
 }
 
 type Card = {
@@ -552,6 +553,9 @@ function PetView.new(
 		setOpen = function(open: boolean)
 			panel.Visible = open
 			details.Visible = false
+		end,
+		isOpen = function(): boolean
+			return panel.Visible
 		end,
 	}
 end

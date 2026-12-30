@@ -43,6 +43,7 @@ local Widgets = require(script.Widgets)
 
 local DESIGN_HEIGHT = 640
 local DESIGN_WIDTH = 1100
+local GUIDE_SECONDS = 12 -- how long "Hire a helper! Tap here" stays, unless it is followed
 local COMPUTER_SECONDS = 0.45 -- the camera flies to the computer before its screen opens
 
 local player = Players.LocalPlayer
@@ -182,6 +183,7 @@ end
 
 -- Opens one screen and closes the others; choosing the open one again closes it.
 local seenStock = -1
+local stage: Types.Stage? = nil -- of the order, nil between two orders
 local SHOP_TABS: { [string]: ShopView.Tab } = { Shop = "Fresh", Style = "Packing" }
 local menuView: MenuView.MenuView
 local function openItem(item: MenuView.Item)
@@ -214,6 +216,7 @@ local function openItem(item: MenuView.Item)
 		seenStock = Stock.period(serverTime())
 		menuView.setNew("Shop", false)
 	end
+	menuView.guide(nil)
 end
 menuView = MenuView.new(gui, openItem)
 function openCollection()
@@ -226,6 +229,35 @@ UserInputService.InputBegan:Connect(function(input: InputObject, isTaken: boolea
 		openItem(item)
 	end
 end)
+
+-- Leads a new player to the Upgrades once for each thing they should buy, between two orders.
+local guided: { [string]: boolean } = {}
+local guideEnds: number? = nil
+local function showGuide()
+	local own = profileNow
+	local isFree = own ~= nil and isSettledIn() and not stage
+	local isBusy = upgradeView.isOpen()
+		or dailyView.isOpen()
+		or petView.isOpen()
+		or collectionView.isOpen()
+		or settingsView.isOpen()
+		or boardView.isOpen()
+		or shopView.currentTab() ~= nil
+	if not own or not isFree or isBusy then
+		menuView.guide(nil)
+		guideEnds = nil
+		return
+	end
+	local wanted, text = UpgradeView.suggestion(own)
+	if wanted and not guided[wanted] then
+		guided[wanted] = true
+		guideEnds = os.clock() + GUIDE_SECONDS
+		menuView.guide(`{text} Tap here`)
+	elseif not wanted or (guideEnds and os.clock() > guideEnds) then
+		menuView.guide(nil)
+		guideEnds = nil
+	end
+end
 
 HelperMotion.start()
 CarryMotion.start()
@@ -304,7 +336,6 @@ local function showProgress()
 	showHints()
 end
 
-local stage: Types.Stage? = nil
 local function showStage()
 	showHints()
 	local isCarrying = order ~= nil and #OrderLogic.held(order) > 0
@@ -393,7 +424,6 @@ Net.getRemote("ProfileUpdate").OnClientEvent:Connect(function(profile: Types.Pro
 	Sounds.setOn(not profile.soundOff)
 	checkHouse()
 	showProgress()
-	collectionView.update(profile)
 	petView.update(profile)
 	menuView.update(profile)
 	boardView.setCoins(profile.coins)
@@ -421,4 +451,5 @@ while true do
 	if isSettledIn() then
 		refreshBadges()
 	end
+	showGuide()
 end
