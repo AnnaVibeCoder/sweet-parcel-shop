@@ -1741,6 +1741,21 @@ test("the garden's benches face the fountain, and trees stand on the lawn", func
 	end
 	equal(benches, #Houses)
 	equal(trees, 2 * #Houses)
+	-- Grass grows all over the lawn, but never on a path.
+	local step = 2 * math.pi / #Houses
+	local patches = parent:FindFirstChild("Garden"):FindFirstChild("Grass"):GetChildren()
+	assert(#patches > 100 and #patches < 450, `there are {#patches} patches of grass`)
+	for _, patch in patches do
+		for _, part in patch:GetChildren() do
+			equal(part.CanCollide or part.CanQuery, false)
+		end
+		local at = patch:FindFirstChild("grass").CFrame.Position
+		for index = 1, #Houses do
+			local ahead = roblox.CFrame.Angles(0, step * index, 0):PointToObjectSpace(at)
+			local isOnPath = ahead.Z < 0 and math.abs(ahead.X) < 5.5 + 2.4
+			assert(not isOnPath, "grass grows on a path")
+		end
+	end
 end)
 
 test("pets walk around the shop without going through the furniture", function()

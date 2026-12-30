@@ -51,6 +51,9 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
 - Garden models: `art/sculta/`, made with Sculta (https://github.com/wrong-nebula/sculta). Draw one with
   `sculta eval --scene --render tree.png --view quad tree.sculta`. `tools/pack-models.luau`
   joins them into one file for Studio; the finished ones are in `assets/Garden.rbxm`
+- The blossom trees, the grass tufts and the fallen petals: `lune run tools/grow-garden` makes
+  `art/nature/nature.glb` (colours and shapes are in that script; where they stand:
+  `src/server/GardenBuilder.luau`). The old tree, `art/sculta/tree.sculta`, is no longer used
 - Treats, the parcel, café table, plants, lamps, gifts and the helper: `art/sculta/shop/`, made the
   same way; newer ones are in `art/sculta/extra/`. The finished ones are in `assets/Shop.rbxm`, and `src/shared/ShopModels.luau` copies them
 - Sounds: `src/client/Sounds.luau`

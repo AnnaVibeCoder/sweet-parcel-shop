@@ -1,8 +1,8 @@
 --!strict
 -- Takes a model that was imported in Studio out of the saved place file, and makes it ready for
 -- the game: small, coloured, and measured from 0, 0, 0. Steps for a new model:
---   1. Make its file: run its Blender script in art/blender, or tools/pack-models for the garden
---      and the shop.
+--   1. Make its file: run its Blender script in art/blender, tools/pack-models for the garden
+--      and the shop, or tools/grow-garden for the tree and the grass.
 --      Import that file in Studio (File, Import).
 --   2. Save the place in Studio, then run: lune run tools/take-model cupcake
 --      It reads sweet-parcel-shop.rbxlx, or the file named after the model.
@@ -21,6 +21,7 @@ type Recipe = {
 	colors: { [string]: Rgb }?, -- by the name of the mesh, without its group; else from centres
 	isGrouped: boolean?, -- names like Tree_bark become the piece "bark" of the model "Tree"
 	glows: { [string]: boolean }?,
+	isThin: boolean?, -- made of thin sheets, except for bark
 }
 
 local LEAF, WHITE = { 105, 165, 105 }, { 255, 252, 250 }
@@ -85,6 +86,13 @@ local RECIPES: { [string]: Recipe } = {
 		scale = 1,
 		centres = "art/blender/helpergirl-centres.json",
 		isGrouped = true,
+	},
+	nature = { -- the tree and the grass, made by tools/grow-garden
+		file = "assets/Garden.rbxm", -- added to the garden's other models
+		scale = 1,
+		centres = "art/nature/nature-centres.json",
+		isGrouped = true,
+		isThin = true,
 	},
 	garden = {
 		file = "assets/Garden.rbxm",
@@ -179,7 +187,9 @@ for _, part in parts do
 	copy.CanQuery = false -- never in the way of clicks
 	copy.CanTouch = false
 	-- Petals and leaves are thin sheets, and Roblox normally skips the back of a sheet.
-	copy.DoubleSided = string.find(name, "^Petals") ~= nil or string.find(name, "^Leaves") ~= nil
+	copy.DoubleSided = string.find(name, "^Petals") ~= nil
+		or string.find(name, "^Leaves") ~= nil
+		or (recipe.isThin == true and name ~= "bark")
 	copy.CollisionFidelity = roblox.Enum.CollisionFidelity.Box
 	local parent = if group == "" then result else result:FindFirstChild(group)
 	if not parent then

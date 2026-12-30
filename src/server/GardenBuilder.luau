@@ -1,6 +1,7 @@
 --!strict
 -- The shared garden between the houses: lawn, paths, fountain, trees, flowers and benches.
--- The models come from assets/Garden.rbxm, made from art/sculta. Players walk through their
+-- The models come from assets/Garden.rbxm, made from art/sculta, and the tree and the grass by
+-- tools/grow-garden. Players walk through their
 -- meshes, so simple invisible parts stand in for what should stop them.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,7 +22,10 @@ local BED_SIDE, BED_DISTANCE = 13, 70 -- the flower beds: from the path, and fro
 local BENCH_DISTANCE = 25
 local SPAWN_DISTANCE = 62 -- from the middle; a few seconds from the door
 
-local GRASS = Color3.fromRGB(150, 210, 140) -- the Ground in default.project.json has it too
+-- Tufts of grass grow in round patches this wide from their middle, all over the lawn.
+local PATCH, PATCH_STEP = 3, 4.2
+local GRASS_FROM, GRASS_TO = 28, 84 -- from behind the benches to in front of the fences
+local GRASS = Color3.fromRGB(200, 250, 178) -- the Ground in default.project.json has it too
 local STONE = Color3.fromRGB(245, 230, 215)
 local DROPS = Color3.fromRGB(215, 242, 255)
 
@@ -49,7 +53,7 @@ local function copyModel(
 	at: CFrame,
 	castsShadow: boolean,
 	scale: number?
-)
+): Model
 	local growth = scale or 1
 	local model = ServerStorage.Garden:FindFirstChild(name):Clone()
 	for _, item in model:GetChildren() do
@@ -59,6 +63,7 @@ local function copyModel(
 		part.CastShadow = castsShadow
 	end
 	model.Parent = garden
+	return model
 end
 
 local function hide(part: Part)
@@ -90,7 +95,7 @@ local function buildLawn(garden: Instance)
 	local size = Vector3.new(2 * LAWN * math.tan(STEP / 2), 0.5, LAWN)
 	for slot in Houses do
 		local at = GardenBuilder.turnOf(slot) * CFrame.new(0, -0.25, -LAWN / 2)
-		Parts.block(garden, "Lawn", size, at, GRASS)
+		Parts.block(garden, "Lawn", size, at, GRASS).Material = Enum.Material.Grass
 	end
 end
 
@@ -126,7 +131,9 @@ end
 local function plantTree(parent: Instance, spot: CFrame, turned: number)
 	copyModel(parent, "FlowerBed", spot, false, TREE_SCALE)
 	local at = spot * CFrame.Angles(0, turned, 0) + Vector3.new(0, 0.2, 0)
-	copyModel(parent, "Tree", at, true, TREE_SCALE)
+	local tree = copyModel(parent, "Tree", at, true, TREE_SCALE)
+	local bark = tree:FindFirstChild("bark") :: MeshPart
+	bark.Material = Enum.Material.Wood
 	hide(Parts.disc(parent, "TrunkWall", 1.8 * TREE_SCALE, 7, spot * CFrame.new(0, 3.5, 0), STONE))
 end
 
@@ -149,7 +156,10 @@ end
 
 local function buildCorner(garden: Instance, index: number, between: CFrame)
 	for number, distance in CORNER_TREES do
-		plantTree(garden, between * CFrame.new(0, 0, -distance), index * 1.9 + number * 2.3)
+		local spot = between * CFrame.new(0, 0, -distance)
+		plantTree(garden, spot, index * 1.9 + number * 2.3)
+		local petals = spot * CFrame.Angles(0, index * 1.1 + number, 0)
+		copyModel(garden, "FallenPetals", petals, false, TREE_SCALE)
 	end
 	-- A bench beside the round path, facing the fountain.
 	local bench = between * CFrame.new(0, 0, -BENCH_DISTANCE)
@@ -158,6 +168,50 @@ local function buildCorner(garden: Instance, index: number, between: CFrame)
 	local seat, back = Vector3.new(5.8, 1.6, 2.4), Vector3.new(5.8, 3.8, 0.4)
 	hide(Parts.block(garden, "BenchSeat", seat, bench * CFrame.new(0, 0.8, 0.2), STONE))
 	hide(Parts.block(garden, "BenchBack", back, bench * CFrame.new(0, 1.9, -1.05), STONE))
+end
+
+-- Whether a patch of grass here stays off the paths, the flower beds, and what stands around them.
+local function canGrow(x: number, z: number): boolean
+	local spot = Vector3.new(x, 0, z)
+	if spot.Magnitude < GRASS_FROM + PATCH then
+		return false
+	end
+	for slot in Houses do
+		local turn = GardenBuilder.turnOf(slot)
+		local place = turn:PointToObjectSpace(spot)
+		local ahead, side = -place.Z, math.abs(place.X)
+		if ahead > GRASS_TO - PATCH or (ahead > 0 and side < PATH_WIDTH / 2 + PATCH) then
+			return false
+		end
+		if Vector3.new(side - BED_SIDE, 0, ahead - BED_DISTANCE).Magnitude < 4.6 + PATCH then
+			return false
+		end
+		local between = turn * CFrame.Angles(0, STEP / 2, 0)
+		for _, distance in CORNER_TREES do
+			local tree = (between * CFrame.new(0, 0, -distance)).Position
+			if (spot - tree).Magnitude < 4.6 * TREE_SCALE + PATCH then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+local function buildGrass(garden: Instance)
+	local lawn = Parts.group("Grass", "Model", garden)
+	local reach = math.ceil(GRASS_TO * 1.1 / PATCH_STEP)
+	for row = -reach, reach do
+		for column = -reach, reach do
+			-- Every other row is moved, and every patch a little, so no lines show.
+			local wobble = math.sin(row * 12.9 + column * 78.2)
+			local x = (column + (row % 2) / 2) * PATCH_STEP + wobble
+			local z = row * PATCH_STEP * 0.87 + math.cos(row * 39.3 + column * 11.1)
+			if canGrow(x, z) then
+				local at = CFrame.new(x, 0, z) * CFrame.Angles(0, wobble * 9, 0)
+				copyModel(lawn, "Grass", at, false)
+			end
+		end
+	end
 end
 
 -- An invisible pad that faces the house on its side of the garden.
@@ -181,6 +235,7 @@ function GardenBuilder.build(parent: Instance): { SpawnLocation }
 	buildLawn(garden)
 	buildPaths(garden)
 	buildFountain(garden)
+	buildGrass(garden)
 	local spawns: { SpawnLocation } = {}
 	for slot in Houses do
 		local turn = GardenBuilder.turnOf(slot)

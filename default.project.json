@@ -22,8 +22,8 @@
         "$properties": {
           "Anchored": true,
           "Locked": true,
-          "Color": [0.588, 0.824, 0.549],
-          "Material": "SmoothPlastic",
+          "Color": [0.784, 0.98, 0.698],
+          "Material": "Grass",
           "CFrame": [0, -10.4, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
           "Size": [2048, 20, 2048]
         }

@@ -14,12 +14,12 @@ Update this map as folders are added:
 - `src/server/` -> `ServerScriptService` (authoritative game state, economy, validation, persistence)
 - `assets/models/` -> `ServerStorage.Models` (treats made in Blender; made by `tools/take-model.luau`, never by hand)
 - `assets/Cottage.rbxm` -> `ServerStorage.Cottage` (the cottage's detailed pieces, made the same way)
-- `assets/Garden.rbxm` -> `ServerStorage.Garden` (fountain, tree, bench and flower bed from `art/sculta/`)
+- `assets/Garden.rbxm` -> `ServerStorage.Garden` (fountain, tree, bench and flower bed from `art/sculta/`; the tree, grass and petals are from `tools/grow-garden.luau`)
 - `assets/Shop.rbxm` -> `ReplicatedStorage.ShopModels` (treats, parcel, furniture and helper from `art/sculta/shop/`; shared because the packing screen shows them too)
 - `tools/` -> not synced to Roblox; run with Lune
 - `src/client/` -> `StarterPlayerScripts` / `StarterGui` (UI, cameras, input, prediction/cosmetics)
 - `src/shared/` -> `ReplicatedStorage` (pure modules, constants, types, network definitions)
-- `art/` -> not synced to Roblox; pictures to upload by hand, Blender models in `art/blender/`, Sculta models in `art/sculta/`
+- `art/` -> not synced to Roblox; pictures to upload by hand, Blender models in `art/blender/`, Sculta models in `art/sculta/`, generated ones in `art/nature/`
 - `tests/` -> not synced to Roblox; run with `lune run tests/run`
 - `aftman.toml` / `rokit.toml` -> CLI toolchain versions
 
