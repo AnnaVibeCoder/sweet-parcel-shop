@@ -31,7 +31,6 @@ local MARBLE = Color3.fromRGB(246, 238, 244)
 local WOOD = Color3.fromRGB(196, 142, 100)
 local WOOD_DARK = Color3.fromRGB(168, 116, 80)
 local GOLD = Color3.fromRGB(235, 190, 110)
-local GLOW = Color3.fromRGB(235, 200, 145) -- Neon looks brighter than its colour
 local INK = Color3.fromRGB(95, 55, 95)
 local LOCKED = Color3.fromRGB(205, 195, 203)
 
@@ -243,38 +242,6 @@ local function buildCase(kit: Shapes.Kit): { Row }
 	return buildBoard(board)
 end
 
--- Jars of beads on a shelf high up.
-local function buildJarShelf(kit: Shapes.Kit)
-	local shelf = CFrame.new(0, 10.6, -1.7)
-	kit.add("JarShelf", Vector3.new(9, 0.3, 1.5), shelf, WHITE)
-	kit.add("JarShelfEdge", Vector3.new(9.1, 0.14, 0.1), shelf * CFrame.new(0, 0, 0.78), PINK)
-	local strip = kit.add(
-		"JarShelfLight",
-		Vector3.new(8.4, 0.1, 0.14),
-		shelf * CFrame.new(0, -0.2, 0.5),
-		GLOW
-	)
-	strip.Material = Enum.Material.Neon
-	for _, x in { -3.6, 3.6 } do
-		local bracket = shelf * CFrame.new(x, -0.55, -0.2)
-		kit.add("Bracket", Vector3.new(0.2, 0.9, 1), bracket, GOLD)
-	end
-	for index = 1, 5 do
-		local sweet = Sweets.List[(index - 1) % #Sweets.List + 1]
-		local jar = shelf * CFrame.new((index - 3) * 1.7, 0.85, 0)
-		kit.disc(
-			"JarBeads",
-			1,
-			0.95,
-			jar * CFrame.new(0, -0.2, 0),
-			ItemModels.candyColor(sweet.key)
-		)
-		kit.disc("JarGlass", 1.15, 1.4, jar, Color3.fromRGB(235, 245, 255)).Transparency = 0.6
-		kit.disc("JarLid", 0.95, 0.26, jar * CFrame.new(0, 0.8, 0), PINK)
-		kit.ball("JarKnob", 0.3, jar * CFrame.new(0, 1, 0), WHITE)
-	end
-end
-
 -- origin is on the floor in the middle of the station; its back stands against a wall.
 function ScoopBuilder.build(model: Model, origin: CFrame): Station
 	local station = Parts.group("ScoopStation", "Model", model) :: Model
@@ -314,11 +281,6 @@ function ScoopBuilder.build(model: Model, origin: CFrame): Station
 	prompt.Parent = spot
 
 	return { click = click, prompt = prompt, origin = origin, beads = beads, rows = rows }
-end
-
--- The shelf of jars, on any wall. at is on the floor, 3 studs in front of it.
-function ScoopBuilder.buildJars(model: Model, at: CFrame)
-	buildJarShelf(Shapes.new(Parts.group("Jars", "Folder", model), at))
 end
 
 -- Fills the cup with the colours this player can scoop, and names them on the board.

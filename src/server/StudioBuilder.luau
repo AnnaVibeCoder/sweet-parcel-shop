@@ -95,7 +95,6 @@ local DESK = CFrame.new(-ROOM.halfWidth, 0, HouseBuilder.SideWindows.middles[3])
 local HELPER_SPOT = CFrame.new(ROOM.halfWidth, 0, 12.2) * TO_LEFT
 local HELPER_TABLE = 3.7 -- from the wall to its middle
 local HELPER_TREAT = 0.45 -- size of the treats on her tray
-local JARS = CFrame.new(24.2, 0, 3 - ROOM.halfDepth) -- on the back wall, beside the shelves
 -- Just outside the gate, between the path and the flower bed, from the middle of the floor. Its
 -- front looks at the door.
 local MAILBOX = CFrame.new(-8.2, 0, 43) * CFrame.Angles(0, math.rad(150), 0)
@@ -309,7 +308,6 @@ function StudioBuilder.build(
 	local tableAt = origin * TABLE
 	local computer = ComputerBuilder.build(model, origin * DESK)
 	local scoop = ScoopBuilder.build(model, origin * SCOOP)
-	ScoopBuilder.buildJars(model, origin * JARS)
 	local parcelClick, parcelPrompt, parcel, contents = buildParcel(model, tableAt)
 	InteriorBuilder.build(model, origin, stations, tableAt, house)
 	HouseBuilder.paint(house, StudioBuilder.houseColors(slot, {})) -- the decorations too
