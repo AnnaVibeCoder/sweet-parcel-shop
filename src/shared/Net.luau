@@ -1,6 +1,7 @@
 --!strict
 -- The only place remotes are named, created, looked up and type-checked.
 
+local Houses = require("./Config/Houses")
 local Types = require("./Types")
 
 export type RemoteName =
@@ -48,7 +49,7 @@ local REMOTE_NAMES: { RemoteName } = {
 local FOLDER_NAME = "Remotes"
 local MAX_TEXT_LENGTH = 64
 local MAX_CANDIES = 20
-local HOUSES = 4
+local HOUSES = #Houses
 local MAX_PRICE = 1_000_000
 
 local Net = {}

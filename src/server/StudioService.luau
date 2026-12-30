@@ -1,5 +1,5 @@
 --!strict
--- Four houses around the garden. Everyone spawns in the garden, picks a free house, and gets
+-- The houses around the garden. Everyone spawns in the garden, picks a free house, and gets
 -- their shop in it. The client finds houses by their Slot attribute, and whose they are by
 -- OwnerId.
 
@@ -22,7 +22,7 @@ local spawns: { SpawnLocation } = {}
 
 -- Turned so the front faces the garden.
 local function originOf(slot: number): CFrame
-	return CFrame.Angles(0, math.rad(90 * (slot - 1)), 0) * CFrame.new(0, 0, -DISTANCE)
+	return GardenBuilder.turnOf(slot) * CFrame.new(0, 0, -DISTANCE)
 end
 
 local function buildEmptyHouse(slot: number)

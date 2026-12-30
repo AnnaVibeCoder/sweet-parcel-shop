@@ -450,7 +450,7 @@ local function newKit(folder: Folder, origin: CFrame, house: HouseBuilder.House)
 		return part
 	end
 	function kit.roof<T>(part: T, shade: number?): T
-		table.insert(house.painted, { part = part :: any, isRoof = true, shade = shade or 1 })
+		table.insert(house.painted, { part = part :: any, color = "roof", shade = shade or 1 })
 		return part
 	end
 	function kit.model(name: string, at: CFrame, size: Vector3?, colors: { [string]: Color3 }?)

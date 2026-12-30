@@ -271,7 +271,11 @@ function StudioBuilder.houseColors(
 		return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 	end
 	local house = Houses[slot]
-	return { roof = color("Roof", house.roof), wall = color("Wall", house.wall) }
+	return {
+		roof = color("Roof", house.roof),
+		wall = color("Wall", house.wall),
+		door = Color3.fromRGB(house.door[1], house.door[2], house.door[3]),
+	}
 end
 
 function StudioBuilder.paintHouse(studio: Studio, equipped: { [string]: string })

@@ -12,8 +12,8 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Parts = require(script.Parent.Parts)
 
-export type Colors = { roof: Color3, wall: Color3 }
-type Painted = { part: BasePart, isRoof: boolean, shade: number }
+export type Colors = { roof: Color3, wall: Color3, door: Color3 }
+type Painted = { part: BasePart, color: "roof" | "wall" | "door", shade: number }
 export type House = { painted: { Painted } }
 
 local SCALE = 1.7
@@ -75,6 +75,7 @@ type Kit = {
 	round: (name: string, width: number, depth: number, at: CFrame, color: Color3) -> Part,
 	roof: <T>(part: T, shade: number?) -> T, -- marks it to be painted in the roof colour
 	wall: <T>(part: T, shade: number?) -> T,
+	door: <T>(part: T) -> T,
 }
 
 -- The pieces of a side wall around its windows: how long and high each is, and its middle.
@@ -165,15 +166,11 @@ local function buildFront(kit: Kit)
 		local pane = kit.add("DoorGlass", Vector3.new(2.6, 6.6, 0.12), door, GLASS)
 		pane.Transparency = 0.7
 		for _, x in { -1.55, 1.55 } do
-			kit.add("Door", Vector3.new(0.4, 8, 0.3), door * CFrame.new(x, 0, 0), WHITE)
+			kit.door(kit.add("Door", Vector3.new(0.4, 8, 0.3), door * CFrame.new(x, 0, 0), WHITE))
 		end
 		for _, y in { -3.6, -0.6, 3.75 } do
-			kit.add(
-				"Door",
-				Vector3.new(3.4, if y < -3 then 0.9 else 0.4, 0.3),
-				door * CFrame.new(0, y, 0),
-				WHITE
-			)
+			local size = Vector3.new(3.4, if y < -3 then 0.9 else 0.4, 0.3)
+			kit.door(kit.add("Door", size, door * CFrame.new(0, y, 0), WHITE))
 		end
 
 		for _, x in { DOOR / 2 + 1.35, outer - 0.6 } do
@@ -448,11 +445,15 @@ function HouseBuilder.build(
 		return part
 	end
 	function kit.roof<T>(part: T, shade: number?): T
-		table.insert(painted, { part = part :: any, isRoof = true, shade = shade or 1 })
+		table.insert(painted, { part = part :: any, color = "roof", shade = shade or 1 })
 		return part
 	end
 	function kit.wall<T>(part: T, shade: number?): T
-		table.insert(painted, { part = part :: any, isRoof = false, shade = shade or 1 })
+		table.insert(painted, { part = part :: any, color = "wall", shade = shade or 1 })
+		return part
+	end
+	function kit.door<T>(part: T): T
+		table.insert(painted, { part = part :: any, color = "door", shade = 1 })
 		return part
 	end
 
@@ -486,7 +487,7 @@ end
 
 function HouseBuilder.paint(house: House, colors: Colors)
 	for _, item in house.painted do
-		local color = if item.isRoof then colors.roof else colors.wall
+		local color = colors[item.color]
 		local function channel(value: number): number
 			return math.min(1, value * item.shade)
 		end

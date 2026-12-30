@@ -587,9 +587,9 @@ test("the server runs a whole order and refuses other players", function()
 	local studios = load("src/server/StudioService")
 
 	studios.start()
-	equal(#workspace:GetChildren(), 5) -- the garden and four empty houses
+	equal(#workspace:GetChildren(), 1 + #Houses) -- the garden and the empty houses
 	equal(studios.has(player), false)
-	equal(studios.choose(player, 5), nil)
+	equal(studios.choose(player, #Houses + 1), nil)
 	local studio = studios.choose(player, 2)
 	equal(studios.has(player), true)
 	equal(studios.choose(player, 3), nil) -- one house each
@@ -599,11 +599,11 @@ test("the server runs a whole order and refuses other players", function()
 	local function inShop(x: number, z: number): any
 		return studio.origin * roblox.CFrame.new(x, 3, z)
 	end
-	-- Spawns in the garden, 23 studs from the middle, too far away to work.
+	-- Spawns in the garden, 50 studs from the middle, too far away to work.
 	local inGarden = player.RespawnLocation.CFrame
-	equal(math.round(inGarden.Position.Magnitude), 23)
+	equal(math.round(inGarden.Position.Magnitude), 50)
 	-- Straight ahead of the spawn is the middle of the house.
-	local ahead = (inGarden * roblox.CFrame.new(0, 0, -58.5)).Position - studio.origin.Position
+	local ahead = (inGarden * roblox.CFrame.new(0, 0, -62)).Position - studio.origin.Position
 	equal(math.round(ahead.Magnitude), 0)
 	position = inShop(0, 7)
 	equal(profiles.load(player), true)
@@ -952,7 +952,7 @@ test("the server runs a whole order and refuses other players", function()
 	studios.removePlayer(player)
 	assert(studios.choose(guest, 2), "the free house was not given out")
 	studios.removePlayer(guest)
-	equal(#workspace:GetChildren(), 5)
+	equal(#workspace:GetChildren(), 1 + #Houses)
 	for _, child in workspace:GetChildren() do
 		equal(child:GetAttribute("OwnerId"), nil)
 		equal(child.Name == "Garden", child:GetAttribute("Slot") == nil)
@@ -1053,7 +1053,7 @@ test("the screens show orders and send the right requests", function()
 		realHouse,
 		roblox.CFrame.new(0, 0, -64),
 		"Strawberry Cottage",
-		{ roof = white, wall = white }
+		{ roof = white, wall = white, door = white }
 	)
 	local houseView = load("src/client/HouseView").new(parent, function(slot)
 		return slot ~= 2 or not taken2
@@ -1070,6 +1070,19 @@ test("the screens show orders and send the right requests", function()
 	houseView.refresh()
 	find("House2"):FindFirstChild("Choose").Activated:Fire()
 	equal(chosenHouse, 2)
+	-- Every house has its own card, inside a window that fits the screen it is made for.
+	local housePanel = find("HousePanel")
+	assert(housePanel.Size.Y.Offset <= 640, "the houses do not fit on the screen")
+	local spots = {}
+	for slot in Houses do
+		local card = find(`House{slot}`)
+		local at, size = card.Position, card.Size
+		assert(at.X.Offset + size.X.Offset <= housePanel.Size.X.Offset, "a house is cut off")
+		assert(at.Y.Offset + size.Y.Offset <= housePanel.Size.Y.Offset, "a house is cut off")
+		local spot = `{at.X.Offset} {at.Y.Offset}`
+		equal(spots[spot], nil)
+		spots[spot] = true
+	end
 	local picture = find("House1"):FindFirstChild("Picture")
 	assert(picture:FindFirstChild("Shell"), "the house is not in its picture")
 	assert(realHouse:FindFirstChild("Shell"), "the real house was moved")
@@ -1687,11 +1700,13 @@ test("the detailed roof and arches turn and change colour with the house", funct
 	local parent = roblox.Instance.new("Folder")
 	local red, blue = roblox.Color3.new(0.5, 0, 0), roblox.Color3.new(0, 0, 0.5)
 	local origin = roblox.CFrame.new(64, 0, 0) * roblox.CFrame.Angles(0, math.rad(-90), 0)
-	local house = builder.build(parent, origin, "Test", { roof = red, wall = blue })
+	local house = builder.build(parent, origin, "Test", { roof = red, wall = blue, door = blue })
 	local shell = parent:FindFirstChild("Shell")
 	equal(math.round(shell:FindFirstChild("TilesDark").Color.R * 1000), 485)
 	equal(shell:FindFirstChild("ArchWall").Color, blue)
-	builder.paint(house, { roof = blue, wall = red })
+	equal(shell:FindFirstChild("Door").Color, blue)
+	builder.paint(house, { roof = blue, wall = red, door = red })
+	equal(shell:FindFirstChild("Door").Color, red)
 	equal(shell:FindFirstChild("ArchWall").Color, red)
 	-- The front faces the garden, so the window frames are nearer to it than the house is.
 	assert(shell:FindFirstChild("Trim").CFrame.X < 45, "the frames are on the wrong side")
@@ -1724,8 +1739,8 @@ test("the garden's benches face the fountain, and trees stand on the lawn", func
 			assert(foot > -0.3 and foot < 0.4, `a tree stands at {foot}`)
 		end
 	end
-	equal(benches, 4)
-	equal(trees, 4)
+	equal(benches, #Houses)
+	equal(trees, 2 * #Houses)
 end)
 
 test("pets walk around the shop without going through the furniture", function()
@@ -1882,10 +1897,27 @@ test("the houses, their fences and the garden do not stand in each other", funct
 		)
 		return at.Position - reach, at.Position + reach
 	end
+	-- Seen from above, for parts turned any way: they are apart if some side separates them.
 	local function overlap(a: any, b: any): boolean
-		local aLow, aHigh = edges(a)
-		local bLow, bHigh = edges(b)
-		return aLow.X < bHigh.X and bLow.X < aHigh.X and aLow.Z < bHigh.Z and bLow.Z < aHigh.Z
+		local function reach(part: any, way: any): number
+			local at, size = part.CFrame, part.Size
+			return math.abs(at.RightVector:Dot(way)) * size.X / 2
+				+ math.abs(at.UpVector:Dot(way)) * size.Y / 2
+				+ math.abs(at.LookVector:Dot(way)) * size.Z / 2
+		end
+		local between = b.CFrame.Position - a.CFrame.Position
+		for _, part in { a, b } do
+			for _, axis in { part.CFrame.RightVector, part.CFrame.UpVector, part.CFrame.LookVector } do
+				local flat = roblox.Vector3.new(axis.X, 0, axis.Z)
+				if flat.Magnitude > 0.1 then
+					local way = flat.Unit
+					if math.abs(between:Dot(way)) >= reach(a, way) + reach(b, way) then
+						return false
+					end
+				end
+			end
+		end
+		return true
 	end
 	local houses, beds = {}, {}
 	for _, child in workspace:GetChildren() do
@@ -1899,8 +1931,8 @@ test("the houses, their fences and the garden do not stand in each other", funct
 			table.insert(houses, child)
 		end
 	end
-	equal(#houses, 4)
-	equal(#beds, 12 + 4 * 8) -- in the garden, and beside the houses
+	equal(#houses, 7)
+	equal(#beds, 7 * (4 + 4)) -- in the garden, and between the houses
 	-- The mailbox stands beside the path, clear of the flowers and the gate.
 	local distance = load("src/server/GardenBuilder").HOUSE_DISTANCE
 	local yard = roblox.Instance.new("Folder")
@@ -1949,7 +1981,8 @@ test("the camera stays on the player's side of the walls, and looks through the 
 	-- The door faces +Z, 64 studs from the middle. All places here are for a floor 53.2 studs wide,
 	-- and grow with the house.
 	local origin = roblox.CFrame.new(0, 0, -64)
-	local colors = { roof = roblox.Color3.new(), wall = roblox.Color3.new() }
+	local black = roblox.Color3.new()
+	local colors = { roof = black, wall = black, door = black }
 	load("src/server/HouseBuilder").build(workspace, origin, "Test", colors)
 	local floors = { workspace:FindFirstChild("Room"):FindFirstChild("Floor") }
 	local scale = floors[1].Size.X / 53.2
