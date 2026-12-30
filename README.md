@@ -22,7 +22,9 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
   The gear and its switches: `src/client/SettingsView.luau`. Arrows and the pink path: `src/client/StationHighlight.luau`
 - Boxes, paper, tape, room lights, roof and wall paint: `src/shared/Config/Styles.luau`
 - The packing screen: `src/client/PackView.luau` (paper, lid, tape, label and camera: `src/shared/ParcelModels.luau`)
-- Helpers, their pay and prices: `src/shared/Config/Helpers.luau` (time away: `GameConfig.luau`)
+- Helpers, their pay, prices and colours: `src/shared/Config/Helpers.luau` (time away: `GameConfig.luau`; where they work:
+  `HELPER_SPOTS` in `src/server/StudioBuilder.luau`; the girl: `art/blender/helpergirl.py`; her table:
+  `art/sculta/helper/helperdesk.sculta`; her hands: `src/shared/HelperModels.luau`)
 - Garden and houses: `src/server/GardenBuilder.luau`, `src/server/HouseBuilder.luau` (names and
   first colours: `src/shared/Config/Houses.luau`; size: `SCALE` in `HouseBuilder.luau`)
 - Decorations inside the shops: `src/server/InteriorBuilder.luau`

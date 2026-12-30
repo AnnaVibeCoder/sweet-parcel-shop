@@ -250,13 +250,14 @@ end)
 
 test("helpers and pets open after enough orders, and stay open", function()
 	local own = Profile.read(nil)
-	equal(Unlocks.ordersLeft("Helpers", own), 5)
+	equal(Unlocks.ordersLeft("Helpers", own), 15)
 	equal(Unlocks.ordersLeft("Pets", own), 10)
-	own.shipped = 4
-	equal(Unlocks.more(Unlocks.ordersLeft("Helpers", own)), "1 more order")
 	own.shipped = 5
-	equal(Unlocks.ordersLeft("Helpers", own), 0)
 	equal(Unlocks.more(Unlocks.ordersLeft("Pets", own)), "5 more orders")
+	own.shipped = 14
+	equal(Unlocks.more(Unlocks.ordersLeft("Helpers", own)), "1 more order")
+	own.shipped = 15
+	equal(Unlocks.ordersLeft("Helpers", own), 0)
 	own.shipped = 0
 	own.helpers.Ginger = true
 	own.petLook = "Cat:Vanilla:Button:Chatty:Calm"
@@ -802,14 +803,14 @@ test("the server runs a whole order and refuses other players", function()
 	profiles.get(player).levels = {}
 	profiles.get(player).styles.MintTissue = nil
 
-	-- Hiring puts a helper on the counter, who is paid once a minute.
+	-- Hiring brings a girl with her own table, who is paid once a minute.
 	local beforeHire = profiles.get(player).coins
 	local sign = studio.helperSign
-	equal(sign:FindFirstChild("Text").Text, "Hire a helper\nOpens after 4 more orders")
+	equal(sign:FindFirstChild("Text").Text, "Hire a helper\nOpens after 14 more orders")
 	profiles.get(player).coins += 1000
 	local ginger = { kind = "Helper", key = "Ginger", price = 150 }
 	equal(profiles.buy(player, ginger, 5000), false) -- only one order shipped
-	profiles.get(player).shipped = 5
+	profiles.get(player).shipped = 15
 	orders.refreshShop(player)
 	equal(sign.Enabled, true)
 	equal(sign:FindFirstChild("Text").Text, "Hire a helper!\nOpen Upgrades")
@@ -819,6 +820,9 @@ test("the server runs a whole order and refuses other players", function()
 	orders.refreshShop(player)
 	orders.refreshShop(player)
 	equal(#studio.helpers:GetChildren(), 1)
+	local girl = studio.helpers:FindFirstChild("Ginger"):FindFirstChild("Ginger")
+	assert(girl:FindFirstChild("GirlArmLeft") and girl:FindFirstChild("GirlArmRight"), "no arms")
+	equal(#studio.helperMark:GetChildren(), 0) -- her table stands there now
 	equal(sign.Enabled, false)
 	equal(profiles.payHelpers(player, 5059), 0)
 	local paid, wasAway = profiles.payHelpers(player, 5061)
@@ -839,6 +843,8 @@ test("the server runs a whole order and refuses other players", function()
 		return if model then model:GetAttribute("Look") else nil
 	end
 	pets.addPlayer(player, studio)
+	profiles.get(player).shipped = 5
+	pets.refresh(player)
 	equal(studio.petPrompt.ActionText, "Opens after 5 more orders")
 	studio.petPrompt.Triggered:Fire(player)
 	equal(petsOpened, 0)
@@ -1363,7 +1369,7 @@ test("the tutorial, the hints question, the gear and the upgrades work", functio
 	local upgrades = upgradeView.new(parent, function(request)
 		bought = request
 	end)
-	local own: any = { coins = 45, shipped = 4, levels = {}, helpers = {}, petLook = "" }
+	local own: any = { coins = 45, shipped = 14, levels = {}, helpers = {}, petLook = "" }
 	local function card(name: string, part: string): any
 		return find(`{name}Card`):FindFirstChild(part, true)
 	end
@@ -1383,7 +1389,7 @@ test("the tutorial, the hints question, the gear and the upgrades work", functio
 	equal(find("Pointer").Visible, false)
 
 	-- It points at the first helper, and then at the first Income.
-	own.shipped, own.coins = 5, 150
+	own.shipped, own.coins = 15, 150
 	upgrades.update(own)
 	equal(find("Words").Text, "Hire a helper!")
 	equal(find("UpgradePanel"):FindFirstChild("Dim").Visible, true)
@@ -1800,13 +1806,19 @@ test("the desk, the pet tower and the working corner stand apart, clear of the d
 			add("Furniture", part)
 		end
 	end
+	-- All three girls are at work.
+	local builder = load("src/server/StudioBuilder")
+	builder.showHelpers(studio, { Ginger = true, Mochi = true, Coco = true }, 0)
+	for _, place in studio.helpers:GetChildren() do
+		add("Worker", place:FindFirstChild("Blocker"))
+	end
 	add("Tower", studio.model:FindFirstChild("Perch"):FindFirstChild("Blocker"))
-	assert(#places >= 13, "something is missing")
+	assert(#places >= 16, "something is missing")
 	local isLeft = { Desk = true, Tower = true }
 	for index, place in places do
 		local low, high = place.low, place.high
 		assert(low.X > 9 or high.X < -9, `{place.name} stands in the way of the door`)
-		if place.name ~= "Furniture" then
+		if place.name ~= "Furniture" and place.name ~= "Worker" then
 			equal(high.X < 0, isLeft[place.name] == true)
 			assert(low.Z > -6, `{place.name} is too far from the door`)
 		end
@@ -2031,6 +2043,33 @@ test("no script reaches into another top folder by path", function()
 end)
 
 -- Rojo silently ignores some properties, so check the place it really builds.
+test("helpers keep their shoulders while their hands are busy", function()
+	local load = FakeRoblox.newLoader({})
+	local models = load("src/shared/HelperModels")
+	local parent = roblox.Instance.new("Folder")
+	local feet = roblox.CFrame.new(5, 0, -3) * roblox.CFrame.Angles(0, 1, 0)
+	local girl = models.build(Helpers.List[2], feet, parent)
+	local function piece(name: string, color: string): any
+		return girl:FindFirstChild(name):FindFirstChild(color)
+	end
+	equal(piece("Girl", "hair").Color, roblox.Color3.fromRGB(240, 200, 130))
+	equal(piece("GirlArmLeft", "knit").Color, piece("Girl", "knit").Color)
+	local moved = 0
+	for tick = 1, 200 do
+		for name, at in models.arms(feet, tick / 10) do
+			local side = if name == "GirlArmLeft" then -1 else 1
+			local shoulder = roblox.Vector3.new(0.66 * side, 3.12, 0)
+			local gap = (at:PointToWorldSpace(shoulder) - feet:PointToWorldSpace(shoulder)).Magnitude
+			assert(gap < 0.001, "an arm comes off")
+			local hand = roblox.Vector3.new(0.45 * side, 2.86, 1.24)
+			local way = at:PointToWorldSpace(hand) - feet:PointToWorldSpace(hand)
+			assert(way.Y > -0.01 and way.Magnitude < 1.6, `a hand goes into the table: {way}`)
+			moved = math.max(moved, way.Magnitude)
+		end
+	end
+	assert(moved > 0.6, "the hands stay hidden behind the parcel")
+end)
+
 test("the main script only calls what its windows offer", function()
 	local main = fs.readFile("src/client/init.client.luau")
 	local checked = 0

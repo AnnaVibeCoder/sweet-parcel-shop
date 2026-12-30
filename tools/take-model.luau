@@ -80,6 +80,12 @@ local RECIPES: { [string]: Recipe } = {
 		centres = "art/blender/pettower-centres.json",
 		isGrouped = true,
 	},
+	helpergirl = {
+		file = "assets/Shop.rbxm", -- added to the shop's own models
+		scale = 1,
+		centres = "art/blender/helpergirl-centres.json",
+		isGrouped = true,
+	},
 	garden = {
 		file = "assets/Garden.rbxm",
 		scale = 1,

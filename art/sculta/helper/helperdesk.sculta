@@ -1,0 +1,34 @@
+# The table a helper works at: 5.8 studs wide, 2.4 deep, its top 2.6 high. The front faces -y; she
+# stands behind it. art/blender/helpergirl.py puts it in one file with her.
+def soft(w, d, r) = rect2d(w, d, r=r, segs=6)
+top = extrude2d(soft(5.8, 2.5, 0.3), 2.3, 2.6) | bevel(all, 0.06, segs=2) | smooth(40) | mat("white", color=(1.0, 0.98, 0.97), roughness=0.6)
+_leg = revolve([(0, 0), (0.2, 0), (0.22, 0.08), (0.14, 0.2), (0.17, 1.3), (0.24, 1.5), (0.17, 1.66), (0.22, 2.32), (0, 2.32)], segs=22)
+legs = union([_leg | move(2.5 * sx, 0.92 * sy, 0) for sx in [-1, 1] for sy in [-1, 1]]) | smooth(40) | mat("white", color=(1.0, 0.98, 0.97), roughness=0.6)
+# Two drawers under the top, with gold hearts for knobs.
+rail = box(5.0, 1.9, 0.62, at=(0, 0, 2.02)) | bevel(vertical, 0.08, segs=2) | mat("pink", color=(0.98, 0.65, 0.75), roughness=0.6)
+_front = extrude2d(rect2d(2.1, 0.42, r=0.1, segs=4), 0, 0.1, plane="xz")
+drawers = union([_front | move(1.2 * s, -0.94, 1.93) for s in [-1, 1]]) | mat("white", color=(1.0, 0.98, 0.97), roughness=0.6)
+def heart2d(s, segs=24) = [(s * sin(2 * pi * i / segs) ** 3, s * (13 * cos(2 * pi * i / segs) - 5 * cos(4 * pi * i / segs) - 2 * cos(6 * pi * i / segs) - cos(8 * pi * i / segs)) / 16) for i in range(segs)]
+knobs = union([extrude2d(heart2d(0.13), 0, 0.12, plane="xz") | move(1.2 * s, -1.06, 1.93) for s in [-1, 1]]) | mat("gold", color=(0.94, 0.77, 0.47), roughness=0.3)
+# Icing along the front edge.
+_drips = [cyl(0.2, 0.1, segs=18, axis=y) | move(-2.4 + 0.4 * i, -1.24, 2.36 - 0.06 * (i % 2)) for i in range(13)]
+icing = union([box(5.2, 0.1, 0.16, at=(0, -1.24, 2.38))] + _drips) | mat("pink", color=(0.98, 0.65, 0.75), roughness=0.6)
+# The mat and the open parcel with crumpled tissue.
+mat_ = extrude2d(soft(2.9, 1.9, 0.18), 2.6, 2.65) | mat("mint", color=(0.75, 0.91, 0.84), roughness=0.8)
+_box = box(1.5, 1.1, 0.62, z0=0) | shell(0.07, open_top=true)
+parcel = _box | move(0, -0.15, 2.66) | mat("kraft", color=(0.84, 0.69, 0.52), roughness=0.9)
+_flap = box(1.42, 0.5, 0.05)
+flaps = union([_flap | rot(-38, 0, 0) | move(0, -0.88, 3.12), box(0.45, 1.0, 0.05) | rot(0, 38, 0) | move(0.92, -0.15, 3.13), box(0.45, 1.0, 0.05) | rot(0, -38, 0) | move(-0.92, -0.15, 3.13)]) | mat("kraft", color=(0.84, 0.69, 0.52), roughness=0.9)
+tissue = union([sphere(0.27, segs=14, rings=9) | scale(1, 0.85, 0.7) | move(-0.44 + 0.44 * i, -0.36 + 0.42 * j, 3.16 + 0.05 * ((i + j) % 2)) for i in range(3) for j in range(2)]) | smooth(80) | mat("pink", color=(0.98, 0.65, 0.75), roughness=0.6)
+# Finished parcels with a ribbon.
+gift_low = box(1.1, 1.0, 0.72, at=(-2.05, 0.1, 2.97)) | bevel(all, 0.05, segs=2) | mat("mint", color=(0.75, 0.91, 0.84), roughness=0.8)
+gift_high = box(0.8, 0.75, 0.5, at=(-2.0, 0.1, 3.58)) | bevel(all, 0.05, segs=2) | mat("kraft", color=(0.84, 0.69, 0.52), roughness=0.9)
+_loop = torus(R=0.13, r=0.05, segs=18, rings=10) | rot(90, 0, 0) | scale(1.2, 1, 0.9)
+ribbon = union([box(0.14, 1.03, 0.75, at=(-2.05, 0.1, 2.97)), box(0.14, 0.78, 0.53, at=(-2.0, 0.1, 3.58)), _loop | rot(0, 25, 0) | move(-2.16, 0.1, 3.93), _loop | rot(0, -25, 0) | move(-1.84, 0.1, 3.93), sphere(0.08, segs=12, rings=8) | move(-2.0, 0.1, 3.87)]) | mat("gold", color=(0.94, 0.77, 0.47), roughness=0.3)
+# Ribbon spools on a rail, and a roll of tape.
+spool_pink = cyl(0.27, 0.4, segs=24, axis=x) | move(1.72, 0.55, 3.1) | mat("pink", color=(0.98, 0.65, 0.75), roughness=0.6)
+spool_mint = cyl(0.27, 0.4, segs=24, axis=x) | move(2.24, 0.55, 3.1) | mat("mint", color=(0.75, 0.91, 0.84), roughness=0.8)
+_end = cyl(0.33, 0.06, segs=24, axis=x)
+_stand = box(0.08, 0.3, 0.55)
+holder = union([_end | move(x, 0.55, 3.1) for x in [1.5, 1.98, 2.46]] + [_stand | move(x, 0.55, 2.86) for x in [1.5, 2.46]]) | mat("white", color=(1.0, 0.98, 0.97), roughness=0.6)
+tape = pipe(0.3, 0.17, 0.2) | move(2.05, -0.5, 2.7) | smooth(40) | mat("gold", color=(0.94, 0.77, 0.47), roughness=0.3)

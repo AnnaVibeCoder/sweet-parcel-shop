@@ -39,6 +39,12 @@ BED = (-0.6, 9.2, -1)
 CAT, DOG = (-2.05, 10.35, 0.75), (0.85, 10.35, 0.7)
 HEAD = (1.32, 1.16, 0.62)  # half the width, height and depth of both heads
 
+# What the pictures show: from where, looking at what, the lens and the size.
+VIEWS = {
+    "pettower": ((-6, 8.5, 21), (0, 5.8, 0), 40, (760, 900)),
+    "pettower-close": ((1.5, 10.5, 8), (-0.6, 9.9, 0), 40, (900, 600)),
+}
+
 # Blender has Z up and looks along +Y.
 TO_BLENDER = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 pieces = {name: [] for name in COLORS}  # finished objects by colour
@@ -327,7 +333,7 @@ def toys():
     egg(ball_at, (0.5, 0.5, 0.5), color="blush", detail=16)
 
 
-def finish():
+def finish(prefix="PetTower_"):
     """One light mesh for every colour."""
     made = {}
     for name, (rgb, limit) in COLORS.items():
@@ -337,7 +343,7 @@ def finish():
         bend(whole, "TRIANGULATE")
         whole.data.transform(whole.matrix_world)
         whole.matrix_world = Matrix()
-        whole.name = whole.data.name = f"PetTower_{name}"
+        whole.name = whole.data.name = f"{prefix}{name}"
         for polygon in whole.data.polygons:
             polygon.use_smooth = True
         made[name] = whole
@@ -352,7 +358,7 @@ def finish():
     return made
 
 
-def export(folder, made):
+def export(folder, made, file="pettower"):
     centres, total = {}, 0
     back = TO_BLENDER.inverted()
     for name, whole in made.items():
@@ -373,15 +379,12 @@ def export(folder, made):
     for whole in made.values():
         whole.select_set(True)
     bpy.ops.export_scene.gltf(
-        filepath=str(folder / "pettower.glb"), export_format="GLB", use_selection=True, export_yup=True
+        filepath=str(folder / f"{file}.glb"), export_format="GLB", use_selection=True, export_yup=True
     )
-    (folder / "pettower-centres.json").write_text(json.dumps(centres, indent=1) + "\n")
-    # How high a pet sits: the top of the lower cloud under it.
-    hit, place, _, _ = made["cloud"].ray_cast(TO_BLENDER @ Vector((-1.3, 5, 1.1)), Vector((0, 0, -1)))
-    print(f"SEAT: {place.z if hit else None}")
+    (folder / f"{file}-centres.json").write_text(json.dumps(centres, indent=1) + "\n")
 
 
-def pictures(folder):
+def pictures(folder, views):
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.samples, scene.cycles.use_denoising = 40, True
@@ -402,10 +405,6 @@ def pictures(folder):
         item.rotation_euler = way.to_track_quat("-Z", "Y").to_euler()
 
     aim(holder, (-7, 15, 11), (0, 5, 0))
-    views = {
-        "pettower": ((-6, 8.5, 21), (0, 5.8, 0), 40, (760, 900)),
-        "pettower-close": ((1.5, 10.5, 8), (-0.6, 9.9, 0), 40, (900, 600)),
-    }
     for name, (eye, look, lens, size) in views.items():
         camera = bpy.data.cameras.new(name)
         camera.lens = lens
@@ -427,9 +426,14 @@ def main():
     face(CAT, 5, cat)
     face(DOG, -5, dog)
     toys()
-    export(folder, finish())
+    made = finish()
+    export(folder, made)
+    # How high a pet sits: the top of the lower cloud under it.
+    hit, place, _, _ = made["cloud"].ray_cast(TO_BLENDER @ Vector((-1.3, 5, 1.1)), Vector((0, 0, -1)))
+    print(f"SEAT: {place.z if hit else None}")
     if "pictures" in options:
-        pictures(folder)
+        pictures(folder, VIEWS)
 
 
-main()
+if __name__ == "__main__":  # helpergirl.py uses the tools in here too
+    main()
