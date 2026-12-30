@@ -1,8 +1,8 @@
 --!strict
--- Grows the blossom tree and the grass of the garden: a trunk that divides into branches with
+-- Grows the blossom tree, the grass and the stone paths of the garden: a trunk that divides into branches with
 -- clouds of single blossoms at their ends, tufts of bent blades, and fallen petals. Run it with
 --   lune run tools/grow-garden
--- It writes art/nature/nature.glb. tools/take-model.luau says how to get that into the game.
+-- It writes nature.glb and stones.glb in art/nature. tools/take-model.luau says how to get that into the game.
 -- One unit is one stud, Y is up, and everything stands on 0, 0, 0.
 
 local roblox = require("@lune/roblox")
@@ -23,6 +23,8 @@ local COLORS: { [string]: { number } } = {
 	grass = { 122, 188, 106 },
 	grass_light = { 160, 214, 128 },
 	petals = { 255, 205, 224 },
+	rock = { 250, 236, 224 },
+	rock_light = { 255, 250, 242 },
 }
 
 local meshes: { [string]: Glb.Mesh } = {}
@@ -272,7 +274,29 @@ local function growTree(name: string)
 	cloud(name, crown + UP * 0.9, 2.1)
 end
 
--- Bent blades in tufts, all over a round patch.
+-- A few bent blades. number decides which of them are light.
+local function growTuft(name: string, middle: any, number: number, tall: number)
+	for blade = 1, 6 do
+		local mesh = open(`{name}_{if (blade + number) % 3 == 0 then "grass_light" else "grass"}`)
+		local around = (blade + random(-0.3, 0.3)) / 6 * FULL
+		local lean = Vector3.new(math.cos(around), 0, math.sin(around))
+		local side = Vector3.new(-lean.Z, 0, lean.X)
+		local height, wide = tall * random(0.7, 1.15), random(0.05, 0.075)
+		local foot = middle + lean * random(0.03, 0.14) - UP * 0.05
+		local bend = foot + lean * height * 0.14 + UP * height * 0.6
+		local shade = UP + lean * 0.3
+		local a = add(mesh, foot - side * wide, shade)
+		local b = add(mesh, foot + side * wide, shade)
+		local c = add(mesh, bend - side * wide * 0.75, shade)
+		local d = add(mesh, bend + side * wide * 0.75, shade)
+		local e = add(mesh, foot + lean * height * 0.5 + UP * height, shade)
+		triangle(mesh, a, b, d, lean)
+		triangle(mesh, a, d, c, lean)
+		triangle(mesh, c, d, e, lean)
+	end
+end
+
+-- Tufts all over a round patch.
 local function growGrass(name: string, tufts: number, radius: number)
 	for tuft = 1, tufts do
 		local angle, out = tuft * 2.39996, math.sqrt((tuft - 0.5) / tufts) * radius
@@ -281,26 +305,92 @@ local function growGrass(name: string, tufts: number, radius: number)
 			0,
 			math.sin(angle) * out + random(-0.3, 0.3)
 		)
-		local tall = random(0.4, 0.85)
-		for blade = 1, 6 do
-			local mesh = open(`{name}_{if (blade + tuft) % 3 == 0 then "grass_light" else "grass"}`)
-			local around = (blade + random(-0.3, 0.3)) / 6 * FULL
-			local lean = Vector3.new(math.cos(around), 0, math.sin(around))
-			local side = Vector3.new(-lean.Z, 0, lean.X)
-			local height, wide = tall * random(0.7, 1.15), random(0.05, 0.075)
-			local foot = middle + lean * random(0.03, 0.14) - UP * 0.05
-			local bend = foot + lean * height * 0.14 + UP * height * 0.6
-			local shade = UP + lean * 0.3
-			local a = add(mesh, foot - side * wide, shade)
-			local b = add(mesh, foot + side * wide, shade)
-			local c = add(mesh, bend - side * wide * 0.75, shade)
-			local d = add(mesh, bend + side * wide * 0.75, shade)
-			local e = add(mesh, foot + lean * height * 0.5 + UP * height, shade)
-			triangle(mesh, a, b, d, lean)
-			triangle(mesh, a, d, c, lean)
-			triangle(mesh, c, d, e, lean)
+		growTuft(name, middle, tuft, random(0.4, 0.85))
+	end
+end
+
+type Stone = { x: number, z: number, radius: number }
+
+-- A flat stone with an uneven outline and a soft edge.
+local function layStone(mesh: Glb.Mesh, stone: Stone)
+	local corners = 16
+	local high = random(0.13, 0.19)
+	local wave, phase, phase2 = random(0.04, 0.08), random(0, FULL), random(0, FULL)
+	local tilt = Vector3.new(random(-0.012, 0.012), 1, random(-0.012, 0.012)).Unit
+	local middle = Vector3.new(stone.x, high, stone.z)
+	local center = add(mesh, middle, tilt)
+	local rings: { { number } } = { {}, {}, {} }
+	for corner = 1, corners do
+		local angle = corner / corners * FULL
+		local reach = stone.radius
+			* (
+				0.9
+				+ wave * math.sin(angle * 2 + phase)
+				+ 0.035 * math.sin(angle * 3 + phase2)
+				+ random(-0.02, 0.02)
+			)
+		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local function put(ring: number, inward: number, down: number, normal: any)
+			local spot = middle + out * (reach - inward)
+			local slope = (tilt.X * (spot.X - middle.X) + tilt.Z * (spot.Z - middle.Z)) * -1
+			table.insert(rings[ring], add(mesh, spot + UP * (slope - down), normal))
+		end
+		put(1, 0.2, 0, UP * 1.6 + out * 0.4)
+		put(2, 0.03, 0.06, UP * 0.7 + out)
+		put(3, 0, 0.3, out)
+	end
+	for corner = 1, corners do
+		local after = corner % corners + 1
+		triangle(mesh, center, rings[1][corner], rings[1][after], UP)
+		for ring = 1, 2 do
+			local a, b = rings[ring][corner], rings[ring][after]
+			local c, d = rings[ring + 1][after], rings[ring + 1][corner]
+			local out = mesh.normals[d + 1] + UP * 0.2
+			triangle(mesh, a, b, c, out)
+			triangle(mesh, a, c, d, out)
 		end
 	end
+end
+
+-- Lays stones of many sizes wherever they fit, the big ones first, and grass between them.
+-- place picks a random spot; fits says whether a round thing there stays inside.
+local function layStones(
+	name: string,
+	place: () -> (number, number),
+	fits: (x: number, z: number, radius: number) -> boolean,
+	tries: number,
+	tufts: number
+)
+	local stones: { Stone } = {}
+	local function isFree(x: number, z: number, radius: number, gap: number): boolean
+		for _, other in stones do
+			if math.sqrt((x - other.x) ^ 2 + (z - other.z) ^ 2) < radius + other.radius + gap then
+				return false
+			end
+		end
+		return fits(x, z, radius)
+	end
+	for _, radius in { 2.2, 1.9, 1.6, 1.3, 1, 0.7, 0.45 } do
+		for _ = 1, tries do
+			local x, z = place()
+			local size = radius * random(0.94, 1.06)
+			if isFree(x, z, size, if radius < 1 then 0.12 else 0.22) then
+				table.insert(stones, { x = x, z = z, radius = size })
+			end
+		end
+	end
+	for index, stone in stones do
+		layStone(open(`{name}_{if index % 3 == 0 then "rock_light" else "rock"}`), stone)
+	end
+	local grown = 0
+	for _ = 1, tufts * 60 do
+		local x, z = place()
+		if grown < tufts and isFree(x, z, 0.12, -0.05) then
+			grown += 1
+			growTuft(name, Vector3.new(x, 0, z), grown, random(0.28, 0.5))
+		end
+	end
+	print(name, #stones, "stones", grown, "tufts")
 end
 
 -- Petals that lie on the grass around a tree.
@@ -318,18 +408,44 @@ end
 growTree("Tree")
 growGrass("Grass", 14, 2.4)
 dropPetals("FallenPetals", 90, 5.6, 9.5)
-local MODELS = {
-	{ name = "Tree", at = { 0, 0, 0 } },
-	{ name = "Grass", at = { 16, 0, 0 } },
-	{ name = "FallenPetals", at = { 0, 0, 24 } },
-}
-for name, mesh in meshes do
-	for _, model in MODELS do
-		if string.find(name, `^{model.name}_`) then
-			for index, point in mesh.points do
-				mesh.points[index] = point + Vector3.new(model.at[1], model.at[2], model.at[3])
+-- Moves every model to its place in the file and writes it. Then starts again with nothing.
+local function save(path: string, models: { Glb.Model })
+	for name, mesh in meshes do
+		for _, model in models do
+			if string.find(name, `^{model.name}_`) then
+				for index, point in mesh.points do
+					mesh.points[index] = point + Vector3.new(model.at[1], model.at[2], model.at[3])
+				end
 			end
 		end
 	end
+	Glb.write(path, meshes, models)
+	meshes = {}
 end
-Glb.write("art/nature/nature", meshes, MODELS)
+save("art/nature/nature", {
+	{ name = "Tree", at = { 0, 0, 0 } },
+	{ name = "Grass", at = { 16, 0, 0 } },
+	{ name = "FallenPetals", at = { 0, 0, 24 } },
+})
+
+-- The paths, in a file of their own, so that new stones need no new import of the trees. One
+-- piece of a path is PATH_LONG studs long; the ring lies around the fountain.
+local PATH_WIDE, PATH_LONG = 9.6, 13.08
+local RING_FROM, RING_TO = 7.6, 21.9
+layStones("StonePath", function()
+	return random(-PATH_WIDE / 2, PATH_WIDE / 2), random(-PATH_LONG / 2, PATH_LONG / 2)
+end, function(x, z, radius)
+	local isInside = math.abs(z) + radius < PATH_LONG / 2 - 0.06
+	return isInside and math.abs(x) + radius < PATH_WIDE / 2
+end, 500, 16)
+layStones("StoneRing", function()
+	local angle, out = random(0, FULL), math.sqrt(random(RING_FROM ^ 2, RING_TO ^ 2))
+	return math.cos(angle) * out, math.sin(angle) * out
+end, function(x, z, radius)
+	local out = math.sqrt(x * x + z * z)
+	return out - radius > RING_FROM and out + radius < RING_TO
+end, 3000, 90)
+save("art/nature/stones", {
+	{ name = "StonePath", at = { 0, 0, 0 } },
+	{ name = "StoneRing", at = { 40, 0, 0 } },
+})

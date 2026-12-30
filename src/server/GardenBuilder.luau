@@ -13,9 +13,9 @@ local Parts = require(script.Parent.Parts)
 
 -- From the middle to each shop floor. Wide enough that eight houses do not touch.
 local LAWN = 100.5
-local PATH_WIDTH = 11
-local ROUND_PATH = 44 -- width
-local ROUND_BLOCKS = 16 -- turned blocks that make the round path; Roblox's discs show corners
+-- The stone paths, as long and wide as tools/grow-garden makes them.
+local PATH_WIDTH, PATH_PIECE = 9.6, 13.08
+local RING = 22 -- from the middle to where the stones around the fountain end
 local FOUNTAIN_SCALE, TREE_SCALE = 1.35, 1.25 -- how much bigger than their models
 local CORNER_TREES = { 56, 80 } -- between two paths, from the middle
 local BED_SIDE, BED_DISTANCE = 13, 70 -- the flower beds: from the path, and from the middle
@@ -99,20 +99,24 @@ local function buildLawn(garden: Instance)
 	end
 end
 
--- All paths have one height and colour, so no edge shows where they cross.
+-- Stepping stones: a ring around the fountain, and from there a path to every house.
 local function buildPaths(garden: Instance)
-	local function path(name: string, width: number, length: number, at: CFrame)
-		local part = Parts.block(garden, name, Vector3.new(width, 0.1, length), at, STONE)
-		part.CanCollide = false
-		part.CastShadow = false
+	local function lay(name: string, at: CFrame)
+		local stones = copyModel(garden, name, at, false)
+		for _, item in stones:GetChildren() do
+			if string.find(item.Name, "^rock") then
+				(item :: MeshPart).Material = Enum.Material.Slate
+			end
+		end
 	end
+	lay("StoneRing", CFrame.new())
 	for slot in Houses do
-		path("Path", PATH_WIDTH, LAWN, GardenBuilder.turnOf(slot) * CFrame.new(0, 0.05, -LAWN / 2))
-	end
-	local width = ROUND_PATH * math.tan(math.pi / ROUND_BLOCKS / 2)
-	for index = 1, ROUND_BLOCKS do
-		local turn = CFrame.Angles(0, math.pi * index / ROUND_BLOCKS, 0)
-		path("RoundPath", width, ROUND_PATH, turn * CFrame.new(0, 0.05, 0))
+		for piece = 1, math.round((LAWN - RING) / PATH_PIECE) do
+			local at = CFrame.new(0, 0, -RING - (piece - 0.5) * PATH_PIECE)
+			-- Every other piece is turned around, so that nobody sees them repeat.
+			local turned = CFrame.Angles(0, (piece + slot) % 2 * math.pi, 0)
+			lay("StonePath", GardenBuilder.turnOf(slot) * at * turned)
+		end
 	end
 end
 

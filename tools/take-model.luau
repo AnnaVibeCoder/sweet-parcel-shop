@@ -94,6 +94,13 @@ local RECIPES: { [string]: Recipe } = {
 		isGrouped = true,
 		isThin = true,
 	},
+	stones = { -- the paths, made by tools/grow-garden
+		file = "assets/Garden.rbxm", -- added to the garden's other models
+		scale = 1,
+		centres = "art/nature/stones-centres.json",
+		isGrouped = true,
+		isThin = true, -- the grass between them
+	},
 	garden = {
 		file = "assets/Garden.rbxm",
 		scale = 1,
