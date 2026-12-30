@@ -139,7 +139,7 @@ end)
 local function payHelpers(player: Player)
 	local coins, wasAway = ProfileService.payHelpers(player, Workspace:GetServerTimeNow())
 	if coins > 0 and wasAway then
-		OrderService.notify(player, "Shipped", "Welcome back! Helpers earned", coins)
+		OrderService.notify(player, "Shipped", "Welcome back! Your helper earned", coins)
 	end
 end
 

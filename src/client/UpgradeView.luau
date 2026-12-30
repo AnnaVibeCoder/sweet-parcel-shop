@@ -91,7 +91,7 @@ local function upgradeCard(key: Upgrades.Key, change: string, verb: string, leve
 	}
 end
 
--- Helpers are hired one after another, from the first in the list to the last.
+-- There is one helper. She is hired with the first level in the list, and gets better with the rest.
 local function helperCard(own: Types.ProfileView): Card
 	local nextHelper: Helpers.Helper? = nil
 	for _, helper in Helpers.List do
@@ -105,21 +105,22 @@ local function helperCard(own: Types.ProfileView): Card
 	local left = Unlocks.ordersLeft("Helpers", own)
 	local isCapped = Upgrades.mustExpandToHire(hired, own.levels)
 	local price = if nextHelper and left == 0 and not isCapped then nextHelper.price else nil
-	local shown = nextHelper or Helpers.List[#Helpers.List]
 	return {
 		name = "Helper",
 		change = if nextHelper
 			then `{now} {ARROW} {now + nextHelper.perMinute * pay} coins / min`
 			else `{now} coins / min`,
 		level = hired + 1,
-		picture = { key = shown.key, color = shown.color },
-		verb = "Hire",
+		picture = { key = "Helper" },
+		verb = if hired == 0 then "Hire" else "Upgrade",
 		price = price,
 		note = if left > 0
 			then Unlocks.more(left)
 			elseif nextHelper then "Expand first"
-			else "All hired",
-		request = if price then { kind = "Helper", key = shown.key, price = price } else nil,
+			else "Maxed",
+		request = if nextHelper and price
+			then { kind = "Helper", key = nextHelper.key, price = price }
+			else nil,
 	}
 end
 

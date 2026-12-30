@@ -3,8 +3,7 @@
     blender -b --factory-startup -P art/blender/helpergirl.py -- OUTPUT_FOLDER PATH_TO_SCULTA [pictures]
 It writes helpergirl.glb and helpergirl-centres.json for tools/take-model.luau. The arms are models
 of their own, so that they can move; HelperModels.luau knows where the shoulders are. The table
-comes from art/sculta/helper/helperdesk.sculta. The colours
-of the hair, the sweater and the bows are changed there for every girl.
+comes from art/sculta/helper/helperdesk.sculta.
 Measured like in the game: studs, Y up, the front faces +Z, the floor is at 0.
 """
 

@@ -210,7 +210,6 @@ test("configs are complete and orders fit on screen", function()
 		assert(not seen[item.key], `{item.key} is listed twice`)
 		seen[item.key] = true
 	end
-	equal(#Helpers.List, 3) -- StudioBuilder has 3 spots
 end)
 
 test("saves survive missing and broken data", function()
@@ -820,7 +819,7 @@ test("the server runs a whole order and refuses other players", function()
 	orders.refreshShop(player)
 	orders.refreshShop(player)
 	equal(#studio.helpers:GetChildren(), 1)
-	local girl = studio.helpers:FindFirstChild("Ginger"):FindFirstChild("Ginger")
+	local girl = studio.helpers:FindFirstChild("Helper"):FindFirstChild("Helper")
 	assert(girl:FindFirstChild("GirlArmLeft") and girl:FindFirstChild("GirlArmRight"), "no arms")
 	equal(#studio.helperMark:GetChildren(), 0) -- her table stands there now
 	equal(sign.Enabled, false)
@@ -1432,7 +1431,7 @@ test("the tutorial, the hints question, the gear and the upgrades work", functio
 	upgrades.update(own)
 	equal(card("Studio", "Buy").Text, "Maxed")
 	equal(card("Hands", "Change").Text, "6 treats in hand")
-	equal(card("Helper", "Buy").Text, "All hired")
+	equal(card("Helper", "Buy").Text, "Maxed")
 end)
 
 test("packing goes from paper to tape to label, and sells locked papers", function()
@@ -1806,14 +1805,14 @@ test("the desk, the pet tower and the working corner stand apart, clear of the d
 			add("Furniture", part)
 		end
 	end
-	-- All three girls are at work.
+	-- However many levels she has, there is one helper with one table.
 	local builder = load("src/server/StudioBuilder")
-	builder.showHelpers(studio, { Ginger = true, Mochi = true, Coco = true }, 0)
-	for _, place in studio.helpers:GetChildren() do
-		add("Worker", place:FindFirstChild("Blocker"))
-	end
+	builder.showHelper(studio, { Ginger = true, Mochi = true, Coco = true }, 0)
+	builder.showHelper(studio, { Ginger = true, Mochi = true, Coco = true }, 0)
+	equal(#studio.helpers:GetChildren(), 1)
+	add("Worker", studio.helpers:FindFirstChild("Helper"):FindFirstChild("Blocker"))
 	add("Tower", studio.model:FindFirstChild("Perch"):FindFirstChild("Blocker"))
-	assert(#places >= 16, "something is missing")
+	assert(#places >= 14, "something is missing")
 	local isLeft = { Desk = true, Tower = true }
 	for index, place in places do
 		local low, high = place.low, place.high
@@ -2043,31 +2042,82 @@ test("no script reaches into another top folder by path", function()
 end)
 
 -- Rojo silently ignores some properties, so check the place it really builds.
-test("helpers keep their shoulders while their hands are busy", function()
-	local load = FakeRoblox.newLoader({})
-	local models = load("src/shared/HelperModels")
+test("the helper fetches treats, packs them, and never walks through anything", function()
+	local load = FakeRoblox.newLoader({ Workspace = roblox.Instance.new("Folder") })
 	local parent = roblox.Instance.new("Folder")
-	local feet = roblox.CFrame.new(5, 0, -3) * roblox.CFrame.Angles(0, 1, 0)
-	local girl = models.build(Helpers.List[2], feet, parent)
-	local function piece(name: string, color: string): any
-		return girl:FindFirstChild(name):FindFirstChild(color)
+	local builder = load("src/server/StudioBuilder")
+	local origin = roblox.CFrame.new(9, 0, 4) * roblox.CFrame.Angles(0, 1, 0)
+	local studio = builder.build(origin, 1, "Test", parent)
+	builder.showHelper(studio, { Ginger = true }, 0)
+	local path = load("src/shared/HelperPath")
+	local place = studio.helpers:FindFirstChild("Helper")
+	local girl = place:FindFirstChild("Helper")
+	local start = path.at(path.ROUND - 1)
+	equal(start.task, "Pack")
+	assert(
+		((origin * start.place).Position - girl.WorldPivot.Position).Magnitude < 0.01,
+		"not home"
+	)
+	assert((origin * start.place).LookVector:Dot(girl.WorldPivot.LookVector) > 0.999, "turned away")
+	-- She looks at her table.
+	local desk = place:FindFirstChild("Blocker").CFrame.Position
+	local look = (origin * start.place):PointToObjectSpace(desk)
+	assert(look.Z > 1.5 and math.abs(look.X) < 0.1, `her table is at {look}`)
+
+	-- What she takes is what lies on the shelf in front of her.
+	local taken = 0
+	local before = path.at(0)
+	local solid = {}
+	for _, part in studio.model:GetDescendants() do
+		if part:IsA("BasePart") and part.CanCollide and part.Name ~= "Floor" then
+			table.insert(solid, part)
+		end
 	end
-	equal(piece("Girl", "hair").Color, roblox.Color3.fromRGB(240, 200, 130))
-	equal(piece("GirlArmLeft", "knit").Color, piece("Girl", "knit").Color)
-	local moved = 0
-	for tick = 1, 200 do
-		for name, at in models.arms(feet, tick / 10) do
+	for tick = 0, path.ROUND * 20 - 1 do
+		local now = path.at(tick / 20)
+		local at = (origin * now.place).Position
+		assert((now.place.Position - before.place.Position).Magnitude < 0.6, "she jumps")
+		if now.carried > before.carried then
+			taken += 1
+			equal(now.carried, taken)
+			local shelf = studio.shelves[path.TREATS[taken]].base.Position
+			local there = (origin * now.place):PointToObjectSpace(shelf)
+			assert(
+				math.abs(there.X) < 0.1 and there.Z > 1 and there.Z < 5,
+				`the shelf is at {there}`
+			)
+		end
+		before = now
+		for _, part in solid do
+			local spot = part.CFrame:PointToObjectSpace(at + roblox.Vector3.new(0, 1, 0))
+			local half = part.Size / 2 + roblox.Vector3.new(0.6, 0.6, 0.6)
+			local isIn = math.abs(spot.X) < half.X
+				and math.abs(spot.Y) < half.Y
+				and math.abs(spot.Z) < half.Z
+			assert(not isIn, `she walks through {part.Name} at {tick / 20} seconds`)
+		end
+	end
+	equal(taken, 3)
+	equal(before.carried, 0) -- all in the parcel
+
+	-- Everything she carries is numbered, so that clients can show it piece by piece.
+	local numbers = 0
+	for _, item in girl:FindFirstChild("Load"):GetChildren() do
+		numbers += item:GetAttribute("Number") or 0
+	end
+	equal(numbers, 1 + 2 + 3)
+
+	-- Her arms stay at the shoulders.
+	local models = load("src/shared/HelperModels")
+	local feet = roblox.CFrame.new(5, 0, -3) * roblox.CFrame.Angles(0, 1, 0)
+	for tick = 0, path.ROUND * 10 do
+		for name, at in models.arms(feet, path.at(tick / 10), tick / 10) do
 			local side = if name == "GirlArmLeft" then -1 else 1
 			local shoulder = roblox.Vector3.new(0.66 * side, 3.12, 0)
 			local gap = (at:PointToWorldSpace(shoulder) - feet:PointToWorldSpace(shoulder)).Magnitude
 			assert(gap < 0.001, "an arm comes off")
-			local hand = roblox.Vector3.new(0.45 * side, 2.86, 1.24)
-			local way = at:PointToWorldSpace(hand) - feet:PointToWorldSpace(hand)
-			assert(way.Y > -0.01 and way.Magnitude < 1.6, `a hand goes into the table: {way}`)
-			moved = math.max(moved, way.Magnitude)
 		end
 	end
-	assert(moved > 0.6, "the hands stay hidden behind the parcel")
 end)
 
 test("the main script only calls what its windows offer", function()

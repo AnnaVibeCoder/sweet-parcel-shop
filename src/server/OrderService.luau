@@ -95,11 +95,11 @@ local function show(player: Player, session: Session)
 	Net.getRemote("OrderUpdate"):FireClient(player, update)
 end
 
-local function showHelpers(player: Player, session: Session)
+local function showHelper(player: Player, session: Session)
 	local profile = ProfileService.get(player)
 	if profile and sessions[player] == session then
 		local left = Unlocks.ordersLeft("Helpers", profile)
-		StudioBuilder.showHelpers(session.studio, profile.helpers, left)
+		StudioBuilder.showHelper(session.studio, profile.helpers, left)
 	end
 end
 
@@ -277,7 +277,7 @@ local function ship(player: Player, session: Session, order: Types.Order)
 	if ProfileService.rewardOrder(player, order.id, coins) then
 		notify(player, "Shipped", if isPerfect then "Perfect parcel!" else "Shipped!", coins)
 		PetService.refresh(player) -- it may have grown
-		showHelpers(player, session)
+		showHelper(player, session)
 	else
 		notify(player, "Mistake", "Your coins couldn't be saved. Please try again later.")
 	end
@@ -416,7 +416,7 @@ function OrderService.refreshShop(player: Player)
 	if session and profile then
 		StudioBuilder.showShelves(session.studio, profile.sweets)
 		StudioBuilder.paintHouse(session.studio, profile.equipped)
-		showHelpers(player, session)
+		showHelper(player, session)
 		if not session.order then
 			fillBoard(session, profile) -- a bigger Studio has room for more
 		end
@@ -432,7 +432,11 @@ function OrderService.celebrate(player: Player, request: Types.BuyRequest)
 	end
 	if request.kind == "Helper" then
 		local isFirst = Helpers.hired(profile.helpers) == 1
-		notify(player, "Shipped", if isFirst then "Your first helper! ✓" else "A new helper! ✓")
+		notify(
+			player,
+			"Shipped",
+			if isFirst then "Your first helper! ✓" else "She works better now! ✓"
+		)
 	elseif request.kind == "Upgrade" and request.key == "Studio" then
 		local gift = Styles.find(Upgrades.studio(profile.levels).gift or "")
 		local level = Upgrades.level("Studio", profile.levels)

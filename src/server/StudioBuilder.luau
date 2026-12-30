@@ -7,10 +7,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ComputerBuilder = require(script.Parent.ComputerBuilder)
 local CoinIcon = require(ReplicatedStorage.Shared.CoinIcon)
-local Helpers = require(ReplicatedStorage.Shared.Config.Helpers)
 local ItemModels = require(script.Parent.ItemModels)
 local Houses = require(ReplicatedStorage.Shared.Config.Houses)
 local HelperModels = require(ReplicatedStorage.Shared.HelperModels)
+local HelperPath = require(ReplicatedStorage.Shared.HelperPath)
 local HouseBuilder = require(script.Parent.HouseBuilder)
 local InteriorBuilder = require(script.Parent.InteriorBuilder)
 local Parts = require(script.Parent.Parts)
@@ -58,7 +58,7 @@ export type Studio = {
 	tray: Folder,
 	contents: Folder,
 	mailbox: Mailbox,
-	helpers: Folder,
+	helpers: Folder, -- the helper and her table, once she is hired
 	helperSign: BillboardGui, -- where the first helper will work, until she is hired
 	helperMark: Folder, -- on the floor there
 	petPrompt: ProximityPrompt,
@@ -89,14 +89,11 @@ local SCOOP = CFrame.new(ROOM.halfWidth - 3, 0, 0.9) * TO_LEFT
 -- desk with the computer on the side wall under the first window.
 local PET_TOWER = CFrame.new(-14.5, 0, ROOM.halfDepth - 2.9) * CFrame.Angles(0, math.rad(180), 0)
 local DESK = CFrame.new(-ROOM.halfWidth, 0, HouseBuilder.SideWindows.middles[3]) * TO_RIGHT
--- Where each helper works, in the order of Helpers.List: a spot at the foot of a wall. She stands
--- behind her table there.
-local HELPER_SPOTS = {
-	CFrame.new(ROOM.halfWidth, 0, 12.2) * TO_LEFT,
-	CFrame.new(-ROOM.halfWidth, 0, 2) * TO_RIGHT,
-	CFrame.new(ROOM.halfWidth, 0, -10) * TO_LEFT,
-}
-local HELPER_STANDS, HELPER_TABLE = 1.6, 3.7 -- how far from the wall
+-- Where the helper works: a spot at the foot of the wall, with her table in front of her. She
+-- stands at HelperPath.HOME.
+local HELPER_SPOT = CFrame.new(ROOM.halfWidth, 0, 12.2) * TO_LEFT
+local HELPER_TABLE = 3.7 -- from the wall to its middle
+local HELPER_TREAT = 0.45 -- size of the treats on her tray
 local JARS = CFrame.new(24.2, 0, 3 - ROOM.halfDepth) -- on the back wall, beside the shelves
 -- Just outside the gate, between the path and the flower bed, from the middle of the floor. Its
 -- front looks at the door.
@@ -184,6 +181,22 @@ local function buildParcel(
 	return click, prompt, parcel, group("Contents", "Folder", model)
 end
 
+-- Switched off until there is something to celebrate.
+local function buildHearts(parent: BasePart): ParticleEmitter
+	local hearts = Instance.new("ParticleEmitter")
+	hearts.Name = "Hearts"
+	hearts.Enabled = false
+	hearts.Rate = 26
+	hearts.Lifetime = NumberRange.new(0.8, 1.4)
+	hearts.Speed = NumberRange.new(4, 7)
+	hearts.SpreadAngle = Vector2.new(35, 35)
+	hearts.Size = NumberSequence.new(0.6, 0)
+	hearts.Color = ColorSequence.new(Color3.fromRGB(255, 130, 175))
+	hearts.LightEmission = 0.5
+	hearts.Parent = parent
+	return hearts
+end
+
 local function buildMailbox(model: Model, origin: CFrame): Mailbox
 	local at = origin * MAILBOX
 	local mailbox = group("Mailbox", "Model", model) :: Model
@@ -197,16 +210,7 @@ local function buildMailbox(model: Model, origin: CFrame): Mailbox
 	prompt.MaxActivationDistance = 11
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = target
-	local hearts = Instance.new("ParticleEmitter")
-	hearts.Enabled = false
-	hearts.Rate = 26
-	hearts.Lifetime = NumberRange.new(0.8, 1.4)
-	hearts.Speed = NumberRange.new(4, 7)
-	hearts.SpreadAngle = Vector2.new(35, 35)
-	hearts.Size = NumberSequence.new(0.6, 0)
-	hearts.Color = ColorSequence.new(Color3.fromRGB(255, 130, 175))
-	hearts.LightEmission = 0.5
-	hearts.Parent = target
+	local hearts = buildHearts(target)
 	-- The path to the mailbox leads through here, not through a wall.
 	local door = CFrame.new(0, 1, HouseBuilder.Room.halfDepth + 3)
 	local doorway = block(model, "Doorway", Vector3.one, origin * door, CREAM)
@@ -311,35 +315,51 @@ function StudioBuilder.build(
 		contents = contents,
 		mailbox = buildMailbox(model, origin),
 		helpers = group("Helpers", "Folder", model),
-		helperSign = buildHelperSign(model, origin * HELPER_SPOTS[1]),
-		helperMark = buildHelperMark(model, origin * HELPER_SPOTS[1]),
+		helperSign = buildHelperSign(model, origin * HELPER_SPOT),
+		helperMark = buildHelperMark(model, origin * HELPER_SPOT),
 		petPrompt = petPrompt,
 		petHome = petHome,
 		pet = group("Pet", "Folder", model),
 	}
 end
 
--- A girl behind her own table. Only she is tagged: clients make her move.
-local function buildHelper(helper: Helpers.Helper, spot: CFrame, parent: Instance)
-	local place = group(helper.key, "Model", parent)
+-- The girl behind her own table. Only she is tagged: clients make her walk and work. What she
+-- carries is on her all the time; clients hide it while her hands are empty.
+local function buildHelper(origin: CFrame, parent: Instance)
+	local place = group("Helper", "Model", parent)
 	place.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	ShopModels.copy("HelperDesk", spot * CFrame.new(0, 0, HELPER_TABLE), place)
-	local feet = spot * CFrame.new(0, 0, HELPER_STANDS)
-	local girl = HelperModels.build(helper, feet, place)
+	local tableAt = origin * HELPER_SPOT * CFrame.new(0, 0, HELPER_TABLE)
+	ShopModels.copy("HelperDesk", tableAt, place)
+
+	local feet = origin * HELPER_SPOT.Rotation + origin:VectorToWorldSpace(HelperPath.HOME)
+	local girl = HelperModels.build(feet, place)
+	local load = group("Load", "Folder", girl)
+	local tray = feet * HelperModels.TRAY
+	Shapes.new(group("Tray", "Model", load), tray)
+		.slab("Plate", Vector3.new(2.1, 1, 0.1), 0.2, CFrame.Angles(math.rad(-90), 0, 0), CREAM)
+	for index, key in HelperPath.TREATS do
+		local at = tray * CFrame.new((index - 2) * 0.66, 0.05, 0)
+		ItemModels.build(key, at, HELPER_TREAT, load):SetAttribute("Number", index)
+	end
 	girl.WorldPivot = feet
 	for _, piece in girl:GetChildren() do
-		(piece :: Model).WorldPivot = feet
+		if piece:IsA("Model") then
+			piece.WorldPivot = feet
+		end
 	end
+	girl:SetAttribute("Floor", origin)
 	girl:AddTag(Tags.Helper)
-	-- Stops people, but never clicks.
-	local size = Vector3.new(5.8, 4.6, HELPER_TABLE + 1.2)
-	local blocker = block(place, "Blocker", size, spot * CFrame.new(0, 2.3, size.Z / 2), CREAM)
+
+	-- Stops people at the table, but never clicks.
+	local blocker =
+		block(place, "Blocker", Vector3.new(5.8, 3, 2.5), tableAt * CFrame.new(0, 1.5, 0), CREAM)
 	blocker.Transparency = 1
 	blocker.CanQuery = false
+	buildHearts(blocker)
 end
 
 -- ordersLeft: until the first helper can be hired, see Unlocks.
-function StudioBuilder.showHelpers(studio: Studio, owned: { [string]: boolean }, ordersLeft: number)
+function StudioBuilder.showHelper(studio: Studio, owned: { [string]: boolean }, ordersLeft: number)
 	studio.helperSign.Enabled = next(owned) == nil
 	if next(owned) ~= nil then
 		studio.helperMark:ClearAllChildren()
@@ -348,10 +368,8 @@ function StudioBuilder.showHelpers(studio: Studio, owned: { [string]: boolean },
 	label.Text = if ordersLeft > 0
 		then `Hire a helper\nOpens after {Unlocks.more(ordersLeft)}`
 		else "Hire a helper!\nOpen Upgrades"
-	for index, helper in Helpers.List do
-		if owned[helper.key] and not studio.helpers:FindFirstChild(helper.key) then
-			buildHelper(helper, studio.origin * HELPER_SPOTS[index], studio.helpers)
-		end
+	if next(owned) ~= nil and #studio.helpers:GetChildren() == 0 then
+		buildHelper(studio.origin, studio.helpers)
 	end
 end
 

@@ -6,7 +6,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Pets = require(ReplicatedStorage.Shared.Config.Pets)
 local HelperModels = require(ReplicatedStorage.Shared.HelperModels)
-local Helpers = require(ReplicatedStorage.Shared.Config.Helpers)
 local PetModels = require(ReplicatedStorage.Shared.PetModels)
 local ShopModels = require(ReplicatedStorage.Shared.ShopModels)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -118,14 +117,13 @@ function ShopPictures.show(
 	picture:ClearAllChildren()
 
 	local pet = if kind == "Pet" then Pets.read(key) else nil
-	local helper = if kind == "Helper" then Helpers.find(key) else nil
 	if treat then
 		treat:Clone().Parent = picture
 	elseif pet then
 		-- Pets face -Z and are twice as tall as the rest.
 		PetModels.build(pet, CFrame.Angles(0, math.pi, 0), 0.56, picture)
-	elseif helper then
-		HelperModels.build(helper, CFrame.new(0, -0.1, 0), picture, 0.44)
+	elseif kind == "Helper" then
+		HelperModels.build(CFrame.new(0, -0.1, 0), picture, 0.44)
 	elseif kind == "Upgrade" and key == "Income" then
 		ShopModels.copy("Coins", CFrame.new(0, 0.1, 0), picture)
 	elseif kind == "Upgrade" and key == "Studio" then

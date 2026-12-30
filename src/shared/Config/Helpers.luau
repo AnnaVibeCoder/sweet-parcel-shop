@@ -1,18 +1,14 @@
 --!strict
--- The girls who help in the shop and pack parcels by themselves. The key is saved: never rename one.
+-- The helper: one girl, who packs parcels by herself. She is hired with the first of these levels,
+-- and every other one makes her earn more. The key is saved: never rename one.
 
 local GameConfig = require("./GameConfig")
-local Types = require("../Types")
 
 export type Helper = {
 	key: string,
-	name: string,
-	color: Types.Color, -- of her sweater
-	hair: Types.Color,
-	bow: Types.Color, -- and of her skirt
-	perMinute: number, -- coins earned while the player is in the game, before Income
+	-- Added to the levels before it: coins earned while the player is in the game, before Income.
+	perMinute: number,
 	price: number,
-	rarity: Types.Rarity,
 }
 
 local SECONDS = 60
@@ -20,33 +16,18 @@ local SECONDS = 60
 local LIST: { Helper } = {
 	{
 		key = "Ginger",
-		name = "Ginger",
-		color = { 190, 160, 230 },
-		hair = { 92, 62, 58 },
-		bow = { 250, 165, 190 },
 		perMinute = 4,
 		price = 150,
-		rarity = "Common",
 	},
 	{
 		key = "Mochi",
-		name = "Mochi",
-		color = { 160, 220, 195 },
-		hair = { 240, 200, 130 },
-		bow = { 255, 205, 110 },
 		perMinute = 8,
 		price = 1500,
-		rarity = "Rare",
 	},
 	{
 		key = "Coco",
-		name = "Coco",
-		color = { 255, 180, 200 },
-		hair = { 235, 140, 170 },
-		bow = { 150, 190, 245 },
 		perMinute = 12,
 		price = 5000,
-		rarity = "Legendary",
 	},
 }
 
