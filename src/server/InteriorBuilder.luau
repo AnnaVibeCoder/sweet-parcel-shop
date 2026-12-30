@@ -17,7 +17,7 @@ local HEIGHT = HouseBuilder.Room.height
 local WINDOWS = HouseBuilder.SideWindows
 local OUTSIDE = WALL_X - HouseBuilder.Room.outerWidth -- from the inner to the outer face of a side wall
 local BACK = -14 -- the back wall, measured from the stations
-local PANEL = 5 -- height of the white panels on the walls
+local PANEL = 3.8 -- height of the white panels on the walls
 local LAMP_BEAM = CFrame.new(0, HEIGHT - 1.6, -1) -- from the stations
 local RUG_BEAM = CFrame.new(0, HEIGHT - 1.6, 9) -- from the room
 

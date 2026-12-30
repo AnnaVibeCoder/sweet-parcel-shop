@@ -28,7 +28,10 @@ local OVERHANG = 17 -- how far the roof reaches, from the middle to front and ba
 local GABLE_FOOT, GABLE_PEAK, GABLE_REACH, GABLE_FRONT = 12.7, 25, 13, 17.6
 local DOOR = 10 -- width
 local WINDOW_X, WINDOW_WIDTH = 11.6, 9
-local WINDOW_LOW, WINDOW_HIGH = 2.8, 9.8
+-- The arches of the door and the front windows were modelled this much higher than they are now.
+local ARCH_DROP = 0.8
+local WINDOW_LOW, WINDOW_HIGH = 2.8 - ARCH_DROP, 9.8 - ARCH_DROP -- the door is as high
+local LOWERED = { ArchWall = true, Trim = true, DoorGlow = true } -- meshes with those arches
 
 local WHITE = Color3.fromRGB(255, 252, 250)
 local CREAM = Color3.fromRGB(255, 246, 232)
@@ -57,7 +60,7 @@ HouseBuilder.Room = {
 HouseBuilder.FLOOR_FRONT = (HALF_DEPTH + 1) * SCALE
 -- The openings in both side walls, in studs: their middles from back to front, and their edges.
 -- InteriorBuilder puts the frames and curtains around them.
-HouseBuilder.SideWindows = { middles = { -4, 5.5, 15 }, width = 6, low = 6.5, high = 13.5 }
+HouseBuilder.SideWindows = { middles = { -4, 5.5, 15 }, width = 6, low = 4.5, high = 11.5 }
 
 -- Moves a place away from the middle of the floor as the house grows.
 local function scaled(at: CFrame): CFrame
@@ -161,14 +164,14 @@ local function buildFront(kit: Kit)
 		buildWindow(kit, side * WINDOW_X)
 
 		-- An open glass door.
-		local hinge = CFrame.new(side * (DOOR / 2 - 0.3), 4.2, FRONT + 0.5) * turn(0, side * 68, 0)
+		local hinge = CFrame.new(side * (DOOR / 2 - 0.3), 3.8, FRONT + 0.5) * turn(0, side * 68, 0)
 		local door = hinge * CFrame.new(side * -1.7, 0, 0)
-		local pane = kit.add("DoorGlass", Vector3.new(2.6, 6.6, 0.12), door, GLASS)
+		local pane = kit.add("DoorGlass", Vector3.new(2.6, 5.8, 0.12), door, GLASS)
 		pane.Transparency = 0.7
 		for _, x in { -1.55, 1.55 } do
-			kit.door(kit.add("Door", Vector3.new(0.4, 8, 0.3), door * CFrame.new(x, 0, 0), WHITE))
+			kit.door(kit.add("Door", Vector3.new(0.4, 7.2, 0.3), door * CFrame.new(x, 0, 0), WHITE))
 		end
-		for _, y in { -3.6, -0.6, 3.75 } do
+		for _, y in { -3.2, -0.6, 3.35 } do
 			local size = Vector3.new(3.4, if y < -3 then 0.9 else 0.4, 0.3)
 			kit.door(kit.add("Door", size, door * CFrame.new(0, y, 0), WHITE))
 		end
@@ -320,15 +323,15 @@ end
 local function buildSigns(kit: Kit, ownerSign: string)
 	local face = GABLE_FRONT + 0.55
 	local board =
-		kit.add("Logo", Vector3.new(7.6, 4.6, 0.1), CFrame.new(-2.1, 17, face + 0.2), WHITE)
+		kit.add("Logo", Vector3.new(7.6, 4.6, 0.1), CFrame.new(-2.1, 16.6, face + 0.2), WHITE)
 	board.Transparency = 1
 	local logo = Parts.sign(board, "Sweet\nParcel", PINK_GLOW)
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = WHITE
 	stroke.Thickness = 9 * SCALE
 	stroke.Parent = logo
-	buildBear(kit, CFrame.new(4, 17, face + 0.1), 3.6)
-	buildAttic(kit, CFrame.new(0, 20.9, face), 2, false)
+	buildBear(kit, CFrame.new(4, 16.6, face + 0.1), 3.6)
+	buildAttic(kit, CFrame.new(0, 20.4, face), 2, false)
 
 	local plate = CFrame.new(0, 12.9, face + 0.35)
 	kit.glow("PlateGlow", Vector3.new(17.4, 2.3, 0.4), plate, GLOW_WHITE)
@@ -379,7 +382,9 @@ local function buildDetails(shell: Instance, origin: CFrame, kit: Kit)
 		local part = item:Clone() :: MeshPart
 		local growth = SCALE / MODELLED_SCALE
 		part.Size *= growth
-		part.CFrame = origin * (part.CFrame + part.CFrame.Position * (growth - 1))
+		local drop = if LOWERED[part.Name] then ARCH_DROP * SCALE else 0
+		part.CFrame = origin
+			* (part.CFrame + part.CFrame.Position * (growth - 1) - Vector3.new(0, drop, 0))
 		part.CastShadow = false
 		part.Parent = shell
 		if ROOF_SHADES[part.Name] then
@@ -473,8 +478,14 @@ function HouseBuilder.build(
 		local cheeks = Vector3.new(4.8, 3, 7)
 		kit.wall(kit.add("Dormer", cheeks, dormer * CFrame.new(0, 1.5, -4.1), WHITE), 1.02)
 		buildGable(kit, dormer * CFrame.new(0, 2.8, 0), 3.1, 2.7, 8, 0.45)
-		buildAttic(kit, dormer * CFrame.new(0, 2, 0), 2, true)
+		buildAttic(kit, dormer * CFrame.new(0, 1.6, 0), 2, true)
 	end
+	-- Where the white boards of a roof peak meet. Trim has caps too, but too low by ARCH_DROP.
+	for _, cap in { Vector3.new(-15.2, 20.3, 15.5), Vector3.new(15.2, 20.3, 15.5) } do
+		kit.add("GableCap", Vector3.new(0.95, 0.95, 0.45), CFrame.new(cap) * turn(0, 0, 45), WHITE)
+	end
+	local peak = CFrame.new(0, 24.4, 18.95) * turn(0, 0, 45)
+	kit.add("GableCap", Vector3.new(1.7, 1.7, 0.45), peak, WHITE)
 	buildSigns(kit, ownerSign)
 	buildPlants(kit)
 	buildDetails(shell, origin, kit)

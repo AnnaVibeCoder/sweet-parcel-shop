@@ -22,7 +22,7 @@ local DOORSTEP = 14.2 -- from here on the player is outside
 local INSIDE: Box = { low = Vector3.new(-18.5, -1, -14.5), high = Vector3.new(18.5, 14, DOORSTEP) }
 local ROOM: Box = { low = Vector3.new(-17.4, 0.3, -11), high = Vector3.new(17.4, 13.4, 13.5) }
 -- The free space between the open doors, and how near a player must be to be seen through it.
-local DOOR_SIDE, DOOR_TOP, DOOR_NEAR = 3.2, 8.5, 21
+local DOOR_SIDE, DOOR_TOP, DOOR_NEAR = 3.2, 7.7, 21
 local DOOR_BACK, DOOR_FRONT = 14, 17.4
 -- The lanterns beside the door. Players walk under this one.
 local LANTERNS: Box = { low = Vector3.new(-19.6, 5, 16), high = Vector3.new(19.6, 14, 17.4) }
