@@ -29,6 +29,7 @@ local function buildEmptyHouse(slot: number)
 	local house = Parts.group("EmptyHouse", "Model", Workspace)
 	local colors = StudioBuilder.houseColors(slot, {})
 	HouseBuilder.build(house, originOf(slot), Houses[slot].name, colors)
+	StudioBuilder.buildEmptyMailbox(house, originOf(slot), slot)
 	house:SetAttribute("Slot", slot)
 	emptyHouses[slot] = house
 end

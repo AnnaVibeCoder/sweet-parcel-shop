@@ -1960,6 +1960,14 @@ test("the houses, their fences and the garden do not stand in each other", funct
 		end
 	end
 	equal(#houses, 8)
+	for _, house in houses do
+		-- One mailbox each, also while nobody lives there, but nothing to press.
+		local own = house:FindFirstChild("Mailbox")
+		assert(own and own:FindFirstChild("Mailbox"), "an empty house has no mailbox")
+		equal(own:FindFirstChild("Wall").CanCollide, true)
+		equal(own:FindFirstChildWhichIsA("ProximityPrompt", true), nil)
+		equal(own:FindFirstChildWhichIsA("ClickDetector", true), nil)
+	end
 	equal(#beds, 8 * (4 + 4)) -- in the garden, and between the houses
 	-- The mailbox stands beside the path, clear of the flowers and the gate.
 	local distance = load("src/server/GardenBuilder").HOUSE_DISTANCE

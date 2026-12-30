@@ -99,6 +99,7 @@ local JARS = CFrame.new(24.2, 0, 3 - ROOM.halfDepth) -- on the back wall, beside
 -- Just outside the gate, between the path and the flower bed, from the middle of the floor. Its
 -- front looks at the door.
 local MAILBOX = CFrame.new(-8.2, 0, 43) * CFrame.Angles(0, math.rad(150), 0)
+local MAILBOX_SIZE = Vector3.new(2.6, 5.4, 2.6)
 local PARCEL = CFrame.new(0, 3, -1) -- from the middle of the packing table; on its top
 
 local CREAM = Color3.fromRGB(255, 246, 232)
@@ -202,7 +203,7 @@ local function buildMailbox(model: Model, origin: CFrame, slotOfHouse: number): 
 	local at = origin * MAILBOX
 	local mailbox = group("Mailbox", "Model", model) :: Model
 	MailboxBuilder.build(mailbox, at, slotOfHouse)
-	local click = clickTarget(mailbox, Vector3.new(2.6, 5.4, 2.6), at * CFrame.new(0, 2.7, 0))
+	local click = clickTarget(mailbox, MAILBOX_SIZE, at * CFrame.new(0, MAILBOX_SIZE.Y / 2, 0))
 	local target = click.Parent :: Part
 	target.CanCollide = true
 	local prompt = Instance.new("ProximityPrompt")
@@ -220,6 +221,17 @@ local function buildMailbox(model: Model, origin: CFrame, slotOfHouse: number): 
 	doorway.CanQuery = false
 	local slot = at * CFrame.new(0, 3.35, 0.9)
 	return { click = click, prompt = prompt, slot = slot, hearts = hearts }
+end
+
+-- The mailbox of a house where nobody lives yet: only to look at, but as solid as the others.
+function StudioBuilder.buildEmptyMailbox(model: Model, origin: CFrame, slotOfHouse: number)
+	local at = origin * MAILBOX
+	local mailbox = group("Mailbox", "Model", model)
+	MailboxBuilder.build(mailbox, at, slotOfHouse)
+	local wall =
+		block(mailbox, "Wall", MAILBOX_SIZE, at * CFrame.new(0, MAILBOX_SIZE.Y / 2, 0), CREAM)
+	wall.Transparency = 1
+	wall.CastShadow = false
 end
 
 local function buildHelperMark(model: Model, spot: CFrame): Folder
