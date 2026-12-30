@@ -10,16 +10,16 @@ local HouseBuilder = require(script.Parent.HouseBuilder)
 local Houses = require(ReplicatedStorage.Shared.Config.Houses)
 local Parts = require(script.Parent.Parts)
 
--- From the middle to each shop floor. Wide enough that seven houses do not touch.
-local LAWN = 86.5
+-- From the middle to each shop floor. Wide enough that eight houses do not touch.
+local LAWN = 100.5
 local PATH_WIDTH = 11
-local ROUND_PATH = 40 -- width
+local ROUND_PATH = 44 -- width
 local ROUND_BLOCKS = 16 -- turned blocks that make the round path; Roblox's discs show corners
 local FOUNTAIN_SCALE, TREE_SCALE = 1.35, 1.25 -- how much bigger than their models
-local CORNER_TREES = { 50, 68 } -- between two paths, from the middle
-local BED_SIDE, BED_DISTANCE = 13, 58 -- the flower beds: from the path, and from the middle
-local BENCH_DISTANCE = 22.6
-local SPAWN_DISTANCE = 50 -- from the middle; a few seconds from the door
+local CORNER_TREES = { 56, 80 } -- between two paths, from the middle
+local BED_SIDE, BED_DISTANCE = 13, 70 -- the flower beds: from the path, and from the middle
+local BENCH_DISTANCE = 25
+local SPAWN_DISTANCE = 62 -- from the middle; a few seconds from the door
 
 local GRASS = Color3.fromRGB(150, 210, 140) -- the Ground in default.project.json has it too
 local STONE = Color3.fromRGB(245, 230, 215)
@@ -40,8 +40,8 @@ end
 -- What stands between two houses, measured from the middle of the garden. There is a tree outside
 -- every side window; flowers alone are too low to be seen over the sill.
 local GROUND = -0.4 -- top of the Ground in default.project.json, a little below the lawn
-local SIDE_TREES = { 105.5, 121, 136.5 }
-local SIDE_BED = 150
+local SIDE_TREES = { 118, 133.5, 149 }
+local SIDE_BED = 163
 
 local function copyModel(
 	garden: Instance,

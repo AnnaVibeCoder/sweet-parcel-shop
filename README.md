@@ -59,9 +59,9 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
 
 ## Server size
 
-There are 7 houses, so 7 players fit on a server. Studio takes this from `default.project.json`, but
+There are 8 houses, so 8 players fit on a server. Studio takes this from `default.project.json`, but
 the published game has its own setting: in the Creator Hub, open the game's place, then Access, and
-set the maximum number of players to 7. With more, somebody would get no house.
+set the maximum number of players to 8. With more, somebody would get no house.
 
 ## Sell pet rolls
 

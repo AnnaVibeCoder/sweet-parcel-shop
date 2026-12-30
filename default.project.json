@@ -15,7 +15,7 @@
     "StarterPlayer": {
       "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
     },
-    "Players": { "$properties": { "MaxPlayersInternal": 7, "PreferredPlayersInternal": 7 } },
+    "Players": { "$properties": { "MaxPlayersInternal": 8, "PreferredPlayersInternal": 8 } },
     "Workspace": {
       "Ground": {
         "$className": "Part",

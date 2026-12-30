@@ -599,11 +599,11 @@ test("the server runs a whole order and refuses other players", function()
 	local function inShop(x: number, z: number): any
 		return studio.origin * roblox.CFrame.new(x, 3, z)
 	end
-	-- Spawns in the garden, 50 studs from the middle, too far away to work.
+	-- Spawns in the garden, 62 studs from the middle, too far away to work.
 	local inGarden = player.RespawnLocation.CFrame
-	equal(math.round(inGarden.Position.Magnitude), 50)
+	equal(math.round(inGarden.Position.Magnitude), 62)
 	-- Straight ahead of the spawn is the middle of the house.
-	local ahead = (inGarden * roblox.CFrame.new(0, 0, -62)).Position - studio.origin.Position
+	local ahead = (inGarden * roblox.CFrame.new(0, 0, -64)).Position - studio.origin.Position
 	equal(math.round(ahead.Magnitude), 0)
 	position = inShop(0, 7)
 	equal(profiles.load(player), true)
@@ -1931,8 +1931,8 @@ test("the houses, their fences and the garden do not stand in each other", funct
 			table.insert(houses, child)
 		end
 	end
-	equal(#houses, 7)
-	equal(#beds, 7 * (4 + 4)) -- in the garden, and between the houses
+	equal(#houses, 8)
+	equal(#beds, 8 * (4 + 4)) -- in the garden, and between the houses
 	-- The mailbox stands beside the path, clear of the flowers and the gate.
 	local distance = load("src/server/GardenBuilder").HOUSE_DISTANCE
 	local yard = roblox.Instance.new("Folder")
