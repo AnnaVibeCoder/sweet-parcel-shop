@@ -1047,50 +1047,50 @@ test("the screens show orders and send the right requests", function()
 
 	local taken2 = true
 	local chosenHouse
-	local realHouse = roblox.Instance.new("Model")
-	local white = roblox.Color3.new(1, 1, 1)
-	load("src/server/HouseBuilder").build(
-		realHouse,
-		roblox.CFrame.new(0, 0, -64),
-		"Strawberry Cottage",
-		{ roof = white, wall = white, door = white }
-	)
+	local looks = {}
 	local houseView = load("src/client/HouseView").new(parent, function(slot)
-		return slot ~= 2 or not taken2
+		return slot ~= 1 and (slot ~= 2 or not taken2)
 	end, function(slot)
-		return if slot == 1 then realHouse else nil -- the others have not arrived yet
+		table.insert(looks, slot)
 	end, function(slot)
 		chosenHouse = slot
 	end)
+	local function inPanel(name: string): any -- other screens have a Next too
+		return find("HousePanel"):FindFirstChild(name)
+	end
+	local function choose(): any
+		return inPanel("Choose")
+	end
 	houseView.setOpen(true)
-	equal(find("House2"):FindFirstChild("Choose").Text, "Taken")
-	find("House2"):FindFirstChild("Choose").Activated:Fire()
+	equal(looks[#looks], 3) -- the first free one
+	equal(inPanel("Name").Text, Houses[3].name)
+	inPanel("Previous").Activated:Fire()
+	equal(looks[#looks], 2)
+	equal(choose().Text, "Taken")
+	choose().Activated:Fire()
 	equal(chosenHouse, nil)
 	taken2 = false
-	houseView.refresh()
-	find("House2"):FindFirstChild("Choose").Activated:Fire()
+	houseView.setOpen(true) -- once a second; it stays at the same house
+	equal(looks[#looks], 2)
+	choose().Activated:Fire()
 	equal(chosenHouse, 2)
-	-- Every house has its own card, inside a window that fits the screen it is made for.
-	local housePanel = find("HousePanel")
-	assert(housePanel.Size.Y.Offset <= 640, "the houses do not fit on the screen")
-	local spots = {}
+	-- Around the ring in both directions, and straight to one by its colour.
+	inPanel("Previous").Activated:Fire()
+	inPanel("Previous").Activated:Fire()
+	equal(looks[#looks], #Houses)
+	inPanel("Next").Activated:Fire()
+	equal(looks[#looks], 1)
 	for slot in Houses do
-		local card = find(`House{slot}`)
-		local at, size = card.Position, card.Size
-		assert(at.X.Offset + size.X.Offset <= housePanel.Size.X.Offset, "a house is cut off")
-		assert(at.Y.Offset + size.Y.Offset <= housePanel.Size.Y.Offset, "a house is cut off")
-		local spot = `{at.X.Offset} {at.Y.Offset}`
-		equal(spots[spot], nil)
-		spots[spot] = true
+		inPanel(`House{slot}`).Activated:Fire()
+		equal(looks[#looks], slot)
+		for other in Houses do
+			local ring = inPanel(`House{other}`):FindFirstChildOfClass("UIStroke")
+			equal(ring.Enabled, other == slot)
+		end
 	end
-	local picture = find("House1"):FindFirstChild("Picture")
-	assert(picture:FindFirstChild("Shell"), "the house is not in its picture")
-	assert(realHouse:FindFirstChild("Shell"), "the real house was moved")
-	local before = picture:FindFirstChild("Shell")
-	houseView.refresh()
-	equal(picture:FindFirstChild("Shell"), before) -- not drawn again for nothing
 	houseView.setOpen(false)
-	equal(picture:FindFirstChild("Shell"), nil)
+	equal(find("HousePanel").Visible, false)
+	equal(find("HouseTitle").Visible, false)
 
 	local claims = 0
 	local dailyTime = 20001 * 86400
@@ -2020,6 +2020,66 @@ test("the camera stays on the player's side of the walls, and looks through the 
 	local roomAt = load("src/client/HouseCamera").roomAt
 	equal(roomAt(floors, real(roblox.Vector3.new(0, 10, -60))), floors[1])
 	equal(roomAt(floors, real(roblox.Vector3.new(0, 10, -40))), nil)
+end)
+
+test("the house tour shows a whole house, above the trees and between the buttons", function()
+	local workspace = roblox.Instance.new("Folder")
+	local steps, stops = {}, 0
+	local load = FakeRoblox.newLoader({
+		Workspace = workspace,
+		Players = {},
+		ProximityPromptService = {},
+		RunService = {
+			BindToRenderStep = function(_, name, _, step)
+				steps[name] = step
+			end,
+			UnbindFromRenderStep = function(_, name)
+				steps[name] = nil
+			end,
+		},
+	})
+	load("src/server/StudioService").start()
+	local closeUp = load("src/client/CloseUp")
+	closeUp.show = function() end
+	closeUp.stop = function()
+		stops += 1
+	end
+	local tour = load("src/client/HouseTour")
+	tour.stop() -- before it began
+	tour.show(nil) -- not there yet
+	equal(stops, 0)
+	equal(next(steps), nil)
+	local street = load("src/client/Street")
+	local screen = 16 / 9
+	-- Where a point is on the screen: -1 to 1, from left to right and from bottom to top.
+	local function onScreen(view: any, point: any, aspect: number): (number, number)
+		local seen = view:PointToObjectSpace(point)
+		local reach = -seen.Z * math.tan(math.rad(25)) -- half of CloseUp's field of view
+		return seen.X / reach / aspect, seen.Y / reach
+	end
+	for slot in Houses do
+		local house = street.at(slot)
+		tour.show(house)
+		local floor = house:FindFirstChild("Room"):FindFirstChild("Floor")
+		for _, aspect in { screen, 4 / 3, 0.6 } do
+			for seconds = 0, 16, 2 do
+				local view = tour.view(floor.CFrame, floor.Size.X, aspect, seconds)
+				assert(view.Position.Y > 30, "the camera is in the trees")
+				for _, name in { "Shell", "Fence" } do
+					for _, part in house:FindFirstChild(name):GetChildren() do
+						local x, y = onScreen(view, part.CFrame.Position, aspect)
+						assert(math.abs(x) < 1, `{part.Name} is beside the screen, at {x}`)
+						assert(y < 0.62, `{part.Name} is behind the title, at {y}`)
+						assert(y > -0.52, `{part.Name} is behind the buttons, at {y}`)
+					end
+				end
+			end
+		end
+	end
+	assert(steps.HouseTour, "the camera does not move")
+	tour.stop()
+	equal(steps.HouseTour, nil)
+	equal(stops, 1)
 end)
 
 test("only the owner sees the E buttons in a shop", function()

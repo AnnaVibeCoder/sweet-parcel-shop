@@ -28,6 +28,7 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
   `art/blender/helpergirl.py`, with her table from `art/sculta/helper/helperdesk.sculta`
 - Garden and houses: `src/server/GardenBuilder.luau`, `src/server/HouseBuilder.luau` (names and
   first colours: `src/shared/Config/Houses.luau`, one for each player on a server; size: `SCALE` in `HouseBuilder.luau`)
+- Picking a house: the buttons are in `src/client/HouseView.luau`, the camera in `src/client/HouseTour.luau`
 - Decorations inside the shops: `src/server/InteriorBuilder.luau`
 - Where the packing table, desk, bead cup and pet tower stand: `TABLE`, `DESK`, `SCOOP` and `PET_TOWER` in `src/server/StudioBuilder.luau`
 - The pet tower with the cat and dog on top: `art/blender/pettower.py` (where the pet sits: `src/server/PerchBuilder.luau`)

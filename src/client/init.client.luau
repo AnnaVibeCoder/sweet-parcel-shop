@@ -20,6 +20,7 @@ local CollectionView = require(script.CollectionView)
 local ComputerClock = require(script.ComputerClock)
 local DailyView = require(script.DailyView)
 local HouseCamera = require(script.HouseCamera)
+local HouseTour = require(script.HouseTour)
 local HouseView = require(script.HouseView)
 local HelperMotion = require(script.HelperMotion)
 local CarryMotion = require(script.CarryMotion)
@@ -126,7 +127,9 @@ end, function()
 end, function(look: string)
 	Net.getRemote("PetRequest"):FireServer(look)
 end)
-local houseView = HouseView.new(gui, Street.isFree, Street.at, function(slot: number)
+local houseView = HouseView.new(gui, Street.isFree, function(slot: number)
+	HouseTour.show(Street.at(slot))
+end, function(slot: number)
 	Net.getRemote("HouseRequest"):FireServer(slot)
 end)
 -- Above the close-ups too, which hide the other screens.
@@ -302,6 +305,7 @@ local function checkHouse()
 	hasHouse = house ~= nil
 	houseView.setOpen(not hasHouse)
 	if house then
+		HouseTour.stop()
 		lookAt(house)
 	end
 end
