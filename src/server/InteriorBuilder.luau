@@ -1,6 +1,6 @@
 --!strict
 -- Everything in a shop that is only there to be pretty: decorations on the walls,
--- lamps, windows, plants and a little table. None of it catches clicks, and only the pieces
+-- lamps, windows and plants. None of it catches clicks, and only the pieces
 -- made with solid() stop people. There are two sets of tools: "room" measures from the middle
 -- of the floor, "stations" from where StudioBuilder puts the shelves.
 
@@ -31,8 +31,6 @@ local WOOD = Color3.fromRGB(226, 184, 140)
 local SEAM = Color3.fromRGB(208, 164, 122)
 local GOLD = Color3.fromRGB(235, 190, 110)
 local GLOW = Color3.fromRGB(235, 200, 145) -- Neon looks brighter than its colour
-local LEAF = Color3.fromRGB(105, 165, 105)
-local LEAF_LIGHT = Color3.fromRGB(140, 195, 125)
 local BLOOM = Color3.fromRGB(250, 165, 195)
 local KRAFT = Color3.fromRGB(214, 176, 132)
 local WARM = Color3.fromRGB(255, 214, 165) -- light from the lamps
@@ -251,29 +249,6 @@ local function buildPictures(kit: Kit)
 	end
 end
 
--- A shelf on the right wall with books, a jar and a trailing plant.
-local function buildWallShelf(kit: Kit)
-	local shelf = onWall(1, 9, 8.6 - WALL_Z) * CFrame.new(0, 0, 0.8)
-	kit.add("WallShelf", Vector3.new(6.4, 0.3, 1.5), shelf, WOOD)
-	for _, x in { -2.5, 2.5 } do
-		kit.add("Bracket", Vector3.new(0.25, 0.9, 1), shelf * CFrame.new(x, -0.6, -0.25), GOLD)
-	end
-	for index, color in { BLOOM, MINT, WHITE, GOLD } do
-		local height = if index % 2 == 0 then 1.6 else 1.35
-		local book = shelf * CFrame.new(-2.8 + index * 0.42, 0.15 + height / 2, 0)
-		kit.add("Book", Vector3.new(0.36, height, 1), book, color)
-	end
-	kit.disc("Jar", 1, 1.1, shelf * CFrame.new(0.4, 0.7, 0), PINK)
-	kit.disc("JarLid", 1.1, 0.25, shelf * CFrame.new(0.4, 1.35, 0), GOLD)
-	local pot = shelf * CFrame.new(2.2, 0.55, 0)
-	kit.disc("SmallPot", 1, 0.8, pot, WHITE)
-	kit.ball("Greens", 1.3, pot * CFrame.new(0, 0.7, 0), LEAF)
-	for index = 1, 4 do
-		local at = pot * CFrame.new(-0.6 + index * 0.3, 0.6 - index * 0.55, 0.75)
-		kit.egg("Leaf", Vector3.new(0.45, 0.65, 0.3), at, LEAF_LIGHT)
-	end
-end
-
 -- The words in lights above the awning.
 local function buildWallSign(kit: Kit)
 	local board =
@@ -300,48 +275,6 @@ function InteriorBuilder.buildTable(kit: Kit, at: CFrame)
 	kit.disc("Plate", 1.3, 0.1, at * CFrame.new(0.7, 2.86, 0.4), WHITE)
 	ItemModels.build("Cupcake", kit.origin * at * CFrame.new(0.7, 2.91, 0.4), 0.7, kit.folder)
 	kit.model("Bouquet", at * CFrame.new(-0.6, 2.8, -0.3))
-end
-
--- Parcels waiting for the post, tied with ribbon.
-local function buildParcels(kit: Kit, at: CFrame)
-	for _, parcel in
-		{
-			{
-				x = -1.2,
-				y = 0,
-				z = 0,
-				turned = 6,
-				size = Vector3.new(2.8, 1.9, 2.4),
-				color = KRAFT,
-			},
-			{
-				x = 1.7,
-				y = 0,
-				z = 0.3,
-				turned = -12,
-				size = Vector3.new(2.1, 1.5, 2),
-				color = MINT,
-			},
-			{
-				x = -1.1,
-				y = 1.9,
-				z = 0,
-				turned = -10,
-				size = Vector3.new(2, 1.3, 1.8),
-				color = PINK,
-			},
-		}
-	do
-		local size = parcel.size
-		local bottom = at * CFrame.new(parcel.x, parcel.y, parcel.z) * turn(0, parcel.turned, 0)
-		local solid =
-			kit.solid("PostParcel", size, bottom * CFrame.new(0, size.Y / 2, 0), parcel.color)
-		solid.Transparency = 1
-		-- The model is 2.04 wide and 1.5 high, without its bow.
-		local growth = Vector3.new(size.X / 2.04, size.Y / 1.5, size.Z / 2.04)
-		local colors = { wrap = parcel.color, lid = parcel.color:Lerp(WHITE, 0.35) }
-		kit.model("Gift", bottom, growth, colors)
-	end
 end
 
 function InteriorBuilder.newKit(folder: Folder, origin: CFrame, house: HouseBuilder.House): Kit
@@ -461,10 +394,6 @@ function InteriorBuilder.build(
 	-- Beside the door on the left.
 	InteriorBuilder.buildTallPlant(room, CFrame.new(2.2 - WALL_X, 0, WALL_Z - 2.2))
 	buildPictures(room)
-	buildWallShelf(room)
-	InteriorBuilder.buildTable(room, CFrame.new(4.9 - WALL_X, 0, WALL_Z - 30.5)) -- clear of the way behind
-	-- In the corner on the right of the door.
-	buildParcels(room, CFrame.new(WALL_X - 3.7, 0, WALL_Z - 1.8))
 end
 
 return InteriorBuilder

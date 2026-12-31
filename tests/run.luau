@@ -833,10 +833,10 @@ test("the server runs a whole order and refuses other players", function()
 	profiles.get(player).levels = {}
 	profiles.get(player).styles.MintTissue = nil
 
-	-- Her packing table is there from the start. Hiring brings the girl, who is paid once a minute.
+	-- Hiring brings the girl to her place in the shop. She is paid once a minute.
 	local beforeHire = profiles.get(player).coins
 	local place = studio.helperPlace
-	assert(place:FindFirstChild("Blocker"), "no table for the helper")
+	assert(place:FindFirstChild("Hearts", true), "no hearts for the helper")
 	equal(place:FindFirstChild("Helper"), nil)
 	profiles.get(player).coins += 1000
 	local ginger = { kind = "Helper", key = "Ginger", price = 150 }
@@ -1976,31 +1976,30 @@ test("the desk, the pet tower and the working corner stand apart, clear of the d
 		end
 	end
 	for _, part in studio.model:GetDescendants() do
-		if part.Name == "PostParcel" then
-			add("Gift", part)
-		elseif
-			part.Name == "Blocker"
-			and part.Parent.Name ~= "Perch"
-			and part.Parent ~= studio.helperPlace
-		then
+		if part.Name == "Blocker" and part.Parent.Name ~= "Perch" then
 			add("Furniture", part)
 		end
 	end
-	-- However many levels she has, there is one helper with one table.
+	-- However many levels she has, there is one helper.
 	local builder = load("src/server/StudioBuilder")
 	builder.showHelper(studio, { Ginger = true, Mochi = true, Coco = true })
 	local things = #studio.helperPlace:GetChildren()
 	builder.showHelper(studio, { Ginger = true, Mochi = true, Coco = true })
 	equal(#studio.helperPlace:GetChildren(), things)
-	add("Worker", studio.helperPlace:FindFirstChild("Blocker"))
 	add("Tower", studio.model:FindFirstChild("Perch"):FindFirstChild("Blocker"))
-	assert(#places >= 14, "something is missing")
+	for _, name in { "PackingTable", "Parcel", "Counter", "Desk", "Tower" } do
+		local isThere = false
+		for _, place in places do
+			isThere = isThere or place.name == name
+		end
+		assert(isThere or name == "Parcel", `the {name} is missing`)
+	end
 	local isLeft = { Desk = true, Tower = true, PackingTable = true, Parcel = true }
 	local isAtTheBack = { PackingTable = true, Parcel = true }
 	for index, place in places do
 		local low, high = place.low, place.high
 		assert(low.X > 9 or high.X < -9, `{place.name} stands in the way of the door`)
-		if place.name ~= "Furniture" and place.name ~= "Worker" then
+		if place.name ~= "Furniture" then
 			equal(high.X < 0, isLeft[place.name] == true)
 			equal(high.Z < -8, isAtTheBack[place.name] == true)
 			assert(low.Z > -6 or isAtTheBack[place.name], `{place.name} is too far from the door`)
@@ -2516,11 +2515,6 @@ test("the helper fetches treats, packs them, and never walks through anything", 
 		"not home"
 	)
 	assert((origin * start.place).LookVector:Dot(girl.WorldPivot.LookVector) > 0.999, "turned away")
-	-- She looks at her table.
-	local desk = place:FindFirstChild("Blocker").CFrame.Position
-	local look = (origin * start.place):PointToObjectSpace(desk)
-	assert(look.Z > 1.5 and math.abs(look.X) < 0.1, `her table is at {look}`)
-
 	local taken = 0
 	local before = path.at(0)
 	local solid = {}

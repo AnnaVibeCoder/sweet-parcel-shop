@@ -64,7 +64,7 @@ export type Studio = {
 	tray: Folder,
 	contents: Folder,
 	mailbox: Mailbox,
-	helperPlace: Model, -- the helper's own packing table, and the helper once she is hired
+	helperPlace: Model, -- where the helper works, and the helper once she is hired
 	petPrompt: ProximityPrompt,
 	petHome: CFrame, -- where the pet sits
 	pet: Folder,
@@ -85,7 +85,7 @@ local SCOOP = CFrame.new(ROOM.halfWidth - 3, 0, 0.9) * TO_LEFT
 -- desk with the computer on the side wall under the first window.
 local PET_TOWER = CFrame.new(-14.5, 0, ROOM.halfDepth - 2.9) * CFrame.Angles(0, math.rad(180), 0)
 local DESK = CFrame.new(-ROOM.halfWidth, 0, HouseBuilder.SideWindows.middles[3]) * TO_RIGHT
--- Where the helper works: a spot at the foot of the wall, with her table in front of her. She
+-- Where the helper works: a spot at the foot of the wall, with room for a table before her. She
 -- stands at HelperPath.HOME.
 local HELPER_SPOT = CFrame.new(ROOM.halfWidth, 0, 12.2) * TO_LEFT
 local HELPER_TABLE = 3.7 -- from the wall to its middle
@@ -253,18 +253,17 @@ function StudioBuilder.showSize(studio: Studio, depth: number)
 	floor:SetAttribute("Deeper", depth)
 end
 
--- The second packing table. It is there from the start; the helper comes when she is hired.
-local function buildHelperTable(model: Model, origin: CFrame): Model
+-- Where the helper works, once she is hired. Her table is still to come: put its model here, and
+-- something that stops people. The hearts fly up over it when she has finished a parcel.
+local function buildHelperPlace(model: Model, origin: CFrame): Model
 	local place = group("HelperPlace", "Model", model) :: Model
 	place.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	local tableAt = origin * HELPER_SPOT * CFrame.new(0, 0, HELPER_TABLE)
-	ShopModels.copy("HelperDesk", tableAt, place)
-	-- Stops people at the table, but never clicks.
-	local blocker =
-		block(place, "Blocker", Vector3.new(5.8, 3, 2.5), tableAt * CFrame.new(0, 1.5, 0), CREAM)
-	blocker.Transparency = 1
-	blocker.CanQuery = false
-	buildHearts(blocker)
+	local tableAt = origin * HELPER_SPOT * CFrame.new(0, 2, HELPER_TABLE)
+	local spot = block(place, "HeartsSpot", Vector3.new(5, 1, 2), tableAt, CREAM)
+	spot.Transparency = 1
+	spot.CanCollide = false
+	spot.CanQuery = false
+	buildHearts(spot)
 	return place
 end
 
@@ -304,7 +303,7 @@ function StudioBuilder.build(
 		tray = group("Tray", "Folder", model),
 		contents = contents,
 		mailbox = buildMailbox(model, origin, slot),
-		helperPlace = buildHelperTable(model, origin),
+		helperPlace = buildHelperPlace(model, origin),
 		petPrompt = petPrompt,
 		petHome = petHome,
 		pet = group("Pet", "Folder", model),
@@ -314,7 +313,7 @@ function StudioBuilder.build(
 	return studio
 end
 
--- The girl behind her own table. Only she is tagged: clients make her walk and work. What she
+-- The girl at her own place. Only she is tagged: clients make her walk and work. What she
 -- carries is on her all the time; clients hide it while her hands are empty.
 local function buildHelper(origin: CFrame, place: Instance)
 	local feet = origin * HELPER_SPOT.Rotation + origin:VectorToWorldSpace(HelperPath.HOME)
