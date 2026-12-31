@@ -58,7 +58,8 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
   `src/server/GardenBuilder.luau`). The old tree, `art/sculta/tree.sculta`, is no longer used
 - Petals that fall from the trees now and then: `src/client/PetalFall.luau` (how many, how often, how big)
 - Treats, the parcel, café table, plants, lamps, gifts and the helper: `art/sculta/shop/`, made the
-  same way; newer ones are in `art/sculta/extra/`. The finished ones are in `assets/Shop.rbxm`, and `src/shared/ShopModels.luau` copies them
+  same way; newer ones are in `art/sculta/extra/`, and the icons of the main menu in `art/sculta/menu/`
+  (colours and places of the buttons: `src/client/MenuView.luau`). The finished ones are in `assets/Shop.rbxm`, and `src/shared/ShopModels.luau` copies them
 - Sounds: `src/client/Sounds.luau`
 
 ## Check it

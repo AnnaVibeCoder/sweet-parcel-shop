@@ -1,0 +1,20 @@
+# The painter's palette and brush on the Style button. It leans back a little to show its colours.
+# How far the edge is from the middle: a circle with a soft bite at the lower right.
+def _r(a) = 1.0 - 0.52 * 2.718 ** (-(((a - 322) / 24.0) ** 2)) + 0.05 * cos(a * pi / 90)
+_blob = [(1.02 * _r(5 * i) * cos(pi * i / 36), 0.95 * _r(5 * i) * sin(pi * i / 36)) for i in range(72)]
+def lean(p) = p | rot(68, 0, 0) | move(0, 0, 0.92)
+_plan = _blob
+_low = offset2d(_plan, -0.06, join="round")
+_hole = ellipse2d(0.17, 0.12, at=(-0.08, -0.6), segs=32)
+_board = union([extrude2d(_low, -0.13, 0.13), extrude2d(_plan, -0.08, 0.08)]) | cut(extrude2d(_hole, -1, 1))
+board = lean(_board) | smooth(50) | mat("wood", color=(0.87, 0.62, 0.38), roughness=0.6)
+def dab(x, y, r) = lean(icosphere(r, subdiv=3) | scale(1.1, 1, 0.55) | move(x, y, 0.15)) | smooth(80)
+yellow = dab(-0.28, 0.55, 0.2) | mat("yellow", color=(1.0, 0.72, 0.1), roughness=0.3)
+pink = dab(0.25, 0.6, 0.2) | mat("pink", color=(1.0, 0.33, 0.55), roughness=0.3)
+blue = dab(0.68, 0.33, 0.17) | mat("blue", color=(0.22, 0.52, 0.95), roughness=0.3)
+green = dab(-0.62, 0.1, 0.19) | mat("green", color=(0.33, 0.78, 0.32), roughness=0.3)
+red = dab(-0.55, -0.4, 0.17) | mat("red", color=(0.95, 0.27, 0.25), roughness=0.3)
+def brush(p) = p | rot(0, 33, 0) | move(0.42, -0.5, 0.12)
+handle = brush(revolve([(0, 0), (0.06, 0.02), (0.1, 0.12), (0.115, 0.4), (0.085, 1.0), (0.08, 1.06), (0, 1.06)], segs=28)) | smooth(50) | mat("handle", color=(0.6, 0.28, 0.16), roughness=0.4)
+ferrule = brush(revolve([(0, 1.02), (0.095, 1.02), (0.12, 1.32), (0, 1.32)], segs=28)) | smooth(50) | mat("metal", color=(0.98, 0.9, 0.78), roughness=0.3)
+bristle = brush(revolve([(0, 1.28), (0.11, 1.28), (0.18, 1.45), (0.17, 1.58), (0.08, 1.78), (0.015, 1.92), (0, 1.93)], segs=28)) | smooth(60) | mat("bristle", color=(0.34, 0.17, 0.13), roughness=0.6)

@@ -1,0 +1,16 @@
+# The open book on the Collection button, with a star on its right page. It leans back to be read.
+def lean(p) = p | rot(52, 0, 0) | move(0, 0, 0.88)
+_half = extrude2d([(0, -0.06), (1.24, -0.03), (1.24, 0.08), (0, 0.08)], -0.88, 0.88, plane="xz") | bevel(all, 0.025, segs=2)
+_spine = cyl(0.13, 1.76, axis=y, segs=28) | bevel(all, 0.03, segs=2) | move(0, 0, 0.02)
+cover = lean(union([_half, _half | mirror(x), _spine])) | smooth(40) | mat("blue", color=(0.2, 0.47, 0.82), roughness=0.5)
+_leaf = extrude2d([(0, 0.05), (1.13, 0.05), (1.13, 0.17), (0.8, 0.255), (0.55, 0.32), (0.34, 0.345), (0.18, 0.32), (0.07, 0.25), (0, 0.13)], -0.79, 0.79, plane="xz")
+pages = lean(union([_leaf, _leaf | mirror(x)])) | smooth(40) | mat("paper", color=(1.0, 0.95, 0.87), roughness=0.7)
+# Lines follow the bend of the page.
+def line(y, a, b) = extrude2d([(0.3, 0.33), (a, 0.33), (b, 0.33 - (b - 0.5) * 0.265), (b, 0.352 - (b - 0.5) * 0.265), (0.55, 0.342), (0.34, 0.365), (0.3, 0.362)], y - 0.028, y + 0.028, plane="xz")
+_left = [line(0.45 - 0.22 * i, 0.55, 0.95 - 0.16 * (i % 2)) | rot(0, 0, 180) for i in range(5)]
+_right = [line(-0.3 - 0.2 * i, 0.55, 0.95 - 0.2 * i) for i in range(2)]
+lines = lean(union(_left + _right)) | mat("line", color=(0.6, 0.68, 0.86), roughness=0.8)
+def star2d(r) = fillet2d([((r if i % 2 == 0 else r * 0.56) * sin(pi * i / 5), (r if i % 2 == 0 else r * 0.56) * cos(pi * i / 5), r * 0.13) for i in range(10)], segs=4)
+star = lean(loft([(0.0, star2d(0.33)), (0.08, star2d(0.33)), (0.13, star2d(0.29)), (0.16, star2d(0.2))]) | rot(0, 12, 0) | move(0.6, 0.25, 0.29)) | smooth(60) | mat("gold", color=(1.0, 0.76, 0.2), roughness=0.3)
+_ribbon = extrude2d([(-0.08, -1.12), (0, -1.03), (0.08, -1.12), (0.08, -0.7), (-0.08, -0.7)], 0.1, 0.16)
+ribbon = lean(_ribbon) | mat("red", color=(0.93, 0.25, 0.38), roughness=0.5)

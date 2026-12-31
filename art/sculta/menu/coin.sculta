@@ -1,0 +1,9 @@
+# The coin beside the player's money: a thick rim, a puffy star and a pink bow. It faces the front.
+def star2d(r) = fillet2d([((r if i % 2 == 0 else r * 0.56) * sin(pi * i / 5), (r if i % 2 == 0 else r * 0.56) * cos(pi * i / 5), r * 0.13) for i in range(10)], segs=4)
+_up = 1.0
+coin = revolve([(0, -0.16), (0.9, -0.16), (0.98, -0.1), (1.0, 0), (0.98, 0.12), (0.92, 0.18), (0.84, 0.18), (0.78, 0.13), (0.75, 0.06), (0, 0.06)], segs=64) | rot(90, 0, 0) | move(0, 0, _up) | smooth(50) | mat("gold", color=(1.0, 0.71, 0.24), roughness=0.3)
+star = loft([(0.0, star2d(0.56)), (0.1, star2d(0.56)), (0.16, star2d(0.52)), (0.2, star2d(0.44)), (0.22, star2d(0.3))]) | rot(90, 0, 0) | move(0, 0, _up - 0.02) | smooth(60) | mat("light", color=(1.0, 0.9, 0.56), roughness=0.3)
+_loop = torus(0.17, 0.14, segs=36, rings=18) | rot(90, 0, 0) | scale(1.35, 1.3, 1.05) | rot(0, -12, 0) | move(0.31, 0, 0.03)
+_tail = box(0.17, 0.1, 0.36) | bevel(all, 0.04, segs=3) | rot(0, -28, 0) | move(0.17, 0, -0.27)
+_knot = icosphere(0.14, subdiv=3) | scale(1, 1.2, 1.1)
+bow = union([_loop, _loop | mirror(x), _tail, _tail | mirror(x), _knot]) | rot(0, 24, 0) | move(0.52, -0.26, 1.66) | smooth(60) | mat("pink", color=(1.0, 0.58, 0.75), roughness=0.45)

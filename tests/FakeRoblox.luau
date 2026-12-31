@@ -35,6 +35,8 @@ local function giveSignal(class: string, name: string)
 	end, function() end)
 end
 giveSignal("GuiButton", "Activated")
+giveSignal("GuiObject", "MouseEnter")
+giveSignal("GuiObject", "MouseLeave")
 giveSignal("ClickDetector", "MouseClick")
 giveSignal("ProximityPrompt", "Triggered")
 

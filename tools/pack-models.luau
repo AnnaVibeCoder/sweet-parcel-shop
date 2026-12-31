@@ -4,8 +4,9 @@
 --   lune run tools/pack-models garden PATH_TO_SCULTA
 --   lune run tools/pack-models shop PATH_TO_SCULTA
 --   lune run tools/pack-models extra PATH_TO_SCULTA
+--   lune run tools/pack-models menu PATH_TO_SCULTA
 -- extra is for new models for the shop, so that the others need no new import.
--- It writes art/sculta/garden.glb, shop.glb or extra.glb, and a list of where each mesh belongs and its
+-- It writes art/sculta/garden.glb, or the same for the other sets, and a list of where each mesh belongs and its
 -- colour for tools/take-model.luau.
 
 local fs = require("@lune/fs")
@@ -54,10 +55,23 @@ local SHOP: { [string]: string } = {
 	helper = "Helper",
 }
 local EXTRA: { [string]: string } = { mailbox = "Mailbox", coins = "Coins", minishop = "MiniShop" }
+-- The pictures on the buttons of the main menu.
+local MENU: { [string]: string } = {
+	cakeslice = "CakeSlice",
+	palette = "Palette",
+	star = "Star",
+	book = "Book",
+	present = "Present",
+	coin = "BowCoin",
+}
 type Model = { file: string, name: string, at: { number } }
 local MODELS: { Model } = GARDEN
-local names = if set == "shop" then SHOP elseif set == "extra" then EXTRA else nil
-assert(names or set == "garden", "say which set: garden, shop or extra")
+local names = if set == "shop"
+	then SHOP
+	elseif set == "extra" then EXTRA
+	elseif set == "menu" then MENU
+	else nil
+assert(names or set == "garden", "say which set: garden, shop, extra or menu")
 if names then
 	MODELS = {}
 	local files = {}

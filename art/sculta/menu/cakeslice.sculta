@@ -1,0 +1,19 @@
+# The slice of strawberry cake on the Shop button. Its cut side looks to the front.
+def wedge(g) = fillet2d([(-1.0 - g, -0.12, 0.08), (0.66 + g * 0.6, -0.62 - g, 0.08), (0.8 + g, 0.62 + g, 0.08)], segs=4)
+plate = revolve([(0, 0), (0.7, 0), (0.8, 0.03), (1.22, 0.12), (1.25, 0.16), (1.2, 0.18), (0.8, 0.1), (0, 0.1)], segs=64) | scale(1, 0.82, 1) | smooth(50) | mat("plate", color=(0.86, 0.9, 1.0), roughness=0.3)
+def layer(a, b, g=0) = extrude2d(wedge(g), a, b) | bevel(top_rim, 0.03, segs=2)
+sponge = union([layer(0.1, 0.42), layer(0.66, 0.96)]) | smooth(40) | mat("sponge", color=(1.0, 0.82, 0.48), roughness=0.8)
+filling = extrude2d(wedge(0.01), 0.4, 0.68) | smooth(40) | mat("cream", color=(1.0, 0.96, 0.92), roughness=0.5)
+def _drop(x, y, d) = union([cyl(0.085, d, segs=24, z0=1.06 - d), icosphere(0.085, subdiv=3) | move(0, 0, 1.06 - d)]) | move(x, y, 0)
+_drops = [_drop(-0.74 + 0.27 * i, -0.215 - 0.081 * i, 0.16 + 0.1 * ((i * 2) % 3)) for i in range(6)]
+icing = union([extrude2d(wedge(0.045), 0.95, 1.12) | bevel(all, 0.015, segs=2)] + _drops) | smooth(50) | mat("cream", color=(1.0, 0.96, 0.92), roughness=0.5)
+_dir = -16.8
+_berries = [icosphere(0.115, subdiv=3) | scale(1.15, 0.35, 1) | rot(0, 0, _dir) | move(-0.55 + 0.36 * i, -0.265 - 0.109 * i, 0.54) for i in range(4)]
+berries = union(_berries) | smooth(60) | mat("jam", color=(0.97, 0.42, 0.48), roughness=0.4)
+_whirl = [torus(0.2 - 0.055 * i, 0.1 - 0.012 * i, segs=28, rings=14) | move(0.52, 0.12, 1.17 + 0.12 * i) for i in range(3)]
+whip = union(_whirl + [icosphere(0.09, subdiv=2) | scale(1, 1, 1.5) | move(0.52, 0.12, 1.48)]) | smooth(60) | mat("cream", color=(1.0, 0.96, 0.92), roughness=0.5)
+_berry = [(0, 0), (0.06, 0.008), (0.12, 0.035), (0.18, 0.09), (0.235, 0.17), (0.275, 0.26), (0.297, 0.35), (0.29, 0.43), (0.25, 0.5), (0.17, 0.55), (0.08, 0.565), (0, 0.565)]
+def _sit(p) = p | rot(180, 0, 0) | rot(8, -14, 0) | move(-0.12, -0.1, 1.64)
+strawberry = _sit(revolve(_berry, segs=48)) | smooth(70) | mat("berry", color=(0.92, 0.17, 0.24), roughness=0.4)
+_seed = icosphere(0.024, subdiv=1) | scale(0.6, 0.8, 1.4)
+seeds = _sit(union([_seed | move([0.19, 0.262, 0.294][j], 0, [0.11, 0.22, 0.34][j]) | rot(0, 0, 45 * i + 22 * j) for i in range(8) for j in range(3)])) | mat("seed", color=(1.0, 0.75, 0.4), roughness=0.5)

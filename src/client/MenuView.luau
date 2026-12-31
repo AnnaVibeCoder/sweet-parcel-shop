@@ -1,13 +1,16 @@
 --!strict
--- The main menu: coins on top, then one big button and four small ones. Icons are emoji, so
--- the game needs no uploaded images; to use your own art, swap the icon label for an ImageLabel.
+-- The main menu: coins on top, then one big button and four small ones. The icons are 3D models
+-- from art/sculta/menu. While one of them is not in assets/Shop.rbxm, an emoji takes its place.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local CoinIcon = require(ReplicatedStorage.Shared.CoinIcon)
 local Format = require(ReplicatedStorage.Shared.Format)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local Pets = require(ReplicatedStorage.Shared.Config.Pets)
+local ShopModels = require(ReplicatedStorage.Shared.ShopModels)
+local ShopPictures = require(script.Parent.ShopPictures)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Widgets = require(script.Parent.Widgets)
 
@@ -24,68 +27,92 @@ export type MenuView = {
 
 type Setup = {
 	item: Item,
-	icon: string,
+	model: string, -- in ReplicatedStorage.ShopModels
+	turn: number, -- degrees; more shows more of its left side
+	emoji: string,
 	key: string,
 	color: Color3,
-	x: number,
-	y: number,
-	width: number,
-	height: number,
+	edge: Color3,
+	sparkle: Color3,
+	at: Vector2,
+	size: Vector2,
 }
+
+local WHITE = Color3.fromRGB(255, 255, 255)
+local CREAM = Color3.fromRGB(255, 249, 244)
+local BROWN = Color3.fromRGB(104, 58, 56)
+local GOLD = Color3.fromRGB(255, 190, 80)
+local RAY = Color3.fromRGB(255, 236, 160)
+local SMALL = Vector2.new(110, 88)
+local WIDTH = 232
 
 local SETUPS: { Setup } = {
 	{
 		item = "Shop",
-		icon = "🍰",
+		model = "CakeSlice",
+		turn = 14,
+		emoji = "🍰",
 		key = "R",
-		color = Color3.fromRGB(255, 205, 222),
-		x = 0,
-		y = 62,
-		width = 220,
-		height = 82,
+		color = Color3.fromRGB(255, 182, 211),
+		edge = Color3.fromRGB(205, 105, 145),
+		sparkle = WHITE,
+		at = Vector2.new(0, 60),
+		size = Vector2.new(WIDTH, 80),
 	},
 	{
 		item = "Style",
-		icon = "🎨",
+		model = "Palette",
+		turn = 0,
+		emoji = "🎨",
 		key = "C",
-		color = Color3.fromRGB(255, 220, 195),
-		x = 0,
-		y = 156,
-		width = 104,
-		height = 88,
+		color = Color3.fromRGB(255, 214, 182),
+		edge = Color3.fromRGB(205, 135, 100),
+		sparkle = GOLD,
+		at = Vector2.new(0, 154),
+		size = SMALL,
 	},
 	{
 		item = "Upgrades",
-		icon = "⭐",
+		model = "Star",
+		turn = 12,
+		emoji = "⭐",
 		key = "T",
-		color = Color3.fromRGB(255, 238, 180),
-		x = 116,
-		y = 156,
-		width = 104,
-		height = 88,
+		color = Color3.fromRGB(255, 233, 160),
+		edge = Color3.fromRGB(205, 155, 70),
+		sparkle = GOLD,
+		at = Vector2.new(WIDTH - SMALL.X, 154),
+		size = SMALL,
 	},
 	{
 		item = "Collection",
-		icon = "📖",
+		model = "Book",
+		turn = 0,
+		emoji = "📖",
 		key = "J",
-		color = Color3.fromRGB(222, 208, 255),
-		x = 0,
-		y = 256,
-		width = 104,
-		height = 88,
+		color = Color3.fromRGB(212, 194, 255),
+		edge = Color3.fromRGB(140, 115, 195),
+		sparkle = WHITE,
+		at = Vector2.new(0, 256),
+		size = SMALL,
 	},
 	{
 		item = "Rewards",
-		icon = "🎁",
+		model = "Present",
+		turn = 24,
+		emoji = "🎁",
 		key = "G",
-		color = Color3.fromRGB(195, 240, 222),
-		x = 116,
-		y = 256,
-		width = 104,
-		height = 88,
+		color = Color3.fromRGB(180, 238, 208),
+		edge = Color3.fromRGB(95, 165, 130),
+		sparkle = WHITE,
+		at = Vector2.new(WIDTH - SMALL.X, 256),
+		size = SMALL,
 	},
 }
 
+local EDGE = 2 -- pixels
+local GUIDE_EDGE = 5
+local CORNER = 20
+local GROW = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local GAIN_SECONDS = 2
 
 local MenuView = {}
@@ -96,6 +123,35 @@ for _, setup in SETUPS do
 	MenuView.Keys[setup.key] = setup.item
 end
 
+local function corner(target: GuiObject, radius: number)
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0, radius)
+	round.Parent = target
+end
+
+local function outline(target: GuiObject, color: Color3, thickness: number): UIStroke
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = color
+	stroke.Thickness = thickness
+	stroke.Parent = target
+	return stroke
+end
+
+-- Light from above, and a darker lip at the bottom, as if it were soft and thick.
+local function shade(target: GuiObject, color: Color3)
+	target.BackgroundColor3 = WHITE
+	local shades = Instance.new("UIGradient")
+	shades.Rotation = 90
+	shades.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, color:Lerp(WHITE, 0.4)),
+		ColorSequenceKeypoint.new(0.45, color),
+		ColorSequenceKeypoint.new(0.88, color),
+		ColorSequenceKeypoint.new(1, color:Lerp(Color3.fromRGB(190, 90, 100), 0.22)),
+	})
+	shades.Parent = target
+end
+
 local function pill(
 	name: string,
 	text: string,
@@ -104,85 +160,163 @@ local function pill(
 	color: Color3,
 	parent: Instance
 ): TextLabel
-	local label = Widgets.label(name, position, size, parent, 13)
+	local label = Widgets.label(name, position, size, parent, 15)
 	label.BackgroundTransparency = 0
 	label.BackgroundColor3 = color
-	label.TextColor3 = Widgets.Colors.ButtonText
-	label.Font = Enum.Font.GothamBold
+	label.TextColor3 = WHITE
+	label.Font = Enum.Font.FredokaOne
 	label.TextXAlignment = Enum.TextXAlignment.Center
 	label.Text = text
 	label.ZIndex = 3
-	Widgets.round(label)
+	corner(label, 13)
+	outline(label, color:Lerp(BROWN, 0.45), 1.5)
 	return label
 end
 
--- Returns the button, and its "New" badge.
+-- Three short lines that fan out from something new. turn: degrees, 0 points up.
+local function rays(middle: UDim2, turn: number, parent: Instance)
+	for index = -1, 1 do
+		local angle = turn + index * 32
+		local ray = Instance.new("Frame")
+		ray.Name = "Ray"
+		ray.AnchorPoint = Vector2.new(0.5, 0.5)
+		ray.Position = middle
+			+ UDim2.fromOffset(math.sin(math.rad(angle)) * 11, -math.cos(math.rad(angle)) * 11)
+		ray.Size = UDim2.fromOffset(4, if index == 0 then 11 else 9)
+		ray.Rotation = angle
+		ray.BackgroundColor3 = RAY
+		ray.BorderSizePixel = 0
+		ray.Parent = parent
+		corner(ray, 2)
+	end
+end
+
+local function sparkle(symbol: string, at: UDim2, size: number, color: Color3, parent: Instance)
+	local label = Widgets.label("Sparkle", at, UDim2.fromOffset(size, size), parent, size)
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.TextXAlignment = Enum.TextXAlignment.Center
+	label.TextWrapped = false
+	label.TextColor3 = color
+	label.Text = symbol
+end
+
+-- A 3D model around this middle, or nil while there is no such model.
+local function picture(
+	model: string,
+	turn: number,
+	middle: UDim2,
+	size: UDim2,
+	parent: Instance
+): ViewportFrame?
+	if not ShopModels.find(model) then
+		return nil
+	end
+	local frame = ShopPictures.new(middle, size, parent)
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.ZIndex = 2
+	ShopPictures.showIcon(frame, model, turn)
+	return frame
+end
+
+-- Returns the button, its edge, and its "New" badge.
 local function buildItem(
 	setup: Setup,
 	parent: Instance,
 	onOpen: (Item) -> ()
-): (TextButton, TextLabel)
+): (TextButton, UIStroke, TextLabel)
 	local button = Widgets.button(
 		setup.item,
-		UDim2.fromOffset(setup.x, setup.y),
-		UDim2.fromOffset(setup.width, setup.height),
+		UDim2.fromOffset(setup.at.X, setup.at.Y),
+		UDim2.fromOffset(setup.size.X, setup.size.Y),
 		parent
 	)
 	button.Text = ""
-	button.BackgroundColor3 = setup.color
+	local round = button:FindFirstChildOfClass("UICorner") :: UICorner
+	round.CornerRadius = UDim.new(0, CORNER)
+	shade(button, setup.color)
+	local edge = outline(button, setup.edge, EDGE)
 	button.Activated:Connect(function()
 		onOpen(setup.item)
 	end)
 
-	local isWide = setup.width > setup.height * 2
-	local icon = Widgets.label(
-		"Icon",
-		if isWide then UDim2.fromOffset(10, 8) else UDim2.fromOffset(0, 6),
-		if isWide then UDim2.new(0, 70, 1, -16) else UDim2.new(1, 0, 1, -34),
-		button,
-		if isWide then 52 else 38
-	)
-	icon.TextXAlignment = Enum.TextXAlignment.Center
-	icon.TextColor3 = Widgets.Colors.ButtonText -- emoji are tinted by the text colour
-	icon.Text = setup.icon
+	-- A thin line of light just inside the edge.
+	local shine = Instance.new("Frame")
+	shine.Name = "Shine"
+	shine.Position = UDim2.fromOffset(4, 4)
+	shine.Size = UDim2.new(1, -8, 1, -8)
+	shine.BackgroundTransparency = 1
+	shine.Parent = button
+	corner(shine, CORNER - 4)
+	outline(shine, WHITE, 1.5).Transparency = 0.45
+
+	local isWide = setup.size.X > setup.size.Y * 2
+	local middle = if isWide then UDim2.fromOffset(58, 38) else UDim2.new(0.5, 0, 0, 34)
+	local size = if isWide then UDim2.fromOffset(104, 78) else UDim2.fromOffset(94, 62)
+	local spread = if isWide then 48 else 40
+	sparkle("✦", middle + UDim2.fromOffset(-spread, 6), 15, setup.sparkle, button)
+	sparkle("✦", middle + UDim2.fromOffset(spread, 12), 12, setup.sparkle, button)
+	if isWide then
+		local pink = Color3.fromRGB(250, 125, 165)
+		sparkle("♥", middle + UDim2.fromOffset(-34, -20), 14, pink, button)
+		sparkle("♥", middle + UDim2.fromOffset(44, -18), 19, pink, button)
+	end
+
+	local icon: GuiObject? = picture(setup.model, setup.turn, middle, size, button)
+	if not icon then
+		local emoji = Widgets.label("Icon", middle, size, button, if isWide then 52 else 38)
+		emoji.AnchorPoint = Vector2.new(0.5, 0.5)
+		emoji.TextXAlignment = Enum.TextXAlignment.Center
+		emoji.TextColor3 = WHITE -- emoji are tinted by the text colour
+		emoji.Text = setup.emoji
+		emoji.ZIndex = 2
+		icon = emoji
+	end
+	local growth = Instance.new("UIScale")
+	growth.Parent = icon
+	button.MouseEnter:Connect(function()
+		TweenService:Create(growth, GROW, { Scale = 1.15 }):Play()
+	end)
+	button.MouseLeave:Connect(function()
+		TweenService:Create(growth, GROW, { Scale = 1 }):Play()
+	end)
+
 	local name = Widgets.label(
 		"Name",
-		if isWide then UDim2.fromOffset(86, 0) else UDim2.new(0, 0, 1, -28),
-		if isWide then UDim2.new(1, -92, 1, 0) else UDim2.new(1, 0, 0, 24),
+		if isWide then UDim2.fromOffset(112, 0) else UDim2.new(0, 0, 1, -28),
+		if isWide then UDim2.new(1, -122, 1, 0) else UDim2.new(1, 0, 0, 22),
 		button,
-		if isWide then 28 else 15
+		if isWide then 38 else 18
 	)
-	name.Font = Enum.Font.GothamBold
+	name.Font = Enum.Font.FredokaOne
+	name.TextColor3 = BROWN
 	name.TextXAlignment = Enum.TextXAlignment.Center
 	name.Text = setup.item
+	name.ZIndex = 2
 
-	local key = pill(
-		"Key",
-		setup.key,
-		UDim2.fromOffset(-5, -5),
-		UDim2.fromOffset(22, 22),
-		Widgets.Colors.Panel,
-		button
-	)
-	key.TextColor3 = Widgets.Colors.Text
+	if not isWide then
+		local at = UDim2.fromOffset(-6, -6)
+		local key = pill("Key", setup.key, at, UDim2.fromOffset(25, 25), CREAM, button)
+		key.TextColor3 = BROWN
+	end
 	local new = pill(
 		"New",
 		"New",
-		UDim2.new(1, -44, 0, -8),
-		UDim2.fromOffset(50, 24),
-		Color3.fromRGB(215, 50, 90),
+		UDim2.new(1, -42, 0, -9),
+		UDim2.fromOffset(46, 26),
+		Color3.fromRGB(230, 62, 88),
 		button
 	)
 	new.Visible = false
-	return button, new
+	rays(UDim2.fromScale(1, 0), 45, new)
+	return button, edge, new
 end
 
 function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 	local menu = Widgets.panel(
 		"Menu",
 		Vector2.new(0, 0.5),
-		UDim2.new(0, 14, 0.6, 0),
-		UDim2.fromOffset(220, 344),
+		UDim2.new(0, 20, 0.6, 0),
+		UDim2.fromOffset(WIDTH, 344),
 		parent
 	)
 	menu.BackgroundTransparency = 1
@@ -190,20 +324,26 @@ function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 
 	local bar = Instance.new("Frame")
 	bar.Name = "CoinBar"
-	bar.Size = UDim2.new(1, 0, 0, 50)
-	bar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	bar.Position = UDim2.fromOffset(14, 4)
+	bar.Size = UDim2.new(1, -34, 0, 42)
 	bar.BorderSizePixel = 0
 	bar.Parent = menu
-	Widgets.round(bar)
-	CoinIcon.new(bar, UDim2.fromOffset(-5, -8), 66)
-	local coins = Widgets.label("Coins", UDim2.fromOffset(62, 0), UDim2.new(1, -72, 1, 0), bar, 26)
-	coins.Font = Enum.Font.GothamBlack
+	corner(bar, 16)
+	shade(bar, CREAM)
+	outline(bar, Color3.fromRGB(190, 145, 140), EDGE)
+	rays(UDim2.fromOffset(-10, 16), -75, bar)
+	if not picture("BowCoin", 14, UDim2.fromOffset(22, 18), UDim2.fromOffset(78, 64), bar) then
+		CoinIcon.new(bar, UDim2.fromOffset(-10, -12), 64)
+	end
+	local coins = Widgets.label("Coins", UDim2.fromOffset(56, 0), UDim2.new(1, -66, 1, 0), bar, 27)
+	coins.Font = Enum.Font.FredokaOne
+	coins.TextColor3 = BROWN
 	coins.TextXAlignment = Enum.TextXAlignment.Center
 	coins.Text = "..."
 	local bonus = pill(
 		"Bonus",
 		"",
-		UDim2.new(0.5, -28, 0, -14),
+		UDim2.new(1, -50, 0, -14),
 		UDim2.fromOffset(60, 22),
 		Color3.fromRGB(35, 125, 85),
 		bar
@@ -239,8 +379,10 @@ function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 
 	local badges: { [string]: TextLabel } = {}
 	local buttons: { [string]: TextButton } = {}
+	local edges: { [string]: UIStroke } = {}
 	for _, setup in SETUPS do
-		buttons[setup.item], badges[setup.item] = buildItem(setup, menu, onOpen)
+		local item = setup.item
+		buttons[item], edges[item], badges[item] = buildItem(setup, menu, onOpen)
 	end
 
 	local dim = Widgets.dim(menu)
@@ -248,14 +390,10 @@ function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 	local upgrades = buttons.Upgrades
 	local pointer, words =
 		Widgets.pointer(UDim2.fromOffset(330, 64), "◀", UDim2.new(0, -86, 0.5, -45), menu)
-	pointer.Position = upgrades.Position + UDim2.fromOffset(192, 12)
+	pointer.Position = upgrades.Position + UDim2.fromOffset(200, 12)
 	pointer.ZIndex = 5
-	local ring = Instance.new("UIStroke")
-	ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	ring.Color = Widgets.Colors.ButtonText
-	ring.Thickness = 5
-	ring.Enabled = false
-	ring.Parent = upgrades
+	local edge = edges.Upgrades
+	local edgeColor = edge.Color
 
 	local steadyBonus, streak = 0, 0 -- steady: from the pet
 	local function showBonus()
@@ -286,7 +424,9 @@ function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 		end,
 		guide = function(text: string?)
 			local isShown = text ~= nil
-			dim.Visible, pointer.Visible, ring.Enabled = isShown, isShown, isShown
+			dim.Visible, pointer.Visible = isShown, isShown
+			edge.Color = if isShown then WHITE else edgeColor
+			edge.Thickness = if isShown then GUIDE_EDGE else EDGE
 			words.Text = text or ""
 			upgrades.ZIndex = if isShown then 5 else 1
 			menu.ZIndex = if isShown then 4 else 1 -- above the order card, below the windows

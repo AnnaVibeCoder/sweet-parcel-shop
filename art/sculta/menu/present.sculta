@@ -1,0 +1,12 @@
+# The present on the Rewards button: a cream box with a red ribbon and a big soft bow.
+body = box(1.6, 1.3, 1.0, z0=0) | bevel(all, 0.09, segs=4) | smooth(40) | mat("cream", color=(1.0, 0.87, 0.68), roughness=0.7)
+lid = box(1.84, 1.5, 0.36, z0=0.92) | bevel(all, 0.09, segs=4) | smooth(40) | mat("lid", color=(1.0, 0.93, 0.79), roughness=0.7)
+_band = box(0.4, 1.36, 0.98, z0=0.0) | bevel(all, 0.03, segs=2)
+_over = box(0.42, 1.58, 0.42, z0=0.9) | bevel(all, 0.06, segs=3)
+_side = box(1.66, 0.4, 0.98, z0=0.0) | bevel(all, 0.03, segs=2)
+_across = box(1.92, 0.42, 0.42, z0=0.9) | bevel(all, 0.06, segs=3)
+_loop = torus(0.23, 0.185, segs=36, rings=18) | rot(90, 0, 0) | scale(1.35, 1.7, 0.95) | rot(0, -22, 0) | move(0.44, -0.05, 1.62)
+_tail = box(0.2, 0.1, 0.5) | bevel(all, 0.04, segs=3) | rot(0, 60, 0) | move(0.34, -0.36, 1.36)
+_knot = icosphere(0.22, subdiv=3) | scale(1, 1.5, 1) | move(0, -0.08, 1.5)
+ribbon = union([_band, _over, _side, _across]) | smooth(40) | mat("red", color=(0.87, 0.13, 0.24), roughness=0.45)
+bow = union([_loop, _loop | mirror(x), _tail, _tail | mirror(x), _knot]) | smooth(60) | mat("bow", color=(0.95, 0.2, 0.32), roughness=0.45)

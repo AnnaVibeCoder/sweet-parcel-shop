@@ -1,0 +1,7 @@
+# The puffy star on the Upgrades button. It faces the front, about 2 studs wide.
+_n = 10
+def ring(k) = [(k * (1.18 if i % 2 == 0 else 0.68) * sin(pi * i / 5), k * (1.18 if i % 2 == 0 else 0.68) * cos(pi * i / 5)) for i in range(_n)]
+def soft(k) = fillet2d([(p[0], p[1], k * (0.2 if i % 2 == 0 else 0.12)) for (i, p) in [(j, ring(k)[j]) for j in range(_n)]], segs=10)
+_steps = [-84, -72, -60, -48, -36, -24, -12, 0, 12, 24, 36, 48, 60, 72, 84]
+_body = loft([(0.44 * sin(a * pi / 180), soft(cos(a * pi / 180) ** 0.62)) for a in _steps]) | rot(90, 0, 0) | move(0, 0, 1.02)
+star = _body | smooth(80) | mat("gold", color=(1.0, 0.76, 0.2), roughness=0.3)

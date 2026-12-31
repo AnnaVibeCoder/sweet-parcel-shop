@@ -75,6 +75,12 @@ local RECIPES: { [string]: Recipe } = {
 		centres = "art/sculta/extra-centres.json",
 		isGrouped = true,
 	},
+	menu = {
+		file = "assets/Shop.rbxm", -- added to the shop's own models
+		scale = 1,
+		centres = "art/sculta/menu-centres.json",
+		isGrouped = true,
+	},
 	pettower = {
 		file = "assets/Shop.rbxm", -- added to the shop's own models
 		scale = 1,
