@@ -191,13 +191,32 @@ local function rays(middle: UDim2, turn: number, parent: Instance)
 	end
 end
 
-local function sparkle(symbol: string, at: UDim2, size: number, color: Color3, parent: Instance)
-	local label = Widgets.label("Sparkle", at, UDim2.fromOffset(size, size), parent, size)
+local function heart(at: UDim2, size: number, parent: Instance)
+	local label = Widgets.label("Heart", at, UDim2.fromOffset(size, size), parent, size)
 	label.AnchorPoint = Vector2.new(0.5, 0.5)
 	label.TextXAlignment = Enum.TextXAlignment.Center
 	label.TextWrapped = false
-	label.TextColor3 = color
-	label.Text = symbol
+	label.TextColor3 = Color3.fromRGB(250, 125, 165)
+	label.Text = "♥"
+end
+
+-- A star with four points, put together from frames: Roblox's fonts have none.
+local function sparkle(at: UDim2, size: number, color: Color3, parent: Instance)
+	local function piece(width: number, height: number, turn: number)
+		local frame = Instance.new("Frame")
+		frame.Name = "Sparkle"
+		frame.AnchorPoint = Vector2.new(0.5, 0.5)
+		frame.Position = at
+		frame.Size = UDim2.fromOffset(width, height)
+		frame.Rotation = turn
+		frame.BackgroundColor3 = color
+		frame.BorderSizePixel = 0
+		frame.Parent = parent
+		corner(frame, 1)
+	end
+	piece(2, size, 0)
+	piece(size, 2, 0)
+	piece(size * 0.4, size * 0.4, 45)
 end
 
 -- A 3D model around this middle, or nil while there is no such model.
@@ -253,12 +272,11 @@ local function buildItem(
 	local middle = if isWide then UDim2.fromOffset(58, 38) else UDim2.new(0.5, 0, 0, 34)
 	local size = if isWide then UDim2.fromOffset(104, 78) else UDim2.fromOffset(94, 62)
 	local spread = if isWide then 48 else 40
-	sparkle("✦", middle + UDim2.fromOffset(-spread, 6), 15, setup.sparkle, button)
-	sparkle("✦", middle + UDim2.fromOffset(spread, 12), 12, setup.sparkle, button)
+	sparkle(middle + UDim2.fromOffset(-spread, 6), 14, setup.sparkle, button)
+	sparkle(middle + UDim2.fromOffset(spread, 12), 11, setup.sparkle, button)
 	if isWide then
-		local pink = Color3.fromRGB(250, 125, 165)
-		sparkle("♥", middle + UDim2.fromOffset(-34, -20), 14, pink, button)
-		sparkle("♥", middle + UDim2.fromOffset(44, -18), 19, pink, button)
+		heart(middle + UDim2.fromOffset(-34, -20), 14, button)
+		heart(middle + UDim2.fromOffset(44, -18), 19, button)
 	end
 
 	local icon: GuiObject? = picture(setup.model, setup.turn, middle, size, button)

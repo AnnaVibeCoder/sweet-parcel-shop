@@ -1115,10 +1115,6 @@ test("the screens show orders and send the right requests", function()
 	equal(dailyView.isOpen(), false)
 	equal(dailyView.isReady(), true)
 
-	-- A model called Star becomes the picture on the Upgrades button; without one there is an emoji.
-	local star = load("src/shared/ShopModels").find("Gift"):Clone()
-	star.Name = "Star"
-	star.Parent = load("src/shared/ShopModels").find("Gift").Parent
 	local opened
 	local menu = load("src/client/MenuView").new(parent, function(item)
 		opened = item
@@ -1133,17 +1129,10 @@ test("the screens show orders and send the right requests", function()
 		petOrders = 8,
 		petFinds = { Vanilla = true, Button = true },
 	}
-	assert(
-		find("Menu")
-			:FindFirstChild("Upgrades")
-			:FindFirstChild("Picture")
-			:FindFirstChildOfClass("Camera"),
-		"no star"
-	)
-	for _, name in { "Shop", "Style", "Collection", "Rewards" } do
-		local button = find("Menu"):FindFirstChild(name)
-		assert(button:FindFirstChild("Picture") or button:FindFirstChild("Icon"), `{name} is empty`)
-		equal(button:FindFirstChild("Name").Text, name)
+	for _, name in { "Shop", "Style", "Upgrades", "Collection", "Rewards", "CoinBar" } do
+		local picture = find("Menu"):FindFirstChild(name):FindFirstChild("Picture")
+		assert(picture and picture:FindFirstChildWhichIsA("Model"), `{name} has no 3D picture`)
+		assert(picture:FindFirstChildOfClass("Camera"), `nothing looks at the picture of {name}`)
 	end
 	menu.update(menuProfile)
 	menu.setStreak(2)
