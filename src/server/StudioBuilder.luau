@@ -26,7 +26,6 @@ local Styles = require(ReplicatedStorage.Shared.Config.Styles)
 local Sweets = require(ReplicatedStorage.Shared.Config.Sweets)
 local Tags = require(ReplicatedStorage.Shared.Tags)
 local Types = require(ReplicatedStorage.Shared.Types)
-local Unlocks = require(ReplicatedStorage.Shared.Unlocks)
 
 export type Look = { box: Color3, tissue: Styles.Style, tape: Styles.Style }
 
@@ -63,9 +62,7 @@ export type Studio = {
 	tray: Folder,
 	contents: Folder,
 	mailbox: Mailbox,
-	helpers: Folder, -- the helper and her table, once she is hired
-	helperSign: BillboardGui, -- where the first helper will work, until she is hired
-	helperMark: Folder, -- on the floor there
+	helperPlace: Model, -- the helper's own packing table, and the helper once she is hired
 	petPrompt: ProximityPrompt,
 	petHome: CFrame, -- where the pet sits
 	pet: Folder,
@@ -107,7 +104,6 @@ local PARCEL = CFrame.new(0, 3, -1) -- from the middle of the packing table; on 
 
 local CREAM = Color3.fromRGB(255, 246, 232)
 local WOOD = Color3.fromRGB(226, 184, 140)
-local PINK = Color3.fromRGB(245, 160, 195)
 local MINT = Color3.fromRGB(190, 232, 214)
 local LOCKED = Color3.fromRGB(150, 140, 150)
 local INK = Color3.fromRGB(95, 65, 80)
@@ -237,45 +233,6 @@ function StudioBuilder.buildEmptyMailbox(model: Model, origin: CFrame, slotOfHou
 	wall.CastShadow = false
 end
 
-local function buildHelperMark(model: Model, spot: CFrame): Folder
-	local mark = group("HelperMark", "Folder", model)
-	local kit = Shapes.new(mark, spot * CFrame.new(0, 0, HELPER_TABLE))
-	kit.disc("Mark", 5, 0.06, CFrame.new(0, 0.05, 0), PINK)
-	kit.disc("Mark", 4.6, 0.06, CFrame.new(0, 0.06, 0), CREAM)
-	kit.add("Mark", Vector3.new(1.6, 0.06, 0.45), CFrame.new(0, 0.08, 0), PINK)
-	kit.add("Mark", Vector3.new(0.45, 0.06, 1.6), CFrame.new(0, 0.08, 0), PINK)
-	return mark
-end
-
-local function buildHelperSign(model: Model, helperAt: CFrame): BillboardGui
-	local at = helperAt * CFrame.new(0, 3.4, HELPER_TABLE) -- over the mark
-	local spot = block(model, "HelperSpot", Vector3.one, at, CREAM)
-	spot.Transparency = 1
-	spot.CanCollide = false
-	spot.CanQuery = false -- never in the way of a click
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "HelperSign"
-	gui.Size = UDim2.fromScale(4.6, 1.3) -- studs
-	gui.MaxDistance = 45
-	gui.Parent = spot
-	local label = Instance.new("TextLabel")
-	label.Name = "Text"
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundColor3 = CREAM
-	label.Font = Enum.Font.GothamBold
-	label.TextColor3 = INK
-	label.TextScaled = true
-	label.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.3, 0)
-	corner.Parent = label
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft, padding.PaddingRight = UDim.new(0.06, 0), UDim.new(0.06, 0)
-	padding.PaddingTop, padding.PaddingBottom = UDim.new(0.1, 0), UDim.new(0.1, 0)
-	padding.Parent = label
-	return gui
-end
-
 -- The house's own colours, unless the player painted over them.
 function StudioBuilder.houseColors(
 	slot: number,
@@ -324,6 +281,21 @@ function StudioBuilder.showSize(studio: Studio, depth: number)
 	floor:SetAttribute("Deeper", depth)
 end
 
+-- The second packing table. It is there from the start; the helper comes when she is hired.
+local function buildHelperTable(model: Model, origin: CFrame): Model
+	local place = group("HelperPlace", "Model", model) :: Model
+	place.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	local tableAt = origin * HELPER_SPOT * CFrame.new(0, 0, HELPER_TABLE)
+	ShopModels.copy("HelperDesk", tableAt, place)
+	-- Stops people at the table, but never clicks.
+	local blocker =
+		block(place, "Blocker", Vector3.new(5.8, 3, 2.5), tableAt * CFrame.new(0, 1.5, 0), CREAM)
+	blocker.Transparency = 1
+	blocker.CanQuery = false
+	buildHearts(blocker)
+	return place
+end
+
 function StudioBuilder.build(
 	origin: CFrame,
 	slot: number,
@@ -361,9 +333,7 @@ function StudioBuilder.build(
 		tray = group("Tray", "Folder", model),
 		contents = contents,
 		mailbox = buildMailbox(model, origin, slot),
-		helpers = group("Helpers", "Folder", model),
-		helperSign = buildHelperSign(model, origin * HELPER_SPOT),
-		helperMark = buildHelperMark(model, origin * HELPER_SPOT),
+		helperPlace = buildHelperTable(model, origin),
 		petPrompt = petPrompt,
 		petHome = petHome,
 		pet = group("Pet", "Folder", model),
@@ -375,12 +345,7 @@ end
 
 -- The girl behind her own table. Only she is tagged: clients make her walk and work. What she
 -- carries is on her all the time; clients hide it while her hands are empty.
-local function buildHelper(origin: CFrame, parent: Instance)
-	local place = group("Helper", "Model", parent)
-	place.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	local tableAt = origin * HELPER_SPOT * CFrame.new(0, 0, HELPER_TABLE)
-	ShopModels.copy("HelperDesk", tableAt, place)
-
+local function buildHelper(origin: CFrame, place: Instance)
 	local feet = origin * HELPER_SPOT.Rotation + origin:VectorToWorldSpace(HelperPath.HOME)
 	local girl = HelperModels.build(feet, place)
 	local load = group("Load", "Folder", girl)
@@ -399,27 +364,11 @@ local function buildHelper(origin: CFrame, parent: Instance)
 	end
 	girl:SetAttribute("Floor", origin)
 	girl:AddTag(Tags.Helper)
-
-	-- Stops people at the table, but never clicks.
-	local blocker =
-		block(place, "Blocker", Vector3.new(5.8, 3, 2.5), tableAt * CFrame.new(0, 1.5, 0), CREAM)
-	blocker.Transparency = 1
-	blocker.CanQuery = false
-	buildHearts(blocker)
 end
 
--- ordersLeft: until the first helper can be hired, see Unlocks.
-function StudioBuilder.showHelper(studio: Studio, owned: { [string]: boolean }, ordersLeft: number)
-	studio.helperSign.Enabled = next(owned) == nil
-	if next(owned) ~= nil then
-		studio.helperMark:ClearAllChildren()
-	end
-	local label = studio.helperSign:FindFirstChild("Text") :: TextLabel
-	label.Text = if ordersLeft > 0
-		then `Hire a helper\nOpens after {Unlocks.more(ordersLeft)}`
-		else "Hire a helper!\nOpen Upgrades"
-	if next(owned) ~= nil and #studio.helpers:GetChildren() == 0 then
-		buildHelper(studio.origin, studio.helpers)
+function StudioBuilder.showHelper(studio: Studio, owned: { [string]: boolean })
+	if next(owned) ~= nil and not studio.helperPlace:FindFirstChild("Helper") then
+		buildHelper(studio.origin, studio.helperPlace)
 	end
 end
 

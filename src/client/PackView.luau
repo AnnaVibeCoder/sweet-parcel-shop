@@ -237,14 +237,6 @@ function PackView.new(parent: ScreenGui, now: () -> number, actions: Actions): P
 		end
 	end
 
-	-- The sign about the helper hangs right in front of the camera.
-	local function setSignShown(isShown: boolean)
-		local sign = house and house:FindFirstChild("HelperSign", true)
-		if sign and sign:IsA("BillboardGui") then
-			sign.StudsOffset = Vector3.new(0, if isShown then 0 else 1000, 0)
-		end
-	end
-
 	local function drawPaper()
 		local base = findBase()
 		preview:ClearAllChildren()
@@ -420,7 +412,6 @@ function PackView.new(parent: ScreenGui, now: () -> number, actions: Actions): P
 			return
 		end
 		setContentsHidden(false)
-		setSignShown(true)
 		preview:ClearAllChildren()
 		preview.Parent = nil
 		if loop then
@@ -490,7 +481,6 @@ function PackView.new(parent: ScreenGui, now: () -> number, actions: Actions): P
 				return
 			end
 			preview.Parent = Workspace
-			setSignShown(false)
 			parent.Enabled = true
 			CloseUp.show(base * ParcelModels.VIEW)
 			loop = RunService.RenderStepped:Connect(step)

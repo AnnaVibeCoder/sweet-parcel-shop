@@ -26,7 +26,7 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
 - Boxes, paper, tape, room lights, roof and wall paint: `src/shared/Config/Styles.luau`
 - The packing screen: `src/client/PackView.luau` (paper, lid, tape, label and camera: `src/shared/ParcelModels.luau`)
 - The helper, her levels, pay and prices: `src/shared/Config/Helpers.luau` (time away: `GameConfig.luau`)
-- What the helper does, and where she walks: `src/shared/HelperPath.luau`. Her table: `HELPER_SPOT` in
+- What the helper does, and where she walks: `src/shared/HelperPath.luau`. Her packing table, there from the start: `HELPER_SPOT` in
   `src/server/StudioBuilder.luau`. How she moves: `src/shared/HelperModels.luau`. The girl:
   `art/blender/helpergirl.py`, with her table from `art/sculta/helper/helperdesk.sculta`
 - Garden and houses: `src/server/GardenBuilder.luau`, `src/server/HouseBuilder.luau` (names and

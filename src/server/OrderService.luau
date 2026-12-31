@@ -98,8 +98,7 @@ end
 local function showHelper(player: Player, session: Session)
 	local profile = ProfileService.get(player)
 	if profile and sessions[player] == session then
-		local left = Unlocks.ordersLeft("Helpers", profile)
-		StudioBuilder.showHelper(session.studio, profile.helpers, left)
+		StudioBuilder.showHelper(session.studio, profile.helpers)
 	end
 end
 

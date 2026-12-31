@@ -803,27 +803,26 @@ test("the server runs a whole order and refuses other players", function()
 	profiles.get(player).levels = {}
 	profiles.get(player).styles.MintTissue = nil
 
-	-- Hiring brings a girl with her own table, who is paid once a minute.
+	-- Her packing table is there from the start. Hiring brings the girl, who is paid once a minute.
 	local beforeHire = profiles.get(player).coins
-	local sign = studio.helperSign
-	equal(sign:FindFirstChild("Text").Text, "Hire a helper\nOpens after 14 more orders")
+	local place = studio.helperPlace
+	assert(place:FindFirstChild("Blocker"), "no table for the helper")
+	equal(place:FindFirstChild("Helper"), nil)
 	profiles.get(player).coins += 1000
 	local ginger = { kind = "Helper", key = "Ginger", price = 150 }
 	equal(profiles.buy(player, ginger, 5000), false) -- only one order shipped
 	profiles.get(player).shipped = 15
 	orders.refreshShop(player)
-	equal(sign.Enabled, true)
-	equal(sign:FindFirstChild("Text").Text, "Hire a helper!\nOpen Upgrades")
+	equal(place:FindFirstChild("Helper"), nil) -- not before she is hired
 	equal(profiles.buy(player, { kind = "Helper", key = "Ginger", price = 149 }, 5000), false)
 	equal(profiles.payHelpers(player, 5000), 0)
 	equal(profiles.buy(player, ginger, 5000), true)
 	orders.refreshShop(player)
+	local things = #place:GetChildren()
 	orders.refreshShop(player)
-	equal(#studio.helpers:GetChildren(), 1)
-	local girl = studio.helpers:FindFirstChild("Helper"):FindFirstChild("Helper")
+	equal(#place:GetChildren(), things) -- only one of her
+	local girl = place:FindFirstChild("Helper")
 	assert(girl:FindFirstChild("GirlArmLeft") and girl:FindFirstChild("GirlArmRight"), "no arms")
-	equal(#studio.helperMark:GetChildren(), 0) -- her table stands there now
-	equal(sign.Enabled, false)
 	equal(profiles.payHelpers(player, 5059), 0)
 	local paid, wasAway = profiles.payHelpers(player, 5061)
 	equal(paid, 4)
@@ -1838,16 +1837,21 @@ test("the desk, the pet tower and the working corner stand apart, clear of the d
 	for _, part in studio.model:GetDescendants() do
 		if part.Name == "PostParcel" then
 			add("Gift", part)
-		elseif part.Name == "Blocker" and part.Parent.Name ~= "Perch" then
+		elseif
+			part.Name == "Blocker"
+			and part.Parent.Name ~= "Perch"
+			and part.Parent ~= studio.helperPlace
+		then
 			add("Furniture", part)
 		end
 	end
 	-- However many levels she has, there is one helper with one table.
 	local builder = load("src/server/StudioBuilder")
-	builder.showHelper(studio, { Ginger = true, Mochi = true, Coco = true }, 0)
-	builder.showHelper(studio, { Ginger = true, Mochi = true, Coco = true }, 0)
-	equal(#studio.helpers:GetChildren(), 1)
-	add("Worker", studio.helpers:FindFirstChild("Helper"):FindFirstChild("Blocker"))
+	builder.showHelper(studio, { Ginger = true, Mochi = true, Coco = true })
+	local things = #studio.helperPlace:GetChildren()
+	builder.showHelper(studio, { Ginger = true, Mochi = true, Coco = true })
+	equal(#studio.helperPlace:GetChildren(), things)
+	add("Worker", studio.helperPlace:FindFirstChild("Blocker"))
 	add("Tower", studio.model:FindFirstChild("Perch"):FindFirstChild("Blocker"))
 	assert(#places >= 14, "something is missing")
 	local isLeft = { Desk = true, Tower = true }
@@ -2358,9 +2362,9 @@ test("the helper fetches treats, packs them, and never walks through anything", 
 	local builder = load("src/server/StudioBuilder")
 	local origin = roblox.CFrame.new(9, 0, 4) * roblox.CFrame.Angles(0, 1, 0)
 	local studio = builder.build(origin, 1, "Test", parent)
-	builder.showHelper(studio, { Ginger = true }, 0)
+	builder.showHelper(studio, { Ginger = true })
 	local path = load("src/shared/HelperPath")
-	local place = studio.helpers:FindFirstChild("Helper")
+	local place = studio.helperPlace
 	local girl = place:FindFirstChild("Helper")
 	local start = path.at(path.ROUND - 1)
 	equal(start.task, "Pack")
