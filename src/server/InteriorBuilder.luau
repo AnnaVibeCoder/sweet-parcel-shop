@@ -1,5 +1,5 @@
 --!strict
--- Everything in a shop that is only there to be pretty: the awning over the shelves, cupboards,
+-- Everything in a shop that is only there to be pretty: decorations on the walls,
 -- lamps, windows, plants and a little table. None of it catches clicks, and only the pieces
 -- made with solid() stop people. There are two sets of tools: "room" measures from the middle
 -- of the floor, "stations" from where StudioBuilder puts the shelves.
@@ -136,61 +136,6 @@ local function buildSurfaces(kit: Kit)
 	for index, x in { -1.9, -0.7, 0.7, 1.9 } do
 		local z = if index == 1 or index == 4 then -0.8 else -1.6
 		kit.disc("Paw", 1.1, 0.1, rug * CFrame.new(x, 0.15, z), BLOOM)
-	end
-end
-
--- The frame, lights, cupboards and awning around the shelves of treats.
-local function buildShelfWall(kit: Kit)
-	kit.add("ShelfBack", Vector3.new(33.6, 10.2, 0.2), CFrame.new(0, 7.4, BACK + 0.1), CREAM)
-	for index = 0, 4 do
-		local x = -16.8 + index * 8.4
-		kit.add("Upright", Vector3.new(0.5, 12.4, 2.8), CFrame.new(x, 6.2, -12.6), WHITE)
-		kit.ball("Knob", 0.75, CFrame.new(x, 11.2, -11.1), GOLD)
-	end
-	for column = 0, 3 do
-		local x = -12.6 + column * 8.4
-		local cupboard = CFrame.new(x, 1.15, -12.6)
-		kit.solid("Cupboard", Vector3.new(7.9, 2.3, 2.6), cupboard, MINT)
-		for _, side in { -1, 1 } do
-			local door = cupboard * CFrame.new(side * 1.95, 0, 1.35)
-			kit.add("CupboardDoor", Vector3.new(3.6, 1.9, 0.15), door, WHITE)
-			kit.add("CupboardDoor", Vector3.new(3, 1.3, 0.1), door * CFrame.new(0, 0, 0.07), MINT)
-			kit.ball("Handle", 0.35, door * CFrame.new(side * -1.45, 0.1, 0.2), GOLD)
-		end
-		-- Warm strips that light the treats from behind.
-		for _, y in { 7.2, 11.3 } do
-			local strip = CFrame.new(x, y, BACK + 0.35)
-			kit.glow(kit.add("ShelfLight", Vector3.new(7.4, 0.16, 0.16), strip, GLOW))
-		end
-	end
-
-	-- The striped awning, in the colour of the roof.
-	local stripes = 16
-	local width = 34 / stripes
-	for index = 1, stripes do
-		local top = CFrame.new(-17 + (index - 0.5) * width, 13.4, BACK) * turn(22, 0, 0)
-		local isColored = index % 2 == 1
-		local cloth =
-			kit.add("Awning", Vector3.new(width, 0.2, 4), top * CFrame.new(0, 0, 2), WHITE)
-		local edge = top * CFrame.new(0, 0, 4) * turn(-22, 0, 0)
-		local pieces = {
-			cloth,
-			kit.add(
-				"AwningEdge",
-				Vector3.new(width, 0.5, 0.2),
-				edge * CFrame.new(0, -0.2, 0),
-				WHITE
-			),
-		}
-		for _, side in { -1, 1 } do
-			local scallop = edge * CFrame.new(side * width / 4, -0.45, 0)
-			table.insert(pieces, kit.face("AwningEdge", width / 2, 0.2, scallop, WHITE))
-		end
-		if isColored then
-			for _, piece in pieces do
-				kit.roof(piece, 1.1)
-			end
-		end
 	end
 end
 
@@ -519,7 +464,6 @@ function InteriorBuilder.build(
 	local room = InteriorBuilder.newKit(folder, origin, house)
 	local stations = InteriorBuilder.newKit(folder, stationsAt, house)
 
-	buildShelfWall(stations)
 	buildWallSign(stations)
 	dressCounter(InteriorBuilder.newKit(folder, tableAt, house), 0, 13, -3.5, 1.5)
 	buildBeam(stations, LAMP_BEAM, { -12, 12 }, 8)

@@ -6,7 +6,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ComputerBuilder = require(script.Parent.ComputerBuilder)
-local CoinIcon = require(ReplicatedStorage.Shared.CoinIcon)
 local ItemModels = require(script.Parent.ItemModels)
 local Houses = require(ReplicatedStorage.Shared.Config.Houses)
 local ExtensionBuilder = require(script.Parent.ExtensionBuilder)
@@ -58,6 +57,8 @@ export type Studio = {
 	parcelClick: ClickDetector,
 	parcelPrompt: ProximityPrompt,
 	parcel: Model,
+	-- Where players take their treats, by the key of the treat. Empty: the old shelf is gone, and
+	-- the next one is still to come. Until then nobody can finish an order.
 	shelves: { [string]: Shelf },
 	tray: Folder,
 	contents: Folder,
@@ -103,12 +104,10 @@ local MAILBOX_SIZE = Vector3.new(2.6, 5.4, 2.6)
 local PARCEL = CFrame.new(0, 3, -1) -- from the middle of the packing table; on its top
 
 local CREAM = Color3.fromRGB(255, 246, 232)
-local WOOD = Color3.fromRGB(226, 184, 140)
 local MINT = Color3.fromRGB(190, 232, 214)
 local LOCKED = Color3.fromRGB(150, 140, 150)
-local INK = Color3.fromRGB(95, 65, 80)
 
-local block, group, sign = Parts.block, Parts.group, Parts.sign
+local block, group = Parts.block, Parts.group
 
 local StudioBuilder = {}
 
@@ -128,28 +127,6 @@ local function gridOffset(index: number, spacing: number): Vector3
 	local column = (index - 1) % GRID_COLUMNS
 	local row = (index - 1) // GRID_COLUMNS
 	return Vector3.new((column - 1) * spacing, 0, (row - 0.5) * spacing)
-end
-
-local function buildShelves(model: Model, origin: CFrame): { [string]: Shelf }
-	local rack = group("Shelves", "Model", model)
-	local shelves: { [string]: Shelf } = {}
-	for index, sweet in Sweets.List do
-		local column = (index - 1) % 4
-		local row = (index - 1) // 4
-		local base = origin * CFrame.new(-12.6 + column * 8.4, 3.5 + row * 4.5, -12.5)
-		block(rack, "Board", Vector3.new(7.6, 0.4, 3), base * CFrame.new(0, -0.2, 0), WOOD)
-		local plate =
-			block(rack, "Plate", Vector3.new(7.2, 0.9, 0.2), base * CFrame.new(0, -0.6, 1.6), CREAM)
-		local label = sign(plate, sweet.name, INK)
-		shelves[sweet.key] = {
-			click = clickTarget(rack, Vector3.new(7.6, 4, 3.6), base * CFrame.new(0, 1.2, 0)),
-			label = label,
-			coin = CoinIcon.new(label.Parent :: SurfaceGui, UDim2.fromOffset(14, 1), SIGN_COIN),
-			display = group(sweet.key, "Folder", rack),
-			base = base,
-		}
-	end
-	return shelves
 end
 
 local function buildParcel(
@@ -306,7 +283,6 @@ function StudioBuilder.build(
 	local ownerSign = `{ownerName}'s Sweet Parcel Shop`
 	local house = HouseBuilder.build(model, origin, ownerSign, StudioBuilder.houseColors(slot, {}))
 	local stations = origin * CFrame.new(0, 0, SHELVES_BACK - HouseBuilder.Room.halfDepth)
-	local shelves = buildShelves(model, stations)
 	local tableAt = origin * TABLE
 	local computer = ComputerBuilder.build(model, origin * DESK)
 	local scoop = ScoopBuilder.build(model, origin * SCOOP)
@@ -329,7 +305,7 @@ function StudioBuilder.build(
 		parcelClick = parcelClick,
 		parcelPrompt = parcelPrompt,
 		parcel = parcel,
-		shelves = shelves,
+		shelves = {},
 		tray = group("Tray", "Folder", model),
 		contents = contents,
 		mailbox = buildMailbox(model, origin, slot),
@@ -380,6 +356,9 @@ function StudioBuilder.showShelves(studio: Studio, owned: { [string]: boolean })
 	ScoopBuilder.showColors(studio.scoop, owned)
 	for _, sweet in Sweets.List do
 		local shelf = studio.shelves[sweet.key]
+		if not shelf then
+			continue
+		end
 		local unlocked = Sweets.isUnlocked(sweet, owned)
 		shelf.label.Text = if unlocked then sweet.name else `Locked: {sweet.price}`
 		shelf.coin.Visible = not unlocked
