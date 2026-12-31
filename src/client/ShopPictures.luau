@@ -154,18 +154,4 @@ function ShopPictures.show(
 	picture.CurrentCamera = camera
 end
 
--- One model from the front, a little from above, as large as fits. turn: degrees; more shows more
--- of its left side.
-function ShopPictures.showIcon(picture: ViewportFrame, model: string, turn: number)
-	-- Brighter than in the shop: these are small.
-	picture.Ambient = Color3.fromRGB(222, 215, 220)
-	picture.LightColor = Color3.fromRGB(215, 208, 200)
-	ShopModels.copy(model, CFrame.Angles(0, math.rad(turn), 0), picture)
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = 21
-	camera.CFrame = CFrame.lookAt(Vector3.new(0, 2.6, 6.2), Vector3.new(0, 0.95, 0))
-	camera.Parent = picture
-	picture.CurrentCamera = camera
-end
-
 return ShopPictures

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<meta charset="utf-8" />
+<style>
+	body { margin: 0; background: linear-gradient(90deg, #ffb6d3, #ffe9a0, #b4eed0); font-family: sans-serif }
+	canvas { width: 150px; height: 150px }
+</style>
+<script type="importmap">
+	{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<div id="icons"></div>
+<p id="state">drawing</p>
+<script type="module">
+	// Draws the models of the main menu large, shrinks them so that every edge is smooth, and
+	// sends them back to tools/draw-icons.luau.
+	import * as T from "three"
+	import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
+	import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
+
+	const SIZE = 512, LARGE = 2048
+	// How far each is turned, in degrees; more shows more of its left side.
+	const TURNS = { CakeSlice: 14, Palette: 0, Star: 12, Book: 0, Present: 24, BowCoin: 14 }
+
+	const centres = await (await fetch("/centres")).json()
+	const file = await new GLTFLoader().loadAsync("/models")
+	const meshes = {}
+	file.scene.traverse((o) => { if (o.isMesh) meshes[o.name] = o })
+
+	const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
+	renderer.setSize(LARGE, LARGE, false)
+	renderer.shadowMap.enabled = true
+	renderer.shadowMap.type = T.PCFSoftShadowMap
+	const room = new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
+
+	// Moves and widens the view until the model just fills the picture.
+	function fit(camera, group) {
+		group.updateMatrixWorld(true)
+		camera.updateMatrixWorld(true)
+		const seen = new T.Box2(), point = new T.Vector3()
+		for (const mesh of group.children) {
+			const places = mesh.geometry.attributes.position
+			for (let i = 0; i < places.count; i++) {
+				point.fromBufferAttribute(places, i).applyMatrix4(mesh.matrixWorld).project(camera)
+				seen.expandByPoint(new T.Vector2(point.x, point.y))
+			}
+		}
+		const middle = seen.getCenter(new T.Vector2()), wide = seen.getSize(new T.Vector2())
+		const growth = 1.94 / Math.max(wide.x, wide.y)
+		camera.projectionMatrix.premultiply(new T.Matrix4().makeTranslation(-middle.x * growth, -middle.y * growth, 0)
+			.multiply(new T.Matrix4().makeScale(growth, growth, 1)))
+		camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+	}
+
+	function draw(name) {
+		const scene = new T.Scene(), group = new T.Group()
+		scene.environment = room
+		for (const key in centres) {
+			if (!key.startsWith(name + "_")) continue
+			const { color, at, inFile } = centres[key]
+			const material = new T.MeshPhysicalMaterial({
+				color: new T.Color().setRGB(...color.map((v) => v / 255), T.SRGBColorSpace),
+				roughness: 0.42, clearcoat: 0.45, clearcoatRoughness: 0.25, envMapIntensity: 0.62,
+			})
+			if (key.endsWith("_wood")) {
+				// Flat and turned to the light: with a shine it would be white.
+				material.roughness = 1
+				material.clearcoat = 0
+				material.color.multiplyScalar(0.62)
+			}
+			const mesh = new T.Mesh(meshes[key].geometry, material)
+			mesh.position.set(...at.map((v, i) => v - inFile[i]))
+			mesh.castShadow = mesh.receiveShadow = true
+			group.add(mesh)
+		}
+		group.rotation.y = (TURNS[name] * Math.PI) / 180
+		scene.add(group, new T.HemisphereLight(0xffffff, 0xffd9d0, 0.6))
+		const sun = new T.DirectionalLight(0xfff4e6, 1.3)
+		sun.position.set(-3, 6, 5)
+		sun.castShadow = true
+		sun.shadow.mapSize.set(2048, 2048)
+		sun.shadow.radius = 9
+		sun.shadow.normalBias = 0.03
+		Object.assign(sun.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -2.5 })
+		scene.add(sun)
+		const camera = new T.PerspectiveCamera(25, 1, 0.1, 50)
+		camera.position.set(0, 2.6, 6.2)
+		camera.lookAt(0, 0.95, 0)
+		fit(camera, group)
+		renderer.render(scene, camera)
+		// Half as large, twice: the browser then mixes all the points it leaves out.
+		let from = renderer.domElement
+		for (let size = LARGE / 2; size >= SIZE; size /= 2) {
+			const to = document.createElement("canvas")
+			to.width = to.height = size
+			const pen = to.getContext("2d")
+			pen.imageSmoothingQuality = "high"
+			pen.drawImage(from, 0, 0, size, size)
+			from = to
+		}
+		document.getElementById("icons").append(from)
+		return from.getContext("2d").getImageData(0, 0, SIZE, SIZE).data
+	}
+
+	// Gives the clear points around a shape its colour; else Roblox mixes black into the edge.
+	function bleed(data) {
+		const known = new Uint8Array(SIZE * SIZE).map((_, i) => (data[i * 4 + 3] > 40 ? 1 : 0))
+		for (let pass = 0; pass < 24; pass++) {
+			const found = []
+			for (let i = 0; i < known.length; i++) {
+				if (known[i]) continue
+				const x = i % SIZE, near = []
+				if (x > 0) near.push(i - 1)
+				if (x < SIZE - 1) near.push(i + 1)
+				near.push(i - SIZE, i + SIZE)
+				const use = near.filter((n) => known[n])
+				if (use.length) found.push([i, [0, 1, 2].map((c) => use.reduce((s, n) => s + data[n * 4 + c], 0) / use.length)])
+			}
+			for (const [i, color] of found) { data.set(color, i * 4); known[i] = 1 }
+		}
+	}
+
+	const table = Uint32Array.from({ length: 256 }, (_, n) => {
+		for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1
+		return n
+	})
+	function chunk(type, body) {
+		const bytes = new Uint8Array(body.length + 12), view = new DataView(bytes.buffer)
+		view.setUint32(0, body.length)
+		bytes.set(new TextEncoder().encode(type), 4)
+		bytes.set(body, 8)
+		let crc = -1
+		for (const byte of bytes.subarray(4, -4)) crc = table[(crc ^ byte) & 255] ^ (crc >>> 8)
+		view.setUint32(bytes.length - 4, ~crc)
+		return bytes
+	}
+	// Written by hand, because a canvas forgets the colour of clear points.
+	async function png(data) {
+		const rows = new Uint8Array(SIZE * (SIZE * 4 + 1))
+		for (let y = 0; y < SIZE; y++) rows.set(data.subarray(y * SIZE * 4, (y + 1) * SIZE * 4), y * (SIZE * 4 + 1) + 1)
+		const packed = new Response(new Blob([rows]).stream().pipeThrough(new CompressionStream("deflate")))
+		const head = new Uint8Array(13), view = new DataView(head.buffer)
+		view.setUint32(0, SIZE)
+		view.setUint32(4, SIZE)
+		head.set([8, 6], 8)
+		const start = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
+		return new Blob([start, chunk("IHDR", head), chunk("IDAT", new Uint8Array(await packed.arrayBuffer())), chunk("IEND", new Uint8Array())])
+	}
+
+	for (const name in TURNS) {
+		const data = draw(name)
+		bleed(data)
+		await fetch("/save/" + name, { method: "POST", body: await png(data) })
+	}
+	document.getElementById("state").textContent = "done"
+</script>

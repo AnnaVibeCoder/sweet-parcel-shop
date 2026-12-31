@@ -1131,8 +1131,7 @@ test("the screens show orders and send the right requests", function()
 	}
 	for _, name in { "Shop", "Style", "Upgrades", "Collection", "Rewards", "CoinBar" } do
 		local picture = find("Menu"):FindFirstChild(name):FindFirstChild("Picture")
-		assert(picture and picture:FindFirstChildWhichIsA("Model"), `{name} has no 3D picture`)
-		assert(picture:FindFirstChildOfClass("Camera"), `nothing looks at the picture of {name}`)
+		assert(string.match(picture.Image, "^rbxassetid://%d+$"), `{name} has no picture`)
 	end
 	menu.update(menuProfile)
 	menu.setStreak(2)

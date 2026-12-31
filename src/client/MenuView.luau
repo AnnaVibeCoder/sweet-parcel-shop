@@ -1,16 +1,13 @@
 --!strict
--- The main menu: coins on top, then one big button and four small ones. The icons are 3D models
--- from art/sculta/menu. While one of them is not in assets/Shop.rbxm, an emoji takes its place.
+-- The main menu: coins on top, then one big button and four small ones. The icons are pictures of
+-- the 3D models in art/sculta/menu, drawn by tools/draw-icons.luau: live ones have jagged edges.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local CoinIcon = require(ReplicatedStorage.Shared.CoinIcon)
 local Format = require(ReplicatedStorage.Shared.Format)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local Pets = require(ReplicatedStorage.Shared.Config.Pets)
-local ShopModels = require(ReplicatedStorage.Shared.ShopModels)
-local ShopPictures = require(script.Parent.ShopPictures)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Widgets = require(script.Parent.Widgets)
 
@@ -27,9 +24,8 @@ export type MenuView = {
 
 type Setup = {
 	item: Item,
-	model: string, -- in ReplicatedStorage.ShopModels
-	turn: number, -- degrees; more shows more of its left side
-	emoji: string,
+	image: string, -- the number Roblox gave it; the originals are in art/icons
+	imageSize: number, -- pixels
 	key: string,
 	color: Color3,
 	edge: Color3,
@@ -49,9 +45,8 @@ local WIDTH = 232
 local SETUPS: { Setup } = {
 	{
 		item = "Shop",
-		model = "CakeSlice",
-		turn = 14,
-		emoji = "🍰",
+		image = "rbxassetid://140520427425400",
+		imageSize = 98,
 		key = "R",
 		color = Color3.fromRGB(255, 182, 211),
 		edge = Color3.fromRGB(205, 105, 145),
@@ -61,9 +56,8 @@ local SETUPS: { Setup } = {
 	},
 	{
 		item = "Style",
-		model = "Palette",
-		turn = 0,
-		emoji = "🎨",
+		image = "rbxassetid://88723651287511",
+		imageSize = 74,
 		key = "C",
 		color = Color3.fromRGB(255, 214, 182),
 		edge = Color3.fromRGB(205, 135, 100),
@@ -73,9 +67,8 @@ local SETUPS: { Setup } = {
 	},
 	{
 		item = "Upgrades",
-		model = "Star",
-		turn = 12,
-		emoji = "⭐",
+		image = "rbxassetid://133270652343473",
+		imageSize = 58,
 		key = "T",
 		color = Color3.fromRGB(255, 233, 160),
 		edge = Color3.fromRGB(205, 155, 70),
@@ -85,9 +78,8 @@ local SETUPS: { Setup } = {
 	},
 	{
 		item = "Collection",
-		model = "Book",
-		turn = 0,
-		emoji = "📖",
+		image = "rbxassetid://138613986358043",
+		imageSize = 74,
 		key = "J",
 		color = Color3.fromRGB(212, 194, 255),
 		edge = Color3.fromRGB(140, 115, 195),
@@ -97,9 +89,8 @@ local SETUPS: { Setup } = {
 	},
 	{
 		item = "Rewards",
-		model = "Present",
-		turn = 24,
-		emoji = "🎁",
+		image = "rbxassetid://99245555356696",
+		imageSize = 60,
 		key = "G",
 		color = Color3.fromRGB(180, 238, 208),
 		edge = Color3.fromRGB(95, 165, 130),
@@ -109,6 +100,7 @@ local SETUPS: { Setup } = {
 	},
 }
 
+local COIN_IMAGE = "rbxassetid://118407535268252"
 local EDGE = 2 -- pixels
 local GUIDE_EDGE = 5
 local CORNER = 20
@@ -219,22 +211,17 @@ local function sparkle(at: UDim2, size: number, color: Color3, parent: Instance)
 	piece(size * 0.4, size * 0.4, 45)
 end
 
--- A 3D model around this middle, or nil while there is no such model.
-local function picture(
-	model: string,
-	turn: number,
-	middle: UDim2,
-	size: UDim2,
-	parent: Instance
-): ViewportFrame?
-	if not ShopModels.find(model) then
-		return nil
-	end
-	local frame = ShopPictures.new(middle, size, parent)
-	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	frame.ZIndex = 2
-	ShopPictures.showIcon(frame, model, turn)
-	return frame
+local function picture(image: string, middle: UDim2, size: number, parent: Instance): ImageLabel
+	local label = Instance.new("ImageLabel")
+	label.Name = "Picture"
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = middle
+	label.Size = UDim2.fromOffset(size, size)
+	label.BackgroundTransparency = 1
+	label.Image = image
+	label.ZIndex = 2
+	label.Parent = parent
+	return label
 end
 
 -- Returns the button, its edge, and its "New" badge.
@@ -270,7 +257,6 @@ local function buildItem(
 
 	local isWide = setup.size.X > setup.size.Y * 2
 	local middle = if isWide then UDim2.fromOffset(58, 38) else UDim2.new(0.5, 0, 0, 34)
-	local size = if isWide then UDim2.fromOffset(104, 78) else UDim2.fromOffset(94, 62)
 	local spread = if isWide then 48 else 40
 	sparkle(middle + UDim2.fromOffset(-spread, 6), 14, setup.sparkle, button)
 	sparkle(middle + UDim2.fromOffset(spread, 12), 11, setup.sparkle, button)
@@ -279,16 +265,7 @@ local function buildItem(
 		heart(middle + UDim2.fromOffset(44, -18), 19, button)
 	end
 
-	local icon: GuiObject? = picture(setup.model, setup.turn, middle, size, button)
-	if not icon then
-		local emoji = Widgets.label("Icon", middle, size, button, if isWide then 52 else 38)
-		emoji.AnchorPoint = Vector2.new(0.5, 0.5)
-		emoji.TextXAlignment = Enum.TextXAlignment.Center
-		emoji.TextColor3 = WHITE -- emoji are tinted by the text colour
-		emoji.Text = setup.emoji
-		emoji.ZIndex = 2
-		icon = emoji
-	end
+	local icon = picture(setup.image, middle, setup.imageSize, button)
 	local growth = Instance.new("UIScale")
 	growth.Parent = icon
 	button.MouseEnter:Connect(function()
@@ -350,9 +327,7 @@ function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 	shade(bar, CREAM)
 	outline(bar, Color3.fromRGB(190, 145, 140), EDGE)
 	rays(UDim2.fromOffset(-10, 16), -75, bar)
-	if not picture("BowCoin", 14, UDim2.fromOffset(22, 18), UDim2.fromOffset(78, 64), bar) then
-		CoinIcon.new(bar, UDim2.fromOffset(-10, -12), 64)
-	end
+	picture(COIN_IMAGE, UDim2.fromOffset(20, 16), 64, bar)
 	local coins = Widgets.label("Coins", UDim2.fromOffset(56, 0), UDim2.new(1, -66, 1, 0), bar, 27)
 	coins.Font = Enum.Font.FredokaOne
 	coins.TextColor3 = BROWN

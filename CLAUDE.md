@@ -20,6 +20,7 @@ Update this map as folders are added:
 - `src/client/` -> `StarterPlayerScripts` / `StarterGui` (UI, cameras, input, prediction/cosmetics)
 - `src/shared/` -> `ReplicatedStorage` (pure modules, constants, types, network definitions)
 - `art/` -> not synced to Roblox; pictures to upload by hand, Blender models in `art/blender/`, Sculta models in `art/sculta/`, generated ones in `art/nature/`
+- `art/icons/` -> pictures of the menu icons, drawn by `tools/draw-icons.luau`
 - `tests/` -> not synced to Roblox; run with `lune run tests/run`
 - `aftman.toml` / `rokit.toml` -> CLI toolchain versions
 
