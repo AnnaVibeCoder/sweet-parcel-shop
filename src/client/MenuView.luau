@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Candy = require(script.Parent.Candy)
 local Format = require(ReplicatedStorage.Shared.Format)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local Pets = require(ReplicatedStorage.Shared.Config.Pets)
@@ -35,10 +36,8 @@ type Setup = {
 }
 
 local WHITE = Color3.fromRGB(255, 255, 255)
-local CREAM = Color3.fromRGB(255, 249, 244)
-local BROWN = Color3.fromRGB(104, 58, 56)
-local GOLD = Color3.fromRGB(255, 190, 80)
-local RAY = Color3.fromRGB(255, 236, 160)
+local CREAM, BROWN = Candy.Colors.Cream, Candy.Colors.Words
+local GOLD = Candy.Colors.Gold
 local SMALL = Vector2.new(110, 88)
 local WIDTH = 232
 
@@ -100,7 +99,6 @@ local SETUPS: { Setup } = {
 	},
 }
 
-local COIN_IMAGE = "rbxassetid://118407535268252"
 local EDGE = 2 -- pixels
 local GUIDE_EDGE = 5
 local CORNER = 20
@@ -113,115 +111,6 @@ local MenuView = {}
 MenuView.Keys = {} :: { [string]: Item }
 for _, setup in SETUPS do
 	MenuView.Keys[setup.key] = setup.item
-end
-
-local function corner(target: GuiObject, radius: number)
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(0, radius)
-	round.Parent = target
-end
-
-local function outline(target: GuiObject, color: Color3, thickness: number): UIStroke
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Color = color
-	stroke.Thickness = thickness
-	stroke.Parent = target
-	return stroke
-end
-
--- Light from above, and a darker lip at the bottom, as if it were soft and thick.
-local function shade(target: GuiObject, color: Color3)
-	target.BackgroundColor3 = WHITE
-	local shades = Instance.new("UIGradient")
-	shades.Rotation = 90
-	shades.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, color:Lerp(WHITE, 0.4)),
-		ColorSequenceKeypoint.new(0.45, color),
-		ColorSequenceKeypoint.new(0.88, color),
-		ColorSequenceKeypoint.new(1, color:Lerp(Color3.fromRGB(190, 90, 100), 0.22)),
-	})
-	shades.Parent = target
-end
-
-local function pill(
-	name: string,
-	text: string,
-	position: UDim2,
-	size: UDim2,
-	color: Color3,
-	parent: Instance
-): TextLabel
-	local label = Widgets.label(name, position, size, parent, 15)
-	label.BackgroundTransparency = 0
-	label.BackgroundColor3 = color
-	label.TextColor3 = WHITE
-	label.Font = Enum.Font.FredokaOne
-	label.TextXAlignment = Enum.TextXAlignment.Center
-	label.Text = text
-	label.ZIndex = 3
-	corner(label, 13)
-	outline(label, color:Lerp(BROWN, 0.45), 1.5)
-	return label
-end
-
--- Three short lines that fan out from something new. turn: degrees, 0 points up.
-local function rays(middle: UDim2, turn: number, parent: Instance)
-	for index = -1, 1 do
-		local angle = turn + index * 32
-		local ray = Instance.new("Frame")
-		ray.Name = "Ray"
-		ray.AnchorPoint = Vector2.new(0.5, 0.5)
-		ray.Position = middle
-			+ UDim2.fromOffset(math.sin(math.rad(angle)) * 11, -math.cos(math.rad(angle)) * 11)
-		ray.Size = UDim2.fromOffset(4, if index == 0 then 11 else 9)
-		ray.Rotation = angle
-		ray.BackgroundColor3 = RAY
-		ray.BorderSizePixel = 0
-		ray.Parent = parent
-		corner(ray, 2)
-	end
-end
-
-local function heart(at: UDim2, size: number, parent: Instance)
-	local label = Widgets.label("Heart", at, UDim2.fromOffset(size, size), parent, size)
-	label.AnchorPoint = Vector2.new(0.5, 0.5)
-	label.TextXAlignment = Enum.TextXAlignment.Center
-	label.TextWrapped = false
-	label.TextColor3 = Color3.fromRGB(250, 125, 165)
-	label.Text = "♥"
-end
-
--- A star with four points, put together from frames: Roblox's fonts have none.
-local function sparkle(at: UDim2, size: number, color: Color3, parent: Instance)
-	local function piece(width: number, height: number, turn: number)
-		local frame = Instance.new("Frame")
-		frame.Name = "Sparkle"
-		frame.AnchorPoint = Vector2.new(0.5, 0.5)
-		frame.Position = at
-		frame.Size = UDim2.fromOffset(width, height)
-		frame.Rotation = turn
-		frame.BackgroundColor3 = color
-		frame.BorderSizePixel = 0
-		frame.Parent = parent
-		corner(frame, 1)
-	end
-	piece(2, size, 0)
-	piece(size, 2, 0)
-	piece(size * 0.4, size * 0.4, 45)
-end
-
-local function picture(image: string, middle: UDim2, size: number, parent: Instance): ImageLabel
-	local label = Instance.new("ImageLabel")
-	label.Name = "Picture"
-	label.AnchorPoint = Vector2.new(0.5, 0.5)
-	label.Position = middle
-	label.Size = UDim2.fromOffset(size, size)
-	label.BackgroundTransparency = 1
-	label.Image = image
-	label.ZIndex = 2
-	label.Parent = parent
-	return label
 end
 
 -- Returns the button, its edge, and its "New" badge.
@@ -239,33 +128,25 @@ local function buildItem(
 	button.Text = ""
 	local round = button:FindFirstChildOfClass("UICorner") :: UICorner
 	round.CornerRadius = UDim.new(0, CORNER)
-	shade(button, setup.color)
-	local edge = outline(button, setup.edge, EDGE)
+	Candy.shade(button, setup.color)
+	local edge = Candy.outline(button, setup.edge, EDGE)
 	button.Activated:Connect(function()
 		onOpen(setup.item)
 	end)
 
-	-- A thin line of light just inside the edge.
-	local shine = Instance.new("Frame")
-	shine.Name = "Shine"
-	shine.Position = UDim2.fromOffset(4, 4)
-	shine.Size = UDim2.new(1, -8, 1, -8)
-	shine.BackgroundTransparency = 1
-	shine.Parent = button
-	corner(shine, CORNER - 4)
-	outline(shine, WHITE, 1.5).Transparency = 0.45
+	Candy.shine(button, CORNER)
 
 	local isWide = setup.size.X > setup.size.Y * 2
 	local middle = if isWide then UDim2.fromOffset(58, 38) else UDim2.new(0.5, 0, 0, 34)
 	local spread = if isWide then 48 else 40
-	sparkle(middle + UDim2.fromOffset(-spread, 6), 14, setup.sparkle, button)
-	sparkle(middle + UDim2.fromOffset(spread, 12), 11, setup.sparkle, button)
+	Candy.sparkle(middle + UDim2.fromOffset(-spread, 6), 14, setup.sparkle, button)
+	Candy.sparkle(middle + UDim2.fromOffset(spread, 12), 11, setup.sparkle, button)
 	if isWide then
-		heart(middle + UDim2.fromOffset(-34, -20), 14, button)
-		heart(middle + UDim2.fromOffset(44, -18), 19, button)
+		Candy.heart(middle + UDim2.fromOffset(-34, -20), 14, button)
+		Candy.heart(middle + UDim2.fromOffset(44, -18), 19, button)
 	end
 
-	local icon = picture(setup.image, middle, setup.imageSize, button)
+	local icon = Candy.picture(setup.image, middle, setup.imageSize, button)
 	local growth = Instance.new("UIScale")
 	growth.Parent = icon
 	button.MouseEnter:Connect(function()
@@ -290,10 +171,10 @@ local function buildItem(
 
 	if not isWide then
 		local at = UDim2.fromOffset(-6, -6)
-		local key = pill("Key", setup.key, at, UDim2.fromOffset(25, 25), CREAM, button)
+		local key = Candy.pill("Key", setup.key, at, UDim2.fromOffset(25, 25), CREAM, button)
 		key.TextColor3 = BROWN
 	end
-	local new = pill(
+	local new = Candy.pill(
 		"New",
 		"New",
 		UDim2.new(1, -42, 0, -9),
@@ -302,7 +183,7 @@ local function buildItem(
 		button
 	)
 	new.Visible = false
-	rays(UDim2.fromScale(1, 0), 45, new)
+	Candy.rays(UDim2.fromScale(1, 0), 45, new)
 	return button, edge, new
 end
 
@@ -323,17 +204,17 @@ function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 	bar.Size = UDim2.new(1, -34, 0, 42)
 	bar.BorderSizePixel = 0
 	bar.Parent = menu
-	corner(bar, 16)
-	shade(bar, CREAM)
-	outline(bar, Color3.fromRGB(190, 145, 140), EDGE)
-	rays(UDim2.fromOffset(-10, 16), -75, bar)
-	picture(COIN_IMAGE, UDim2.fromOffset(20, 16), 64, bar)
+	Candy.corner(bar, 16)
+	Candy.shade(bar, CREAM)
+	Candy.outline(bar, Color3.fromRGB(190, 145, 140), EDGE)
+	Candy.rays(UDim2.fromOffset(-10, 16), -75, bar)
+	Candy.picture(Candy.Images.Coin, UDim2.fromOffset(20, 16), 64, bar)
 	local coins = Widgets.label("Coins", UDim2.fromOffset(56, 0), UDim2.new(1, -66, 1, 0), bar, 27)
 	coins.Font = Enum.Font.FredokaOne
 	coins.TextColor3 = BROWN
 	coins.TextXAlignment = Enum.TextXAlignment.Center
 	coins.Text = "..."
-	local bonus = pill(
+	local bonus = Candy.pill(
 		"Bonus",
 		"",
 		UDim2.new(1, -50, 0, -14),
@@ -342,7 +223,7 @@ function MenuView.new(parent: Instance, onOpen: (Item) -> ()): MenuView
 		bar
 	)
 
-	local gain = pill(
+	local gain = Candy.pill(
 		"Gain",
 		"",
 		UDim2.new(1, 6, 0, 12),

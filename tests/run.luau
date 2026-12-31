@@ -992,7 +992,11 @@ end)
 test("the screens show orders and send the right requests", function()
 	local delayed: { () -> () } = {}
 	local load = FakeRoblox.newLoader({
-		TweenService = {},
+		TweenService = {
+			Create = function()
+				return { Play = function() end, Cancel = function() end }
+			end,
+		},
 		task = {
 			delay = function(_, action, ...)
 				local arguments = { ... }
@@ -1132,12 +1136,24 @@ test("the screens show orders and send the right requests", function()
 	local ownDaily: any = { lastClaim = 20000, lastBonusDay = 1 }
 	dailyView.update(ownDaily)
 	equal(find("DailyPanel").Visible, true)
+	equal(find("Claim").Text, "Claim 75 coins!")
+	equal(find("Day1"):FindFirstChild("Check").Visible, true)
+	equal(find("Day2"):FindFirstChild("Check").Visible, false)
+	equal(find("Day2"):FindFirstChild("Today").Visible, true)
+	equal(find("Day7"):FindFirstChild("Amount").Text, "500")
 	find("Claim").Activated:Fire()
 	find("Claim").Activated:Fire()
 	equal(claims, 1)
 	dailyView.update({ lastClaim = 20001, lastBonusDay = 2 })
 	equal(find("DailyPanel").Visible, false)
-	dailyTime += 86400
+	equal(find("Day2"):FindFirstChild("Check").Visible, true)
+	equal(find("Claim").Active, false)
+	equal(find("Claim").Text, "Next gift in 1d 0h")
+	dailyTime += 86400 - 90
+	dailyView.setOpen(true)
+	equal(find("Claim").Text, "Next gift in 2m")
+	dailyView.setOpen(false)
+	dailyTime += 90
 	dailyView.tick()
 	equal(find("DailyPanel").Visible, true)
 	dailyView.setOpen(false)

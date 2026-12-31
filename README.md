@@ -68,6 +68,7 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
   smooth pictures into `art/icons/` by `lune run tools/draw-icons`. Import `art/icons/icons.glb` in an empty place in
   Studio to upload them; each card's `TextureID` is the number for `src/client/MenuView.luau`, which also has the
   colours and places of the buttons
+- The candy look of the menu and the daily bonus: `src/client/Candy.luau`. The bonus window: `src/client/DailyView.luau`
 - Sounds: `src/client/Sounds.luau`
 
 ## Check it
