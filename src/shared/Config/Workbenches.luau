@@ -45,7 +45,10 @@ local function add(
 	local function put(model: string, at: { number }, size: number, colors: Colors?, turn: number?)
 		table.insert(things, { model = model, at = at, size = size, colors = colors, turn = turn })
 	end
-	put("Gift", { -4.6, TOP, 0.25 }, 0.62, { wrap = WHITE, lid = WHITE, ribbon = deep }, 12)
+	-- What every packer needs, on the left of the box.
+	local tape = { mint = mid, tape = deep, cream = WHITE }
+	put("Dispenser", { -4.72, TOP + 0.03, 0.2 }, 0.85, tape, 14)
+	put("Scissors", { -6.05, TOP + 0.03, 0.35 }, 0.7, { pink = deep }, -12)
 	Workbenches[topping] = {
 		name = name,
 		ink = ink,
@@ -67,6 +70,7 @@ end
 local PLANT, HOOK = { -5.55, TOP, -2.2 }, { -5.55, 7.2, -2.75 }
 local BUDDY, CUP, FRAME = { 4.45, TOP, 0.35 }, { 5.55, TOP, -1.7 }, { 4.75, 4.95, WALL }
 local LEFT, RIGHT = { -1.4, SHELF, -2.7 }, { 1.25, SHELF, -2.7 }
+local SPOOLS = { 1.1, SHELF, -2.85 }
 local ON_SIGN = { -2.55, 7.42, -2.8 }
 
 add(
@@ -84,14 +88,13 @@ add(
 		{ model = "PenCup", at = CUP, size = 1.1 },
 		{ model = "Jar", at = LEFT, colors = { label = { 226, 74, 96 } } },
 		{
-			model = "Gift",
-			at = RIGHT,
-			size = 0.6,
-			turn = -8,
+			model = "Spools",
+			at = SPOOLS,
+			size = 0.62,
 			colors = {
-				wrap = { 158, 196, 146 },
-				lid = { 178, 210, 166 },
-				ribbon = { 240, 140, 165 },
+				lilac = { 158, 196, 146 },
+				yellow = { 253, 208, 219 },
+				pink = { 222, 76, 112 },
 			},
 		},
 		{ model = "Picture", at = FRAME, size = 0.95 },
@@ -117,11 +120,14 @@ add(
 			colors = { label = { 98, 122, 204 }, lid = { 200, 211, 243 } },
 		},
 		{
-			model = "Gift",
-			at = RIGHT,
+			model = "Spools",
+			at = SPOOLS,
 			size = 0.62,
-			turn = -8,
-			colors = { wrap = { 158, 178, 230 }, lid = { 184, 200, 240 }, ribbon = WHITE },
+			colors = {
+				lilac = { 158, 178, 230 },
+				yellow = { 212, 223, 249 },
+				pink = { 98, 122, 204 },
+			},
 		},
 		{
 			model = "Picture",
