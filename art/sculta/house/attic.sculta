@@ -1,0 +1,8 @@
+# A lit window with a round top: 2 wide without its frame, its middle at 0, its back at y = 0.3.
+def _arch(w, low, high) = [(-w, low), (w, low)] + [(w * cos(pi * i / 24), high + w * sin(pi * i / 24)) for i in range(25)]
+_outer = extrude2d(_arch(1.38, -1.45, 0.4), -0.2, 0.3, plane="xz") | bevel(outer_rim, 0.07, segs=2)
+_frame = _outer | cut(extrude2d(_arch(1.0, -1.1, 0.4), -1, 0.05, plane="xz"))
+_sill = box(3.3, 0.85, 0.32) | bevel(all, 0.09, segs=3) | move(0, -0.25, -1.55)
+_bars = [cyl(0.07, 2.6, segs=12) | move(0, -0.02, 0.1), cyl(0.07, 2.0, axis=x, segs=12) | move(0, -0.02, 0.0)]
+frame = union([_frame, _sill] + _bars) | smooth(40) | mat("white", color=(1.0, 0.99, 0.98), roughness=0.6)
+glass = extrude2d(_arch(1.02, -1.12, 0.4), 0.02, 0.12, plane="xz") | mat("glow", color=(0.88, 0.73, 0.49), roughness=0.4)

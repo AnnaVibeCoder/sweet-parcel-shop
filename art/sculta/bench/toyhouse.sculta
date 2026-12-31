@@ -1,0 +1,5 @@
+# A little toy house for the shelf, 1.5 high.
+walls = extrude2d([(-0.5, 0), (0.5, 0), (0.5, 0.75), (0, 1.25), (-0.5, 0.75)], -0.35, 0.35, plane="xz") | mat("wall", color=(1.0, 0.95, 0.88), roughness=0.7)
+_side = box(0.92, 0.9, 0.12) | bevel(all, 0.03, segs=2) | rot(0, 45, 0) | move(0.32, 0, 1.03)
+roof = union([_side, _side | mirror(x), box(0.18, 0.18, 0.4, z0=1.05, at=(-0.34, 0.05, 0))]) | smooth(40) | mat("roof", color=(0.95, 0.56, 0.43), roughness=0.7)
+door = union([extrude2d(fillet2d([(-0.13, 0, 0), (0.13, 0, 0), (0.13, 0.42, 0.12), (-0.13, 0.42, 0.12)], segs=5), -0.39, -0.33, plane="xz"), extrude2d(circle2d(0.11, at=(0, 0.78), segs=20), -0.39, -0.33, plane="xz")]) | mat("door", color=(0.98, 0.74, 0.5), roughness=0.7)

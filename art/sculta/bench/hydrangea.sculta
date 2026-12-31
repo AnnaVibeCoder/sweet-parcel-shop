@@ -1,0 +1,13 @@
+# Round blue blossoms in a pot, 3 high.
+pot = revolve([(0, 0), (0.45, 0), (0.52, 0.08), (0.64, 1.0), (0.72, 1.04), (0.72, 1.18), (0.58, 1.18), (0.56, 1.05), (0, 1.05)], segs=32) | smooth(40) | mat("pot", color=(1.0, 0.97, 0.97), roughness=0.5)
+_ball = [(0.0, -0.3, 2.45), (-0.72, 0.0, 2.1), (0.72, 0.0, 2.15), (0.05, 0.5, 2.5)]
+_petal = icosphere(0.125, subdiv=1) | scale(1.25, 1.25, 0.55)
+def _spot(i, n) = (acos(1 - 1.75 * (i + 0.5) / n) * 180 / pi, 137.5 * i)
+def _head(k) = union([_petal | move(0, 0, 0.52) | rot(0, _spot(i, 44)[0], 0) | rot(0, 0, _spot(i, 44)[1]) for i in range(44) if i % 3 == k])
+_core = icosphere(0.47, subdiv=2)
+_a = union([_core, _head(0), _head(1)]) | mat("bloom", color=(0.44, 0.56, 0.9), roughness=0.8)
+_b = _head(2) | mat("bloom_light", color=(0.64, 0.73, 0.98), roughness=0.8)
+bloom = inst(_a, at=_ball, name="bloom")
+light = inst(_b, at=_ball, name="light")
+_leaf = icosphere(0.5, subdiv=2) | scale(0.55, 1, 0.14) | move(0, -0.5, 0)
+leaves = union([_leaf | rot(-20 + 22 * (i % 2), 0, 45 * i) | move(0, 0, 1.25 + 0.15 * (i % 2)) for i in range(8)] + [cyl(0.06, 1.1, segs=8, z0=1.0)]) | smooth(80) | mat("leaf", color=(0.42, 0.66, 0.38), roughness=0.8)

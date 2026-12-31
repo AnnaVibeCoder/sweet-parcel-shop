@@ -1,0 +1,8 @@
+# The bear of the shop, puffy, 1 wide, its middle at 0. HouseBuilder makes it as large as it needs.
+def _puff(x, z, r, y, t) = icosphere(r, subdiv=3) | scale(1, t, 1) | move(x, y, z)
+_flat = [cyl(0.45, 0.06, axis=y, segs=48) | move(0, 0.02, -0.05), cyl(0.2, 0.06, axis=y, segs=32) | move(-0.3, 0.02, 0.32), cyl(0.2, 0.06, axis=y, segs=32) | move(0.3, 0.02, 0.32)]
+edge = union(_flat) | smooth(40) | mat("edge", color=(0.78, 0.73, 0.76), roughness=0.6)
+fur = union([_puff(0, -0.05, 0.4, -0.01, 0.42) | scale(1.02, 1, 0.96), _puff(-0.3, 0.32, 0.155, -0.01, 0.6), _puff(0.3, 0.32, 0.155, -0.01, 0.6)]) | smooth(80) | mat("fur", color=(0.96, 0.59, 0.78), roughness=0.5)
+muzzle = union([_puff(0, -0.18, 0.155, -0.12, 0.55) | scale(1.12, 1, 1), _puff(-0.3, 0.33, 0.08, -0.075, 0.45), _puff(0.3, 0.33, 0.08, -0.075, 0.45)]) | smooth(80) | mat("light", color=(1.0, 0.93, 0.95), roughness=0.6)
+face = union([_puff(0, -0.115, 0.05, -0.2, 0.6) | scale(1.2, 1, 1), _puff(-0.17, 0.03, 0.042, -0.155, 0.6), _puff(0.17, 0.03, 0.042, -0.155, 0.6)]) | smooth(80) | mat("ink", color=(0.36, 0.2, 0.31), roughness=0.4)
+cheeks = union([_puff(-0.27, -0.12, 0.05, -0.115, 0.4), _puff(0.27, -0.12, 0.05, -0.115, 0.4)]) | smooth(80) | mat("blush", color=(1.0, 0.45, 0.62), roughness=0.7)

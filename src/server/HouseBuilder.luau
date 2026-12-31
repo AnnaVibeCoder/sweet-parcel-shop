@@ -7,9 +7,12 @@
 -- The roof tiles, window and door frames, leaves and flowers are meshes from assets/Cottage.rbxm
 -- (made by art/blender/cottage.py) for these numbers and a SCALE of MODELLED_SCALE. They grow with
 -- the house, but moving a window or the roof means making them again.
+-- Columns, doors, lamps, signs, the bear, the chimney and the fence are from art/sculta/house.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local ShopModels = require(ReplicatedStorage.Shared.ShopModels)
 local Parts = require(script.Parent.Parts)
 
 export type Colors = { roof: Color3, wall: Color3, door: Color3 }
@@ -37,15 +40,23 @@ local WHITE = Color3.fromRGB(255, 252, 250)
 local CREAM = Color3.fromRGB(255, 246, 232)
 local WOOD = Color3.fromRGB(226, 184, 140)
 local INK = Color3.fromRGB(110, 60, 95)
+local GOLD = Color3.fromRGB(235, 190, 110)
 local GLOW = Color3.fromRGB(225, 185, 125) -- Neon looks brighter than its colour
-local GLOW_WHITE = Color3.fromRGB(200, 185, 195)
 local GLASS = Color3.fromRGB(255, 244, 225)
 local PINK_GLOW = Color3.fromRGB(245, 150, 200)
-local IRON = Color3.fromRGB(95, 80, 90)
-local Wedge, Cylinder = Enum.PartType.Wedge, Enum.PartType.Cylinder
+local Wedge = Enum.PartType.Wedge
 
 -- How much lighter or darker than the roof these meshes are.
 local ROOF_SHADES: { [string]: number } = { TilesLight = 1.03, TilesDark = 0.97, Ridge = 0.93 }
+
+-- The same for the pieces from art/sculta/house, by the names of their parts.
+local PAINTS: { [string]: { color: "roof" | "wall" | "door", shade: number } } = {
+	roof = { color = "roof", shade = 1.08 },
+	wall = { color = "wall", shade = 0.97 },
+	stone = { color = "wall", shade = 0.88 },
+	door = { color = "door", shade = 1 },
+	panel = { color = "door", shade = 1.14 },
+}
 
 local HouseBuilder = {}
 
@@ -75,7 +86,8 @@ type Kit = {
 	-- Adds a decorative part to the shell: seen, but never touched or clicked.
 	add: (name: string, size: Vector3, at: CFrame, color: Color3) -> Part,
 	glow: (name: string, size: Vector3, at: CFrame, color: Color3) -> Part,
-	round: (name: string, width: number, depth: number, at: CFrame, color: Color3) -> Part,
+	-- One of ShopModels, painted in the colours of the house by the names of its parts.
+	model: (name: string, at: CFrame, size: number?) -> (),
 	roof: <T>(part: T, shade: number?) -> T, -- marks it to be painted in the roof colour
 	wall: <T>(part: T, shade: number?) -> T,
 	door: <T>(part: T) -> T,
@@ -168,35 +180,17 @@ local function buildFront(kit: Kit)
 		local door = hinge * CFrame.new(side * -1.7, 0, 0)
 		local pane = kit.add("DoorGlass", Vector3.new(2.6, 5.8, 0.12), door, GLASS)
 		pane.Transparency = 0.7
-		for _, x in { -1.55, 1.55 } do
-			kit.door(kit.add("Door", Vector3.new(0.4, 7.2, 0.3), door * CFrame.new(x, 0, 0), WHITE))
-		end
-		for _, y in { -3.2, -0.6, 3.35 } do
-			local size = Vector3.new(3.4, if y < -3 then 0.9 else 0.4, 0.3)
-			kit.door(kit.add("Door", size, door * CFrame.new(0, y, 0), WHITE))
-		end
+		kit.model("Door", door)
+		local knob =
+			kit.add("Knob", Vector3.one * 0.62, door * CFrame.new(side * -1.48, -0.6, 0), GOLD)
+		knob.Shape = Enum.PartType.Ball
 
 		for _, x in { DOOR / 2 + 1.35, outer - 0.6 } do
-			local column = CFrame.new(side * x, EAVE / 2, FRONT + 0.8)
-			kit.add("Column", Vector3.new(1.3, EAVE, 1.3), column, WHITE)
-			kit.add(
-				"Column",
-				Vector3.new(1.8, 1.2, 1.8),
-				column * CFrame.new(0, 0.6 - EAVE / 2, 0),
-				WHITE
-			)
-			kit.add(
-				"Column",
-				Vector3.new(1.8, 0.7, 1.8),
-				column * CFrame.new(0, EAVE / 2 - 0.7, 0),
-				WHITE
-			)
+			kit.model("Column", CFrame.new(side * x, 0, FRONT + 0.8))
 		end
 		-- A lantern on the inner column.
 		local lamp = CFrame.new(side * (DOOR / 2 + 1.35), 7.4, FRONT + 1.9)
-		kit.glow("Lantern", Vector3.new(0.7, 1.1, 0.7), lamp, GLOW)
-		kit.add("LanternCap", Vector3.new(1, 0.25, 1), lamp * CFrame.new(0, 0.65, 0), IRON)
-		kit.add("LanternCap", Vector3.new(0.9, 0.2, 0.9), lamp * CFrame.new(0, -0.6, 0), IRON)
+		kit.model("Lantern", lamp)
 	end
 end
 
@@ -225,9 +219,8 @@ local function buildRoof(kit: Kit)
 	kit.add("Eave", Vector3.new(WIDTH + 5, 0.8, 0.5), eave, WHITE)
 	kit.glow("EaveGlow", Vector3.new(WIDTH + 4.6, 0.22, 0.3), eave * CFrame.new(0, -0.5, 0), GLOW)
 
-	local chimney = CFrame.new(13.5, RIDGE - 0.5, -4)
-	kit.wall(kit.add("Chimney", Vector3.new(3.2, 8, 3.2), chimney, WHITE), 0.97)
-	kit.add("ChimneyCap", Vector3.new(4, 0.8, 4), chimney * CFrame.new(0, 4.2, 0), WHITE)
+	local chimney = CFrame.new(13.5, RIDGE - 1.2, -4)
+	kit.model("Chimney", chimney)
 end
 
 -- A roof peak that looks out of the main roof. front is the bottom middle of its face.
@@ -263,60 +256,10 @@ end
 
 -- A small lit window with a rounded top.
 local function buildAttic(kit: Kit, at: CFrame, size: number, shutters: boolean)
-	kit.round("AtticFrame", size + 0.7, 0.3, at * CFrame.new(0, size * 0.2, 0), WHITE)
-	kit.add(
-		"AtticFrame",
-		Vector3.new(size + 0.7, size * 0.9, 0.3),
-		at * CFrame.new(0, -size * 0.25, 0),
-		WHITE
-	)
-	kit.round("AtticGlass", size, 0.36, at * CFrame.new(0, size * 0.2, 0), GLOW)
-	kit.add(
-		"AtticGlass",
-		Vector3.new(size, size * 0.75, 0.36),
-		at * CFrame.new(0, -size * 0.2, 0),
-		GLOW
-	)
-	kit.add("Bar", Vector3.new(0.14, size * 1.3, 0.44), at * CFrame.new(0, size * 0.05, 0), WHITE)
-	kit.add("Bar", Vector3.new(size, 0.14, 0.44), at, WHITE)
-	kit.add(
-		"Sill",
-		Vector3.new(size + 1.2, 0.35, 0.8),
-		at * CFrame.new(0, -size * 0.75, 0.2),
-		WHITE
-	)
+	kit.model("Attic", at, size / 2)
 	for _, side in if shutters then { -1, 1 } else {} do
 		local shutter = at * CFrame.new(side * (size / 2 + 0.75), -0.05, 0.05)
-		kit.roof(kit.add("Shutter", Vector3.new(0.7, size * 1.15, 0.25), shutter, WHITE), 0.95)
-	end
-end
-
--- The bear on the sign, about size studs wide.
-local function buildBear(kit: Kit, at: CFrame, size: number)
-	for _, layer in
-		{ { grow = 0.1, z = 0, tint = GLOW_WHITE }, { grow = 0, z = 0.08, tint = PINK_GLOW } }
-	do
-		local function piece(x: number, y: number, width: number)
-			local place = at * CFrame.new(x * size, y * size, layer.z)
-			local part = kit.round("Bear", (width + layer.grow) * size, 0.2, place, layer.tint)
-			if layer.tint == GLOW_WHITE then
-				part.Material = Enum.Material.Neon
-			end
-		end
-		piece(0, -0.05, 0.8)
-		piece(-0.3, 0.32, 0.3)
-		piece(0.3, 0.32, 0.3)
-	end
-	kit.round("Muzzle", size * 0.3, 0.2, at * CFrame.new(0, -0.18 * size, 0.14), WHITE)
-	kit.round("Nose", size * 0.1, 0.2, at * CFrame.new(0, -0.13 * size, 0.2), INK)
-	for _, side in { -1, 1 } do
-		kit.round(
-			"Eye",
-			size * 0.09,
-			0.2,
-			at * CFrame.new(side * 0.17 * size, 0.02 * size, 0.14),
-			WHITE
-		)
+		kit.model("Shutter", shutter, size / 2)
 	end
 end
 
@@ -330,15 +273,14 @@ local function buildSigns(kit: Kit, ownerSign: string)
 	stroke.Color = WHITE
 	stroke.Thickness = 9 * SCALE
 	stroke.Parent = logo
-	buildBear(kit, CFrame.new(4, 16.6, face + 0.1), 3.6)
+	kit.model("Bear", CFrame.new(4, 16.6, face + 0.1), 3.6)
 	buildAttic(kit, CFrame.new(0, 20.4, face), 2, false)
 
 	local plate = CFrame.new(0, 12.9, face + 0.35)
-	kit.glow("PlateGlow", Vector3.new(17.4, 2.3, 0.4), plate, GLOW_WHITE)
-	local sign = kit.roof(
-		kit.add("Plate", Vector3.new(17, 1.9, 0.5), plate * CFrame.new(0, 0, 0.05), WHITE),
-		1.12
-	)
+	kit.model("Plate", plate)
+	local sign =
+		kit.add("Plate", Vector3.new(16.4, 1.8, 0.1), plate * CFrame.new(0, 0, 0.29), WHITE)
+	sign.Transparency = 1
 	local owner = Parts.sign(sign, `♥ {ownerSign} ♥`, WHITE)
 	local outline = Instance.new("UIStroke")
 	outline.Color = INK
@@ -347,34 +289,19 @@ local function buildSigns(kit: Kit, ownerSign: string)
 
 	-- The little sign that hangs over the path on the left.
 	local pole = CFrame.new(-HALF_WIDTH - 2.4, 11.2, FRONT + 0.6)
-	kit.add("Pole", Vector3.new(3.6, 0.3, 0.3), pole, WHITE)
-	kit.roof(
-		kit.add("HangingSign", Vector3.new(2.8, 3.2, 0.3), pole * CFrame.new(-0.4, -2.1, 0), WHITE),
-		1.05
-	)
-	buildBear(kit, pole * CFrame.new(-0.4, -2.1, 0.2), 2.1)
+	kit.model("HangingSign", pole)
+	kit.model("Bear", pole * CFrame.new(-0.4, -2.1, 0.22), 2.1)
 end
 
 local function buildPlants(kit: Kit)
 	for _, side in { -1, 1 } do
 		local bed = CFrame.new(side * WINDOW_X, 0, FRONT + 1.9)
-		kit.add("Planter", Vector3.new(9.4, 1.1, 1.8), bed * CFrame.new(0, 0.55, 0), WHITE)
+		kit.model("Planter", bed)
 		for _, x in { DOOR / 2 + 1.4, HALF_WIDTH - 0.2 } do
-			local pot = CFrame.new(side * x, 0, FRONT + 3)
-			local base = kit.add(
-				"Pot",
-				Vector3.new(1.7, 1.7, 1.7),
-				pot * CFrame.new(0, 0.85, 0) * turn(0, 0, 90),
-				WHITE
-			)
-			base.Shape = Cylinder
+			kit.model("Pot", CFrame.new(side * x, 0, FRONT + 3))
 		end
 	end
-	local mat = kit.roof(
-		kit.add("Doormat", Vector3.new(6, 0.12, 2.4), CFrame.new(0, 0.1, FRONT + 2.2), WHITE),
-		1.08
-	)
-	mat.Shape = Enum.PartType.Block
+	kit.model("Doormat", CFrame.new(0, 0.04, FRONT + 2.2))
 end
 
 local function buildDetails(shell: Instance, origin: CFrame, kit: Kit)
@@ -395,28 +322,37 @@ local function buildDetails(shell: Instance, origin: CFrame, kit: Kit)
 	end
 end
 
+-- Puts the pieces of one of ShopModels straight into parent: the camera and the garden look for
+-- parts there. A piece "white" of the model "Column" becomes "Column_white".
+local function addPieces(name: string, at: CFrame, size: number, parent: Instance): { BasePart }
+	local model = ShopModels.copy(name, at, parent, Vector3.one * size)
+	local pieces = model:GetChildren() :: { any }
+	for _, part in pieces do
+		if part.Name == "glow" or part.Name == "edge" then
+			part.Material = Enum.Material.Neon
+		end
+		part.Name = `{name}_{part.Name}`
+		part.Parent = parent
+	end
+	model:Destroy()
+	return pieces
+end
+
 local function buildFence(model: Instance, origin: CFrame)
 	local yard = Parts.group("Fence", "Folder", model)
 	local z = FRONT + 8
 	for _, side in { -1, 1 } do
-		local function block(name: string, size: Vector3, x: number, y: number): Part
+		-- These only stop people; the model has no edges to get stuck on.
+		local function wall(name: string, size: Vector3, x: number, y: number)
 			local at = scaled(CFrame.new(side * x, y, z))
-			return Parts.block(yard, name, size * SCALE, origin * at, WHITE)
+			local part = Parts.block(yard, name, size * SCALE, origin * at, WHITE)
+			part.Transparency = 1
+			part.CastShadow = false
 		end
-		for _, x in { 6.3, 17.7 } do
-			block("Post", Vector3.new(1.5, 3, 1.5), x, 1.5)
-			block("PostCap", Vector3.new(1.9, 0.3, 1.9), x, 3.1)
-			local lamp = block("PostLamp", Vector3.new(0.9, 1, 0.9), x, 3.75)
-			lamp.Color = GLOW
-			lamp.Material = Enum.Material.Neon
-			block("LampCap", Vector3.new(1.2, 0.2, 1.2), x, 4.35)
-		end
-		for _, y in { 0.9, 1.9 } do
-			block("Bar", Vector3.new(10, 0.35, 0.3), 12, y)
-		end
-		for index = 1, 7 do
-			block("Picket", Vector3.new(0.85, 2.4, 0.4), 6.6 + index * 1.35, 1.25)
-		end
+		wall("Post", Vector3.new(1.7, 3.2, 1.7), 6.3, 1.6)
+		wall("Post", Vector3.new(1.7, 3.2, 1.7), 17.7, 1.6)
+		wall("Bar", Vector3.new(10, 2.5, 0.4), 12, 1.25)
+		addPieces("Fence", origin * scaled(CFrame.new(side * 12, 0, z)), SCALE, yard)
 	end
 end
 
@@ -443,11 +379,13 @@ function HouseBuilder.build(
 		part.Material = Enum.Material.Neon
 		return part
 	end
-	function kit.round(name: string, width: number, depth: number, at: CFrame, color: Color3): Part
-		-- Cylinders lie along X, so this turns the flat side to the front.
-		local part = kit.add(name, Vector3.new(depth, width, width), at * turn(0, 90, 0), color)
-		part.Shape = Cylinder
-		return part
+	function kit.model(name: string, at: CFrame, size: number?)
+		for _, part in addPieces(name, origin * scaled(at), SCALE * (size or 1), shell) do
+			local paint = PAINTS[string.match(part.Name, "_(%a+)$") :: string]
+			if paint then
+				table.insert(painted, { part = part, color = paint.color, shade = paint.shade })
+			end
+		end
 	end
 	function kit.roof<T>(part: T, shade: number?): T
 		table.insert(painted, { part = part :: any, color = "roof", shade = shade or 1 })

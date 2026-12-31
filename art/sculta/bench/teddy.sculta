@@ -1,0 +1,12 @@
+# A sitting teddy bear with a bow tie, 2.1 high.
+def _face(w, y, z) = union([icosphere(0.05, subdiv=2) | scale(1, 0.6, 1.25) | move(s * w, y, z) for s in [-1, 1]] + [arc_tube(center=(0, y - 0.01, z), rx=0.07, rz=0.07, start=200, end=340, r=0.017)])
+def _cheeks(w, y, z) = union([icosphere(0.075, subdiv=2) | scale(1.2, 0.3, 0.75) | move(s * w, y, z) for s in [-1, 1]])
+_ear = icosphere(0.2, subdiv=2) | scale(1, 0.6, 1) | move(0.42, 0, 1.92)
+_arm = icosphere(0.21, subdiv=2) | scale(0.85, 0.9, 1.5) | rot(0, -28, 0) | move(0.52, -0.12, 0.78)
+_leg = icosphere(0.27, subdiv=2) | scale(0.95, 1.25, 0.95) | move(0.4, -0.42, 0.26)
+fur = union([icosphere(0.52, subdiv=3) | scale(1, 0.9, 1.05) | move(0, 0, 0.55), icosphere(0.56, subdiv=3) | scale(1.08, 0.92, 0.94) | move(0, -0.05, 1.48), _ear, _ear | mirror(x), _arm, _arm | mirror(x), _leg, _leg | mirror(x)]) | smooth(80) | mat("fur", color=(0.8, 0.6, 0.42), roughness=0.9)
+_paw = icosphere(0.15, subdiv=2) | scale(1, 0.35, 1) | move(0.4, -0.74, 0.27)
+light = union([icosphere(0.24, subdiv=2) | scale(1.15, 0.6, 0.85) | move(0, -0.49, 1.34), _paw, _paw | mirror(x), icosphere(0.12, subdiv=2) | scale(1, 0.4, 1) | move(0.42, -0.1, 1.92), icosphere(0.12, subdiv=2) | scale(1, 0.4, 1) | move(-0.42, -0.1, 1.92)]) | smooth(80) | mat("light", color=(0.97, 0.86, 0.7), roughness=0.9)
+face = union([icosphere(0.06, subdiv=2) | move(s * 0.23, -0.53, 1.56) for s in [-1, 1]] + [icosphere(0.075, subdiv=2) | scale(1.25, 0.6, 0.85) | move(0, -0.63, 1.41)]) | smooth(80) | mat("ink", color=(0.3, 0.19, 0.2), roughness=0.4)
+_b = icosphere(0.17, subdiv=2) | scale(1.15, 0.5, 0.8) | move(0.18, -0.5, 1.0)
+bow = union([_b, _b | mirror(x), icosphere(0.085, subdiv=2) | move(0, -0.55, 1.0)]) | smooth(80) | mat("bow", color=(0.98, 0.9, 0.78), roughness=0.6)

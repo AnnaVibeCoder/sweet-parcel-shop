@@ -18,6 +18,7 @@ local Unlocks = require(Shared.Unlocks)
 local Upgrades = require(Shared.Config.Upgrades)
 
 local Carrier = require(script.Parent.Carrier)
+local CustomerService = require(script.Parent.CustomerService)
 local PetService = require(script.Parent.PetService)
 local Profile = require(script.Parent.Profile)
 local ProfileService = require(script.Parent.ProfileService)
@@ -103,14 +104,21 @@ local function showHelper(player: Player, session: Session)
 end
 
 -- Orders nobody picked stay on the board; only the gaps are filled.
-local function fillBoard(session: Session, profile: Profile.Profile)
+local function fillBoard(player: Player, session: Session, profile: Profile.Profile)
 	for _, order in session.board do
 		order.size = Upgrades.studio(profile.levels).treats -- as it will be when it is taken
+	end
+	local waiting: { [string]: boolean } = {}
+	for _, order in session.board do
+		waiting[order.customer] = true
 	end
 	while #session.board < Upgrades.studio(profile.levels).orders do
 		local id = HttpService:GenerateGUID(false)
 		local unlocked = Sweets.unlockedKeys(profile.sweets)
-		table.insert(session.board, OrderLogic.new(id, unlocked, profile.levels, roll))
+		local guests = CustomerService.guests(player, waiting)
+		local order = OrderLogic.new(id, unlocked, profile.levels, roll, guests)
+		waiting[order.customer] = true
+		table.insert(session.board, order)
 	end
 end
 
@@ -118,7 +126,7 @@ local function openBoard(player: Player, session: Session)
 	local profile = ProfileService.get(player)
 	if profile and sessions[player] == session then
 		session.order = nil
-		fillBoard(session, profile)
+		fillBoard(player, session, profile)
 		show(player, session)
 	end
 end
@@ -418,7 +426,7 @@ function OrderService.refreshShop(player: Player)
 		StudioBuilder.paintHouse(session.studio, profile.equipped)
 		showHelper(player, session)
 		if not session.order then
-			fillBoard(session, profile) -- a bigger Studio has room for more
+			fillBoard(player, session, profile) -- a bigger Studio has room for more
 		end
 		show(player, session)
 	end

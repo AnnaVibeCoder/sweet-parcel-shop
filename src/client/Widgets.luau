@@ -158,6 +158,30 @@ function Widgets.pointer(
 	return card, words
 end
 
+-- The head of a player, in a circle; hidden until show is called with somebody real.
+function Widgets.avatar(position: UDim2, size: number, parent: Instance): ImageLabel
+	local image = Instance.new("ImageLabel")
+	image.Name = "Avatar"
+	image.Position = position
+	image.Size = UDim2.fromOffset(size, size)
+	image.BackgroundColor3 = Color3.fromRGB(255, 226, 236)
+	image.BorderSizePixel = 0
+	image.Visible = false
+	image.Parent = parent
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = image
+	return image
+end
+
+-- Players in Studio's test servers have ids below 0, and no picture.
+function Widgets.showAvatar(image: ImageLabel, userId: number?)
+	image.Visible = userId ~= nil and userId > 0
+	if userId and userId > 0 then
+		image.Image = `rbxthumb://type=AvatarHeadShot&id={userId}&w=150&h=150`
+	end
+end
+
 function Widgets.setEnabled(button: TextButton, enabled: boolean, color: Color3?)
 	button.Active = enabled
 	button.AutoButtonColor = enabled

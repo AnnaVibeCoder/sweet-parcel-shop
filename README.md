@@ -29,6 +29,11 @@ Play tests in Studio start with 500 coins and do not save. Published servers sav
 - What the helper does, and where she walks: `src/shared/HelperPath.luau`. Her packing table, there from the start: `HELPER_SPOT` in
   `src/server/StudioBuilder.luau`. How she moves: `src/shared/HelperModels.luau`. The girl:
   `art/blender/helpergirl.py`, with her table from `art/sculta/helper/helperdesk.sculta`
+- The packing table of each house, its colours and what stands on it: `src/shared/Config/Workbenches.luau`
+  (models: `art/sculta/bench/`; `src/server/WorkbenchBuilder.luau` puts them up)
+- Who orders: friends on Roblox and players on the same server, see `src/server/CustomerService.luau`. When there
+  are none left, `Customers` in `src/shared/Config/GameConfig.luau`
+- Columns, doors, lanterns, signs, chimneys and fences of the houses: `art/sculta/house/`
 - Garden and houses: `src/server/GardenBuilder.luau`, `src/server/HouseBuilder.luau` (names and
   first colours: `src/shared/Config/Houses.luau`, one for each player on a server; size: `SCALE` in `HouseBuilder.luau`)
 - Picking a house: the buttons are in `src/client/HouseView.luau`, the camera in `src/client/HouseTour.luau`

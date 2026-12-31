@@ -1,0 +1,3 @@
+# A round pot beside a column, 1.7 high.
+def _curve(points, n=22) = [(max(0, p[0]), p[1]) for p in nurbs([(q[0], q[1], 0) for q in points], segs=n)]
+pot = revolve([(0, 0), (0.62, 0)] + _curve([(0.66, 0), (0.84, 0.3), (0.95, 0.9), (0.8, 1.2), (0.78, 1.36)], 14) + [(0.96, 1.38), (1.0, 1.44), (1.0, 1.62), (0.95, 1.7), (0.7, 1.7), (0.7, 1.5), (0, 1.5)], segs=36) | smooth(45) | mat("white", color=(1.0, 0.99, 0.98), roughness=0.6)

@@ -90,6 +90,8 @@ function OrderView.new(parent: Instance, onSwap: (number) -> ()): OrderView
 	local width = UDim2.new(1, -24, 0, 26)
 	local customer = Widgets.label("Customer", UDim2.fromOffset(12, 10), width, card, 20)
 	customer.Font = Enum.Font.GothamBold
+	customer.TextTruncate = Enum.TextTruncate.AtEnd
+	local avatar = Widgets.avatar(UDim2.new(1, -66, 0, 10), 54, card)
 	local wish = Widgets.label("Wish", UDim2.fromOffset(12, 38), width, card, 15)
 	local streak = Widgets.label("Streak", UDim2.fromOffset(12, 64), width, card, 15)
 	local step = Widgets.label("Step", UDim2.fromOffset(12, 94), UDim2.new(1, -24, 0, 56), card, 18)
@@ -106,6 +108,8 @@ function OrderView.new(parent: Instance, onSwap: (number) -> ()): OrderView
 			card.Visible = true
 			card.Size = UDim2.fromOffset(CARD_WIDTH, WAITING_HEIGHT)
 			customer.Text = "Ready for an order?"
+			customer.Size = width
+			Widgets.showAvatar(avatar, nil)
 			wish.Text = "Press E at the computer."
 			streak.Text = ""
 			step.Text = ""
@@ -120,6 +124,8 @@ function OrderView.new(parent: Instance, onSwap: (number) -> ()): OrderView
 		card.Visible = true
 		card.Size = UDim2.fromOffset(CARD_WIDTH, ROWS_TOP + #candies * ROW_HEIGHT + 4)
 		customer.Text = `Parcel for {order.customer}`
+		Widgets.showAvatar(avatar, if order.guest then order.guest.userId else nil)
+		customer.Size = if avatar.Visible then UDim2.new(1, -88, 0, 26) else width
 		wish.Text = `Loves: {sweetName(order.wish)} (+50% each)`
 		streak.Text = `{order.rarity} order · perfect streak: {state.streak}`
 		streak.TextColor3 = Widgets.RarityColors[order.rarity]

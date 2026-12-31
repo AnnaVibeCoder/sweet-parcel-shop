@@ -1,0 +1,6 @@
+# The mat before the door, 6 x 2.4, with a fringe and a heart.
+def heart2d(s, segs=36) = [(s * sin(2 * pi * i / segs) ** 3, s * (13 * cos(2 * pi * i / segs) - 5 * cos(4 * pi * i / segs) - 2 * cos(6 * pi * i / segs) - cos(8 * pi * i / segs)) / 16) for i in range(segs)]
+mat_ = extrude2d(rect2d(6, 2.4, r=0.3, segs=6), 0, 0.12) | bevel(top_rim, 0.04, segs=2) | mat("roof", color=(0.92, 0.42, 0.52), roughness=0.9)
+_t = box(0.3, 0.12, 0.07, z0=0) | bevel(all, 0.02)
+_rim = extrude2d(rect2d(5.5, 1.9, r=0.2, segs=5), 0.1, 0.15, holes=[rect2d(5.3, 1.7, r=0.14, segs=5)])
+trim = union([_rim, extrude2d(heart2d(0.55), 0.1, 0.15)] + [_t | move(s * 3.05, -1.0 + 0.2 * i, 0.0) for i in range(11) for s in [-1, 1]]) | mat("white", color=(1.0, 0.99, 0.98), roughness=0.6)

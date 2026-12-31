@@ -4,7 +4,7 @@
 --   lune run tools/pack-models garden PATH_TO_SCULTA
 --   lune run tools/pack-models shop PATH_TO_SCULTA
 --   lune run tools/pack-models extra PATH_TO_SCULTA
---   lune run tools/pack-models menu PATH_TO_SCULTA
+--   lune run tools/pack-models menu PATH_TO_SCULTA (and the same with bench or house)
 -- extra is for new models for the shop, so that the others need no new import.
 -- It writes art/sculta/garden.glb, or the same for the other sets, and a list of where each mesh belongs and its
 -- colour for tools/take-model.luau.
@@ -64,14 +64,58 @@ local MENU: { [string]: string } = {
 	present = "Present",
 	coin = "BowCoin",
 }
+-- The players' packing tables, see src/shared/Config/Workbenches.luau.
+local BENCH: { [string]: string } = {
+	worktable = "WorkTable",
+	daisies = "Daisies",
+	hydrangea = "Hydrangea",
+	fruittree = "FruitTree",
+	lavender = "Lavender",
+	blossomvase = "BlossomVase",
+	mushroom = "Mushroom",
+	roundbuddy = "RoundBuddy",
+	strawbuddy = "StrawBuddy",
+	blueberry = "Blueberry",
+	cherries = "Cherries",
+	pencup = "PenCup",
+	catcup = "CatCup",
+	bunnycup = "BunnyCup",
+	frogcup = "FrogCup",
+	teddy = "Teddy",
+	jar = "Jar",
+	toyfrog = "ToyFrog",
+	toyhouse = "ToyHouse",
+	toystar = "ToyStar",
+	books = "Books",
+	picture = "Picture",
+	heartmirror = "HeartMirror",
+}
+-- Pieces of the houses, see HouseBuilder.
+local HOUSE: { [string]: string } = {
+	column = "Column",
+	lantern = "Lantern",
+	door = "Door",
+	chimney = "Chimney",
+	fence = "Fence",
+	bear = "Bear",
+	plate = "Plate",
+	hangingsign = "HangingSign",
+	attic = "Attic",
+	shutter = "Shutter",
+	planter = "Planter",
+	pot = "Pot",
+	doormat = "Doormat",
+}
 type Model = { file: string, name: string, at: { number } }
 local MODELS: { Model } = GARDEN
 local names = if set == "shop"
 	then SHOP
 	elseif set == "extra" then EXTRA
 	elseif set == "menu" then MENU
+	elseif set == "bench" then BENCH
+	elseif set == "house" then HOUSE
 	else nil
-assert(names or set == "garden", "say which set: garden, shop, extra or menu")
+assert(names or set == "garden", "say which set: garden, shop, extra, menu, bench or house")
 if names then
 	MODELS = {}
 	local files = {}
@@ -81,7 +125,7 @@ if names then
 	table.sort(files)
 	for index, file in files do
 		local column, row = (index - 1) % 6, (index - 1) // 6
-		local at = { column * 14, 0, row * 10 }
+		local at = { column * 19, 0, row * 10 }
 		table.insert(MODELS, { file = `{set}/{file}`, name = names[file], at = at })
 	end
 end

@@ -20,6 +20,7 @@ local PerchBuilder = require(script.Parent.PerchBuilder)
 local ScoopBuilder = require(script.Parent.ScoopBuilder)
 local ScoopLayout = require(ReplicatedStorage.Shared.ScoopLayout)
 local Shapes = require(script.Parent.Shapes)
+local WorkbenchBuilder = require(script.Parent.WorkbenchBuilder)
 local ShopModels = require(ReplicatedStorage.Shared.ShopModels)
 local Styles = require(ReplicatedStorage.Shared.Config.Styles)
 local Sweets = require(ReplicatedStorage.Shared.Config.Sweets)
@@ -71,14 +72,6 @@ export type Studio = {
 
 local CLICK_DISTANCE = 40
 local SHELVES_BACK = 14 -- how far the back of the shelves is behind the middle of the stations
--- What lies on the packing table, from its middle.
-local TABLE_THINGS: { { name: string, at: CFrame } } = {
-	{ name = "CuttingMat", at = CFrame.new(0, 3, -1) },
-	{ name = "Dispenser", at = CFrame.new(4.9, 3.05, -1.9) * CFrame.Angles(0, math.rad(-25), 0) },
-	{ name = "Pencils", at = CFrame.new(3.6, 3, -3) },
-	{ name = "Scissors", at = CFrame.new(4.5, 3.05, 0.1) * CFrame.Angles(0, math.rad(20), 0) },
-	{ name = "Spools", at = CFrame.new(-4.9, 3.05, -1) * CFrame.Angles(0, math.rad(20), 0) },
-}
 local SIGN_COIN = 43 -- pixels, on signs 45 pixels high
 local GRID_COLUMNS = 3 -- treats in the box
 -- The working corner, on the right when you come in, from the middle of the floor. The packing
@@ -104,7 +97,6 @@ local MAILBOX_SIZE = Vector3.new(2.6, 5.4, 2.6)
 local PARCEL = CFrame.new(0, 3, -1) -- from the middle of the packing table; on its top
 
 local CREAM = Color3.fromRGB(255, 246, 232)
-local MINT = Color3.fromRGB(190, 232, 214)
 local LOCKED = Color3.fromRGB(150, 140, 150)
 
 local block, group = Parts.block, Parts.group
@@ -131,9 +123,15 @@ end
 
 local function buildParcel(
 	model: Model,
-	origin: CFrame
+	origin: CFrame,
+	slot: number
 ): (ClickDetector, ProximityPrompt, Model, Folder)
-	block(model, "PackingTable", Vector3.new(13, 3, 5), origin * CFrame.new(0, 1.5, -1), MINT)
+	-- Stops people; what they see is the workbench.
+	local solid =
+		block(model, "PackingTable", Vector3.new(13, 3, 5), origin * CFrame.new(0, 1.5, -1), CREAM)
+	solid.Transparency = 1
+	solid.CastShadow = false
+	WorkbenchBuilder.build(model, origin, slot)
 	local parcel = group("Parcel", "Model", model)
 	local base = origin * PARCEL
 	-- The packing screen finds the box by this part; the models around it have no fixed middle.
@@ -141,9 +139,6 @@ local function buildParcel(
 		1
 	ShopModels.copy("Box", base, parcel)
 	ShopModels.copy("Flaps", base, parcel)
-	for _, thing in TABLE_THINGS do
-		ShopModels.copy(thing.name, origin * thing.at, model)
-	end
 	local click = clickTarget(parcel, Vector3.new(5.6, 1.4, 4), base * CFrame.new(0, 0.7, 0))
 	-- The E button floats in front of the table.
 	local spot = Instance.new("Attachment")
@@ -286,8 +281,8 @@ function StudioBuilder.build(
 	local tableAt = origin * TABLE
 	local computer = ComputerBuilder.build(model, origin * DESK)
 	local scoop = ScoopBuilder.build(model, origin * SCOOP)
-	local parcelClick, parcelPrompt, parcel, contents = buildParcel(model, tableAt)
-	InteriorBuilder.build(model, origin, stations, tableAt, house)
+	local parcelClick, parcelPrompt, parcel, contents = buildParcel(model, tableAt, slot)
+	InteriorBuilder.build(model, origin, stations, house)
 
 	local petPrompt, petHome = PerchBuilder.build(model, origin * PET_TOWER)
 

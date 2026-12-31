@@ -139,23 +139,6 @@ local function buildSurfaces(kit: Kit)
 	end
 end
 
--- Icing that drips over the front of a counter 3 studs high. front is where its front is.
-local function dressCounter(kit: Kit, x: number, width: number, back: number, front: number)
-	local depth = front - back
-	local top = CFrame.new(x, 2.87, (front + back) / 2)
-	kit.add("Worktop", Vector3.new(width + 0.4, 0.3, depth + 0.4), top, WHITE)
-	kit.add("Plinth", Vector3.new(width + 0.1, 0.4, 0.2), CFrame.new(x, 0.2, front), WHITE)
-	local drips = math.floor(width / 0.9)
-	local step = width / drips
-	for index = 1, drips do
-		local length = if index % 3 == 0 then 0.9 elseif index % 3 == 1 then 0.35 else 0.6
-		local at = CFrame.new(x - width / 2 + (index - 0.5) * step, 2.75, front + 0.05)
-		local drip = Vector3.new(step, length, 0.2)
-		kit.add("Icing", drip, at * CFrame.new(0, -length / 2, 0), WHITE)
-		kit.face("Icing", step, 0.2, at * CFrame.new(0, -length, 0), WHITE)
-	end
-end
-
 -- A string of little lights that hangs down a bit between two points.
 local function buildFairyLights(kit: Kit, from: Vector3, to: Vector3, sag: number, bulbs: number)
 	local function point(index: number): Vector3
@@ -457,7 +440,6 @@ function InteriorBuilder.build(
 	model: Model,
 	origin: CFrame,
 	stationsAt: CFrame,
-	tableAt: CFrame,
 	house: HouseBuilder.House
 )
 	local folder = Parts.group("Decor", "Folder", model)
@@ -465,7 +447,6 @@ function InteriorBuilder.build(
 	local stations = InteriorBuilder.newKit(folder, stationsAt, house)
 
 	buildWallSign(stations)
-	dressCounter(InteriorBuilder.newKit(folder, tableAt, house), 0, 13, -3.5, 1.5)
 	buildBeam(stations, LAMP_BEAM, { -12, 12 }, 8)
 
 	buildSurfaces(room)

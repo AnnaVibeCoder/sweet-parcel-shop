@@ -9,6 +9,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Sweets = require(ReplicatedStorage.Shared.Config.Sweets)
 
 local ItemModels = require(script.ItemModels)
+local CustomerService = require(script.CustomerService)
 local OrderService = require(script.OrderService)
 local PetService = require(script.PetService)
 local ProfileService = require(script.ProfileService)
@@ -144,6 +145,7 @@ local function payHelpers(player: Player)
 end
 
 local function addPlayer(player: Player)
+	task.spawn(CustomerService.addPlayer, player)
 	local loaded = ProfileService.load(player)
 	if player.Parent ~= Players then
 		return -- left while loading
@@ -163,6 +165,7 @@ end
 
 Players.PlayerRemoving:Connect(function(player: Player)
 	OrderService.removePlayer(player)
+	CustomerService.removePlayer(player)
 	PetService.removePlayer(player)
 	StudioService.removePlayer(player)
 	ProfileService.removePlayer(player)

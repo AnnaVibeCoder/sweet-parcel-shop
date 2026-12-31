@@ -1,0 +1,11 @@
+# A plant in a pot like a frog: 1.4 wide.
+def _curve(points, n=22) = [(max(0, p[0]), p[1]) for p in nurbs([(q[0], q[1], 0) for q in points], segs=n)]
+def _face(w, y, z) = union([icosphere(0.05, subdiv=2) | scale(1, 0.6, 1.25) | move(s * w, y, z) for s in [-1, 1]] + [arc_tube(center=(0, y - 0.01, z), rx=0.07, rz=0.07, start=200, end=340, r=0.017)])
+def _cheeks(w, y, z) = union([icosphere(0.075, subdiv=2) | scale(1.2, 0.3, 0.75) | move(s * w, y, z) for s in [-1, 1]])
+_cup = revolve([(0, 0), (0.4, 0)] + _curve([(0.46, 0), (0.7, 0.08), (0.76, 0.6), (0.64, 0.95), (0.52, 1.1)]) + [(0.44, 1.09), (0.5, 0.8), (0.5, 0.3), (0, 0.2)], segs=48)
+_eye = icosphere(0.2, subdiv=2) | move(0.33, -0.3, 1.1)
+cup = union([_cup, _eye, _eye | mirror(x)]) | smooth(60) | mat("cup", color=(0.62, 0.8, 0.5), roughness=0.4)
+face = union([_face(0.2, -0.7, 0.55)] + [icosphere(0.07, subdiv=1) | move(s * 0.33, -0.47, 1.12) for s in [-1, 1]]) | smooth(80) | mat("ink", color=(0.3, 0.19, 0.2), roughness=0.4)
+cheeks = _cheeks(0.37, -0.62, 0.45) | smooth(80) | mat("blush", color=(1.0, 0.6, 0.65), roughness=0.8)
+_leaf = icosphere(0.36, subdiv=2) | scale(0.75, 1, 0.16) | move(0, -0.36, 0)
+leaves = union([_leaf | rot(-30 - 12 * (i % 2), 0, 72 * i + 20) | move(0, 0, 1.45 + 0.3 * (i % 2)) for i in range(5)] + [tube([(0, 0, 0.8), (0, 0, 1.2), (0, 0.02, 1.6)], r=0.06), cyl(0.46, 0.06, segs=24, z0=0.85)]) | smooth(80) | mat("leaf", color=(0.42, 0.66, 0.38), roughness=0.8)

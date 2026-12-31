@@ -25,6 +25,8 @@ type Card = {
 	edge: UIStroke,
 	rarity: TextLabel,
 	face: TextLabel,
+	avatar: ImageLabel, -- over the face, for a real person
+	tag: TextLabel,
 	name: TextLabel,
 	wishDot: Frame,
 	wish: TextLabel,
@@ -127,7 +129,19 @@ local function buildCard(index: number, parent: Instance): Card
 	face.TextColor3 = WHITE -- emoji are tinted by the text colour
 	makeCircle(face)
 
+	local avatar = Widgets.avatar(UDim2.new(), 84, face)
+	local tag = centered("Tag", 118, 20, frame, 13)
+	tag.AnchorPoint = Vector2.new(0.5, 0)
+	tag.Position = UDim2.new(0.5, 0, 0, 118)
+	tag.Size = UDim2.fromOffset(92, 20)
+	tag.BackgroundTransparency = 0
+	tag.TextColor3 = WHITE
+	tag.Font = Enum.Font.FredokaOne
+	tag.ZIndex = 2
+	makeCircle(tag)
+
 	local name = centered("Customer", 138, 28, frame, 20)
+	name.TextTruncate = Enum.TextTruncate.AtEnd
 	name.Font = Enum.Font.FredokaOne
 	local wish = centered("Wish", 166, 22, frame, 14)
 	local wishDot =
@@ -147,6 +161,8 @@ local function buildCard(index: number, parent: Instance): Card
 		edge = edge,
 		rarity = rarity,
 		face = face,
+		avatar = avatar,
+		tag = tag,
 		name = name,
 		wishDot = wishDot,
 		wish = wish,
@@ -166,6 +182,14 @@ local function showOrder(card: Card, order: Types.Order)
 	card.frame.BackgroundColor3 = CARD_COLORS[order.rarity]
 	card.face.Text = FACES[(who - 1) % #FACES + 1]
 	card.face.BackgroundColor3 = FACE_COLORS[(who - 1) % #FACE_COLORS + 1]
+	local guest = order.guest
+	Widgets.showAvatar(card.avatar, if guest then guest.userId else nil)
+	card.tag.Visible = guest ~= nil
+	if guest then
+		local isFriend = guest.kind == "Friend"
+		card.tag.Text = if isFriend then "Friend ♥" else "Here now"
+		card.tag.BackgroundColor3 = if isFriend then Widgets.Colors.Button else Widgets.Colors.Buy
+	end
 	card.name.Text = order.customer
 	card.wish.Text = `Loves: {if sweet then sweet.name else order.wish}`
 	if sweet then

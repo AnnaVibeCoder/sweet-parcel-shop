@@ -1,0 +1,36 @@
+# The players' packing table with its back wall, shelf and sign. 13 studs wide, its top at 3. The
+# front looks to -y. Every colour is chosen in src/shared/Config/Workbenches.luau.
+def heart2d(s, segs=24) = [(s * sin(2 * pi * i / segs) ** 3, s * (13 * cos(2 * pi * i / segs) - 5 * cos(4 * pi * i / segs) - 2 * cos(6 * pi * i / segs) - cos(8 * pi * i / segs)) / 16) for i in range(segs)]
+def star2d(r) = fillet2d([((r if i % 2 == 0 else r * 0.56) * sin(pi * i / 5), (r if i % 2 == 0 else r * 0.56) * cos(pi * i / 5), r * 0.14) for i in range(10)], segs=3)
+_body = box(12.9, 4.9, 2.9, z0=0, at=(0, 1, 0)) | bevel(vertical, 0.12, segs=3)
+_foot = box(13.2, 5.2, 0.35, z0=0, at=(0, 1, 0)) | bevel(all, 0.06, segs=2)
+body = union([_body, _foot]) | smooth(40) | mat("white", color=(1.0, 0.97, 0.96), roughness=0.6)
+_front = extrude2d(rect2d(11.9, 1.95, r=0.15, segs=4), -1.4, -1.52, plane="xz") | move(0, 0, 1.45)
+_side = extrude2d(rect2d(4.0, 1.95, r=0.15, segs=4), 6.4, 6.52, plane="yz") | move(0, 1, 1.45)
+panel = union([_front, _side, _side | mirror(x)]) | mat("panel", color=(0.98, 0.72, 0.8), roughness=0.7)
+_top = box(13.6, 5.5, 0.2, z0=2.8, at=(0, 1, 0)) | bevel(all, 0.06, segs=3)
+_frill = [cyl(0.56, 0.14, axis=y, segs=24) | move(-6.24 + 1.04 * i, -1.68, 2.62) for i in range(13)]
+_side_frill = [cyl(0.55, 0.14, axis=x, segs=24) | move(s * 6.73, -1.18 + 1.02 * i, 2.62) for i in range(5) for s in [-1, 1]]
+cloth = union([_top, box(13.56, 0.14, 0.4, z0=2.6, at=(0, -1.68, 0)), box(0.14, 5.46, 0.4, z0=2.6, at=(6.73, 1, 0)), box(0.14, 5.46, 0.4, z0=2.6, at=(-6.73, 1, 0))] + _frill + _side_frill) | smooth(40) | mat("cloth", color=(1.0, 0.96, 0.96), roughness=0.8)
+check = union([box(11.6, 0.42, 0.03, z0=2.99, at=(0, -0.95 + 0.84 * j, 0)) for j in range(6)] + [box(0.42, 4.9, 0.03, z0=2.99, at=(-5.46 + 0.84 * i, 1.15, 0)) for i in range(14)]) | mat("check", color=(0.98, 0.78, 0.84), roughness=0.9)
+_square = box(0.42, 0.42, 0.03, z0=3.0) | mat("check_dark", color=(0.95, 0.6, 0.7), roughness=0.9)
+squares = inst(_square, at=[(-5.46 + 0.84 * i, -0.95 + 0.84 * j, 0) for i in range(14) for j in range(6)], name="square")
+_loop = icosphere(0.4, subdiv=3) | scale(1.15, 0.5, 0.82) | rot(0, -16, 0) | move(0.46, 0, 0.08)
+_dent = icosphere(0.17, subdiv=2) | scale(1.3, 0.6, 0.62) | rot(0, -16, 0) | move(0.56, -0.2, 0.1)
+_tail = extrude2d([(-0.15, 0), (0.15, 0), (0.24, -0.95), (0.0, -0.78), (-0.24, -0.95)], -0.05, 0.05, plane="xz") | rot(0, -24, 0) | move(0.08, 0.04, 0)
+_side_bow = _loop | cut(_dent)
+_bow = union([_side_bow, _side_bow | mirror(x), _tail, _tail | mirror(x), icosphere(0.2, subdiv=2) | scale(1, 0.95, 1.05) | move(0, -0.06, 0.02)]) | smooth(50) | mat("bow", color=(0.88, 0.28, 0.42), roughness=0.5)
+bows = inst(_bow, at=[(-4.2, -1.86, 2.2), (0, -1.86, 2.2), (4.2, -1.86, 2.2)], name="bow")
+# The wall behind it.
+_plan = fillet2d([(-6.6, 2.9, 0.02), (6.6, 2.9, 0.02), (6.6, 7.5, 0.7), (-6.6, 7.5, 0.7)], segs=8)
+_inner = fillet2d([(-6.35, 2.9, 0.02), (6.35, 2.9, 0.02), (6.35, 7.25, 0.5), (-6.35, 7.25, 0.5)], segs=8)
+wall = extrude2d(_inner, 3.24, 3.42, plane="xz") | mat("wall", color=(0.97, 0.8, 0.86), roughness=0.8)
+_rim = extrude2d(_plan, 3.16, 3.48, plane="xz") | cut(extrude2d(_inner, 3.0, 3.34, plane="xz"))
+_shelf = box(5.6, 1.05, 0.17, z0=5.3, at=(0, 2.72, 0)) | bevel(all, 0.05, segs=2)
+_bracket = extrude2d(fillet2d([(3.2, 5.32, 0.02), (2.45, 5.32, 0.05), (3.2, 4.7, 0.05)], segs=3), -0.1, 0.1, plane="yz")
+rim = union([_rim, _shelf, _bracket | move(-2.1, 0, 0), _bracket | move(2.1, 0, 0)]) | smooth(40) | mat("white", color=(1.0, 0.97, 0.96), roughness=0.6)
+_star = extrude2d(star2d(0.3), 3.14, 3.28, plane="xz")
+_heart = extrude2d(heart2d(0.24), 3.14, 3.28, plane="xz")
+stickers = union([_star | move(-3.6, 0, 6.35), _star | rot(0, 14, 0) | move(-3.2, 0, 4.5), _star | move(3.35, 0, 6.6), _heart | move(-1.3, 0, 4.6), _heart | move(1.5, 0, 4.55), _heart | move(6.0, 0, 4.4)]) | mat("sticker", color=(1.0, 0.93, 0.88), roughness=0.8)
+sign_edge = extrude2d(rect2d(6.5, 1.3, r=0.62, segs=10), 2.96, 3.2, plane="xz") | move(0, 0, 7.75) | mat("bow", color=(0.88, 0.28, 0.42), roughness=0.5)
+sign = extrude2d(rect2d(6.24, 1.06, r=0.52, segs=10), 2.9, 3.1, plane="xz") | move(0, 0, 7.75) | mat("sign", color=(1.0, 0.92, 0.94), roughness=0.6)

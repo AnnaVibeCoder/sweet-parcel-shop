@@ -1,0 +1,5 @@
+# The board with the owner's name: 17.6 wide and 2.5 high, its middle at 0.
+def heart2d(s, segs=36) = [(s * sin(2 * pi * i / segs) ** 3, s * (13 * cos(2 * pi * i / segs) - 5 * cos(4 * pi * i / segs) - 2 * cos(6 * pi * i / segs) - cos(8 * pi * i / segs)) / 16) for i in range(segs)]
+def _board(w, h, r) = fillet2d([(-w / 2, -h / 2, r), (w / 2, -h / 2, r), (w / 2 + 0.35, 0, r), (w / 2, h / 2, r), (-w / 2, h / 2, r), (-w / 2 - 0.35, 0, r)], segs=8)
+edge = extrude2d(_board(17.2, 2.5, 0.55), -0.12, 0.2, plane="xz") | bevel(outer_rim, 0.06, segs=2) | smooth(40) | mat("edge", color=(0.78, 0.73, 0.76), roughness=0.6)
+face = extrude2d(_board(16.7, 2.0, 0.45), -0.3, 0, plane="xz") | bevel(outer_rim, 0.08, segs=3) | smooth(40) | mat("roof", color=(0.9, 0.4, 0.5), roughness=0.6)

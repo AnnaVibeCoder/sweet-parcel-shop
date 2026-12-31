@@ -589,6 +589,9 @@ test("the server runs a whole order and refuses other players", function()
 			GetPlayerByUserId = function()
 				return player
 			end,
+			GetPlayers = function()
+				return { player, { UserId = 88, DisplayName = "Neighbour" } }
+			end,
 		},
 		RunService = {
 			IsStudio = function()
@@ -1727,6 +1730,96 @@ test("detailed treats stand where they are put and never catch clicks", function
 	end
 end)
 
+test("friends and players order parcels, and nobody waits for two", function()
+	local guests = {
+		{ userId = 5, name = "Ada", kind = "Friend" },
+		{ userId = 6, name = "Ben", kind = "Player" },
+	}
+	for low = 1, 3 do
+		local order = OrderLogic.new("a", STARTERS, {}, function(from, to)
+			return math.clamp(low, from, to)
+		end, guests :: any)
+		equal(order.customer, "Ada")
+		equal(order.guest, guests[1])
+		equal(#order.addresses, 3)
+		assert(table.find(order.addresses, "Ada") and table.find(order.addresses, "Ben"), "names")
+	end
+	equal(OrderLogic.new("b", STARTERS, {}, lowest, {}).guest, nil)
+
+	local me = { UserId = 1, DisplayName = "Me" }
+	local page = 1
+	local pages = { { { Id = 5, DisplayName = "Ada" } }, { { Id = 7, DisplayName = "Cleo" } } }
+	local service = FakeRoblox.newLoader({
+		Players = {
+			GetPlayers = function()
+				return {
+					me,
+					{ UserId = 5, DisplayName = "Ada" },
+					{ UserId = 6, DisplayName = "Ben" },
+				}
+			end,
+			GetFriendsAsync = function()
+				return setmetatable({
+					GetCurrentPage = function()
+						return pages[page]
+					end,
+					AdvanceToNextPageAsync = function()
+						page += 1
+					end,
+				}, {
+					__index = function(_, name)
+						return name == "IsFinished" and page == #pages
+					end,
+				})
+			end,
+		},
+		task = { wait = function() end },
+	})("src/server/CustomerService")
+	service.addPlayer(me)
+	local waiting, kinds = {}, {}
+	for _ = 1, 3 do
+		local guest = service.guests(me, waiting)[1]
+		assert(not waiting[guest.name], "one person waits for two parcels")
+		waiting[guest.name], kinds[guest.name] = true, guest.kind
+	end
+	equal(kinds.Ada, "Friend") -- also when she plays here
+	equal(kinds.Cleo, "Friend")
+	equal(kinds.Ben, "Player")
+	equal(#service.guests(me, waiting), 0) -- then customers are made up
+	service.removePlayer(me)
+end)
+
+test("every house has its own packing table, and all of its models exist", function()
+	local load = FakeRoblox.newLoader({ Workspace = roblox.Instance.new("Folder") })
+	local benches = load("src/shared/Config/Workbenches")
+	local models = load("src/shared/ShopModels")
+	local names = {}
+	for slot, house in Houses do
+		local theme = benches[house.topping]
+		assert(theme and not names[theme.name], `{house.name} has no table of its own`)
+		names[theme.name] = true
+		local colored = { WorkTable = theme.table }
+		for _, thing in theme.things do
+			local model = models.find(thing.model)
+			assert(model, `there is no model of a {thing.model}`)
+			for part in thing.colors or {} do
+				assert(model:FindFirstChild(part), `{thing.model} has no {part}`)
+			end
+		end
+		for part in colored.WorkTable do
+			assert(models.find("WorkTable"):FindFirstChild(part), `the table has no {part}`)
+		end
+		local parent = roblox.Instance.new("Model")
+		load("src/server/WorkbenchBuilder").build(parent, roblox.CFrame.new(), slot)
+		for _, part in parent:GetDescendants() do
+			if part:IsA("BasePart") then
+				equal(part.CanQuery, false) -- never in the way of a click
+				assert(part.CFrame.Z - part.Size.Z / 2 > -3.85, `{part.Name} is in the wall`)
+			end
+		end
+	end
+end)
+
 test("the detailed roof and arches turn and change colour with the house", function()
 	local builder = FakeRoblox.newLoader({})("src/server/HouseBuilder")
 	local parent = roblox.Instance.new("Folder")
@@ -1736,9 +1829,9 @@ test("the detailed roof and arches turn and change colour with the house", funct
 	local shell = parent:FindFirstChild("Shell")
 	equal(math.round(shell:FindFirstChild("TilesDark").Color.R * 1000), 485)
 	equal(shell:FindFirstChild("ArchWall").Color, blue)
-	equal(shell:FindFirstChild("Door").Color, blue)
+	equal(shell:FindFirstChild("Door_door").Color, blue)
 	builder.paint(house, { roof = blue, wall = red, door = red })
-	equal(shell:FindFirstChild("Door").Color, red)
+	equal(shell:FindFirstChild("Door_door").Color, red)
 	equal(shell:FindFirstChild("ArchWall").Color, red)
 	-- The front faces the garden, so the window frames are nearer to it than the house is.
 	assert(shell:FindFirstChild("Trim").CFrame.X < 45, "the frames are on the wrong side")

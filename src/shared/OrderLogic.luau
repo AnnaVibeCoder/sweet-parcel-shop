@@ -36,20 +36,44 @@ local function rollRarity(roll: Roll): Types.Rarity
 	return "Common"
 end
 
+-- The names on the labels to choose from. The first guest is the customer, the next ones are on
+-- the wrong labels; made-up names fill the gaps.
+local function rollAddresses(guests: { Types.Guest }, roll: Roll): { string }
+	local addresses = {}
+	for _, guest in guests do
+		if #addresses < LABEL_CHOICES and not table.find(addresses, guest.name) then
+			table.insert(addresses, guest.name)
+		end
+	end
+	local names = table.clone(GameConfig.Customers)
+	while #addresses < LABEL_CHOICES do
+		local name = table.remove(names, roll(1, #names)) :: string
+		if not table.find(addresses, name) then
+			table.insert(addresses, name)
+		end
+	end
+	return addresses
+end
+
+-- guests: real people who may order, the next one first; see CustomerService.
 function OrderLogic.new(
 	id: string,
 	unlocked: { string },
 	levels: { [string]: number },
-	roll: Roll
+	roll: Roll,
+	guests: { Types.Guest }?
 ): Types.Order
-	local names = table.clone(GameConfig.Customers)
-	local addresses = {}
-	for _ = 1, LABEL_CHOICES do
-		table.insert(addresses, table.remove(names, roll(1, #names)) :: string)
+	local guest = if guests then guests[1] else nil
+	local addresses = rollAddresses(guests or {}, roll)
+	local customer = if guest then guest.name else pick(addresses, roll)
+	if guest then
+		local place = roll(1, LABEL_CHOICES)
+		addresses[1], addresses[place] = addresses[place], addresses[1]
 	end
 	return {
 		id = id,
-		customer = pick(addresses, roll),
+		customer = customer,
+		guest = guest,
 		addresses = addresses,
 		wish = pick(unlocked, roll),
 		size = Upgrades.studio(levels).treats,

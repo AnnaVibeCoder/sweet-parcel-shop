@@ -7,9 +7,14 @@ export type Stage = "Scoop" | "Gather" | "Tissue" | "Tape" | "Label" | "Post" | 
 -- held: taken from the shelf, but not in the box yet.
 export type Candy = { key: string, golden: boolean, packed: boolean, held: boolean? }
 
+-- Somebody real who orders a parcel: a friend on Roblox, or a player on the same server.
+export type GuestKind = "Friend" | "Player"
+export type Guest = { userId: number, name: string, kind: GuestKind }
+
 export type Order = {
 	id: string,
 	customer: string,
+	guest: Guest?, -- nil for a customer who is made up
 	addresses: { string }, -- label choices; one of them is the customer
 	wish: string, -- sweet key that pays extra
 	size: number,

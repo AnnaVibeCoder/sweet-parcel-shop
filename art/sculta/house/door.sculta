@@ -1,0 +1,10 @@
+# One open door: 3.5 wide, 7.2 high, its middle at 0. The same from both sides. The upper half is
+# open for the glass.
+def heart2d(s, segs=36) = [(s * sin(2 * pi * i / segs) ** 3, s * (13 * cos(2 * pi * i / segs) - 5 * cos(4 * pi * i / segs) - 2 * cos(6 * pi * i / segs) - cos(8 * pi * i / segs)) / 16) for i in range(segs)]
+_hole = fillet2d([(-1.25, -0.45, 0.12), (1.25, -0.45, 0.12), (1.25, 3.1, 1.1), (-1.25, 3.1, 1.1)], segs=10)
+_leaf = extrude2d(rect2d(3.5, 7.2, r=0.3, segs=6), -0.17, 0.17, plane="xz") | cut(extrude2d(_hole, -1, 1, plane="xz"))
+_bars = union([box(0.12, 0.16, 3.5) | move(0, 0, 1.35), box(2.5, 0.16, 0.12) | move(0, 0, 1.0)])
+door = union([_leaf, _bars]) | smooth(40) | mat("door", color=(0.83, 0.34, 0.44), roughness=0.5)
+_panel = extrude2d(rect2d(2.4, 2.2, r=0.25, segs=6), -0.22, 0.22, plane="xz") | bevel(all, 0.04, segs=2) | move(0, 0, -2.05)
+panel = _panel | smooth(40) | mat("panel", color=(0.9, 0.5, 0.58), roughness=0.5)
+heart = extrude2d(heart2d(0.55), -0.28, 0.28, plane="xz") | move(0, 0, -2.0) | mat("white", color=(1.0, 0.99, 0.98), roughness=0.6)

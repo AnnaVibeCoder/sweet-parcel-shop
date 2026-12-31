@@ -1,0 +1,9 @@
+# A framed picture of a fruit with a bow on top: 1.9 wide, 2.4 high, its back at y = 0.
+frame = extrude2d(rect2d(1.8, 2.1, r=0.14, segs=5), -0.16, 0, plane="xz") | cut(extrude2d(rect2d(1.4, 1.7, r=0.08, segs=4), -1, -0.08, plane="xz")) | move(0, 0, 1.05) | mat("frame", color=(0.96, 0.7, 0.78), roughness=0.6)
+card = extrude2d(rect2d(1.42, 1.72, r=0.08, segs=4), -0.1, -0.02, plane="xz") | move(0, 0, 1.05) | mat("card", color=(1.0, 0.97, 0.94), roughness=0.9)
+fruit = icosphere(0.4, subdiv=3) | scale(1, 0.25, 1) | move(0, -0.11, 0.95) | smooth(80) | mat("fruit", color=(0.93, 0.3, 0.4), roughness=0.6)
+_leaf = icosphere(0.2, subdiv=2) | scale(1, 0.3, 0.45) | rot(0, -22, 0) | move(0.17, -0.13, 1.4)
+leaf = union([_leaf, _leaf | mirror(x)]) | smooth(80) | mat("leaf", color=(0.42, 0.66, 0.38), roughness=0.8)
+_loop = icosphere(0.27, subdiv=2) | scale(1.15, 0.45, 0.78) | rot(0, -16, 0) | move(0.31, -0.16, 2.16)
+_tail = extrude2d([(-0.09, 0), (0.09, 0), (0.15, -0.5), (0, -0.4), (-0.15, -0.5)], -0.2, -0.13, plane="xz") | rot(0, -26, 0) | move(0.05, 0, 2.1)
+bow = union([_loop, _loop | mirror(x), _tail, _tail | mirror(x), icosphere(0.14, subdiv=2) | move(0, -0.2, 2.12)]) | smooth(60) | mat("bow", color=(0.88, 0.28, 0.42), roughness=0.5)
