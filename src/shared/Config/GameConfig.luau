@@ -31,7 +31,7 @@ return {
 	PetRollSeconds = 2.6, -- how long a roll takes to show its four traits
 	PetRecent = 3, -- how many earlier looks can still be chosen
 	MailboxDistance = 16, -- studs from the player to their mailbox when they post a parcel
-	MaxActionDistance = 40, -- studs from the middle of the player's own shop: just its inside
+	MaxActionDistance = 43, -- studs from the middle of the player's own shop: just its inside
 	StudioTestCoins = 500, -- Studio play tests never touch real saves
 	Customers = {
 		"Rosie Pepper",

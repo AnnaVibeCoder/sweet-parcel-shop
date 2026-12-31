@@ -13,7 +13,7 @@ type Kit = InteriorBuilder.Kit
 
 local ROOM = HouseBuilder.Room
 local WALL_X = ROOM.halfWidth
-local THICK = 1.7 -- of every wall
+local THICK = HouseBuilder.WALL -- of every wall
 local FROM = -(ROOM.halfDepth + THICK) -- the back of the shop
 local HEIGHT = 14 -- lower than the shop, so the roof fits under the big one
 local MIDDLE = InteriorBuilder.MIDDLE_WALL -- width of the wall behind the shelves

@@ -92,7 +92,7 @@ local HELPER_TABLE = 3.7 -- from the wall to its middle
 local HELPER_TREAT = 0.45 -- size of the treats on her tray
 -- Just outside the gate, between the path and the flower bed, from the middle of the floor. Its
 -- front looks at the door.
-local MAILBOX = CFrame.new(-8.2, 0, 43) * CFrame.Angles(0, math.rad(150), 0)
+local MAILBOX = CFrame.new(-8.2, 0, HouseBuilder.FENCE + 4.75) * CFrame.Angles(0, math.rad(150), 0)
 local MAILBOX_SIZE = Vector3.new(2.6, 5.4, 2.6)
 local PARCEL = CFrame.new(0, 3, -1) -- from the middle of the packing table; on its top
 

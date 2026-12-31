@@ -24,11 +24,12 @@ local HelperPath = {}
 HelperPath.ROUND = 30 -- seconds for one parcel
 -- From the middle of the floor. Behind her table, and the way around its end to the open floor.
 -- Keep them, and the lines between them, clear of the furniture.
-HelperPath.HOME = Vector3.new(29, 0, 12.2)
-local WAY_OUT = { Vector3.new(29, 0, 7.9), Vector3.new(23.5, 0, 7.9) }
+HelperPath.HOME = Vector3.new(31.7, 0, 12.2)
+local WAY_OUT = { Vector3.new(31.7, 0, 7.9), Vector3.new(26.2, 0, 7.9) }
 -- In front of the shelves with the three treats every player starts with; see buildShelves in
 -- StudioBuilder. In the order she visits them.
-local SHELVES = { Vector3.new(4.2, 0, -19), Vector3.new(-4.2, 0, -19), Vector3.new(-12.6, 0, -19) }
+local SHELVES =
+	{ Vector3.new(4.2, 0, -21.1), Vector3.new(-4.2, 0, -21.1), Vector3.new(-12.6, 0, -21.1) }
 HelperPath.TREATS = { "Tart", "Cupcake", "Macaron" } -- what she takes there
 
 local SPEED = 7.5 -- studs a second

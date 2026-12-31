@@ -30,8 +30,8 @@ local ROOF: Box = { low = Vector3.new(-21, 12.4, -18.9), high = Vector3.new(21, 
 
 -- The room behind the shelves, once the Studio has grown: Floor has its depth as Deeper, in studs.
 -- It is lower than the shop. Players walk into it on both sides of the shelves, from LANE_X on.
-local BEHIND, BEHIND_TOP, BEHIND_ROOF = -14, 7.7, 13.4
-local LANE_X = 11
+local BEHIND, BEHIND_TOP, BEHIND_ROOF = -14, 7.1, 12.4
+local LANE_X = 10.1
 local WALL_SPACE = 1.6 -- from the back of the room to where the camera may be
 
 local REFRESH_SECONDS = 0.25 -- houses are built again when somebody picks one

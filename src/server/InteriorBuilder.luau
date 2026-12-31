@@ -350,7 +350,7 @@ function InteriorBuilder.buildBack(kit: Kit, isOpen: boolean)
 		return
 	end
 	local middle = InteriorBuilder.MIDDLE_WALL
-	local thick = 1.7
+	local thick = HouseBuilder.WALL
 	local behind = face * CFrame.new(0, 0, -thick / 2)
 	local low = Vector3.new(middle, OPENING, thick)
 	kit.wall(kit.solid("MiddleWall", low, behind * CFrame.new(0, OPENING / 2, 0), WHITE))

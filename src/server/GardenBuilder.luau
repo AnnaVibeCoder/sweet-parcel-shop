@@ -48,8 +48,8 @@ end
 -- What stands between two houses, measured from the middle of the garden. There is a tree outside
 -- every side window; flowers alone are too low to be seen over the sill.
 local GROUND = -0.4 -- top of the Ground in default.project.json, a little below the lawn
-local SIDE_TREES = { 118, 133.5, 149 }
-local SIDE_BED = 163
+local SIDE_TREES = { -8, 7.5, 23 } -- from the distance of the houses
+local SIDE_BED = 37
 
 local function copyModel(
 	garden: Instance,
@@ -139,11 +139,17 @@ end
 -- Trees and flowers between two houses, seen from the side windows of both.
 local function buildSideGarden(garden: Instance, index: number, between: CFrame)
 	local plants = Parts.group("SideGarden", "Model", garden)
-	for number, distance in SIDE_TREES do
+	for number, further in SIDE_TREES do
+		local distance = GardenBuilder.HOUSE_DISTANCE + further
 		local spot = between * CFrame.new(0, GROUND, -distance)
 		plantTree(plants, spot, index * 1.3 + number * 2.3)
 	end
-	copyModel(plants, "FlowerBed", between * CFrame.new(0, GROUND, -SIDE_BED), false)
+	copyModel(
+		plants,
+		"FlowerBed",
+		between * CFrame.new(0, GROUND, -GardenBuilder.HOUSE_DISTANCE - SIDE_BED),
+		false
+	)
 end
 
 -- Flowers beside the path to a house.

@@ -19,7 +19,7 @@ export type Colors = { roof: Color3, wall: Color3, door: Color3 }
 type Painted = { part: BasePart, color: "roof" | "wall" | "door", shade: number }
 export type House = { painted: { Painted } }
 
-local SCALE = 1.7
+local SCALE = 1.85
 local MODELLED_SCALE = 1.4
 local WIDTH, DEPTH, HEIGHT = 36, 28, 14
 local HALF_WIDTH, HALF_DEPTH = WIDTH / 2, DEPTH / 2
@@ -28,6 +28,7 @@ local EAVE = 13.7 -- height of the roof's lower edge
 local RIDGE = 24
 local OVERHANG = 17 -- how far the roof reaches, from the middle to front and back
 -- The big front gable: its foot, its peak, half its width, and how far forward it stands.
+local FENCE = 8 -- from the front wall to the middle of the fence
 local GABLE_FOOT, GABLE_PEAK, GABLE_REACH, GABLE_FRONT = 12.7, 25, 13, 17.6
 local DOOR = 10 -- width
 local WINDOW_X, WINDOW_WIDTH = 11.6, 9
@@ -69,6 +70,9 @@ HouseBuilder.Room = {
 }
 -- From the middle to the front edge of the floor, which the garden's lawn touches.
 HouseBuilder.FLOOR_FRONT = (HALF_DEPTH + 1) * SCALE
+-- From the middle of the floor to the middle of the fence, and how thick the walls are.
+HouseBuilder.FENCE = (FRONT + FENCE) * SCALE
+HouseBuilder.WALL = SCALE
 -- The openings in both side walls, in studs: their middles from back to front, and their edges.
 -- InteriorBuilder puts the frames and curtains around them.
 HouseBuilder.SideWindows = { middles = { -4, 5.5, 15 }, width = 6, low = 4.5, high = 11.5 }
@@ -340,7 +344,7 @@ end
 
 local function buildFence(model: Instance, origin: CFrame)
 	local yard = Parts.group("Fence", "Folder", model)
-	local z = FRONT + 8
+	local z = FRONT + FENCE
 	for _, side in { -1, 1 } do
 		-- These only stop people; the model has no edges to get stuck on.
 		local function wall(name: string, size: Vector3, x: number, y: number)

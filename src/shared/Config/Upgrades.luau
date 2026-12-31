@@ -78,7 +78,7 @@ local STUDIOS: { Studio } = {
 		gift = "StarryTape",
 	},
 }
-local WIDTH, DEPTH = 61, 48 -- of the shop at first, in whole studs; HouseBuilder.Room has the exact size
+local WIDTH, DEPTH = 67, 52 -- of the shop at first, in whole studs; HouseBuilder.Room has the exact size
 type Levels = { [string]: number }
 
 local Upgrades = { List = LIST, Studios = STUDIOS }

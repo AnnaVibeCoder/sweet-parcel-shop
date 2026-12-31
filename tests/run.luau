@@ -633,7 +633,8 @@ test("the server runs a whole order and refuses other players", function()
 	local inGarden = player.RespawnLocation.CFrame
 	equal(math.round(inGarden.Position.Magnitude), 62)
 	-- Straight ahead of the spawn is the middle of the house.
-	local ahead = (inGarden * roblox.CFrame.new(0, 0, -64)).Position - studio.origin.Position
+	local toHouse = load("src/server/GardenBuilder").HOUSE_DISTANCE - 62
+	local ahead = (inGarden * roblox.CFrame.new(0, 0, -toHouse)).Position - studio.origin.Position
 	equal(math.round(ahead.Magnitude), 0)
 	position = inShop(0, 7)
 	equal(profiles.load(player), true)
@@ -1441,7 +1442,7 @@ test("the tutorial, the hints question, the gear and the upgrades work", functio
 	equal(card("Income", "Change").Text, "Pay ×1 → ×2")
 	equal(card("Income", "Price").Text, "40")
 	equal(card("Income", "Buy").Active, true)
-	equal(card("Studio", "Change").Text, "61 × 48 → 61 × 60\n+1 order  +1 treat")
+	equal(card("Studio", "Change").Text, "67 × 52 → 67 × 64\n+1 order  +1 treat")
 	equal(card("Studio", "Buy").Active, false) -- costs 600
 	equal(card("Studio", "Price").Visible, true)
 	equal(card("Helper", "Buy").Text, "1 more order")
@@ -2346,6 +2347,7 @@ test("the shop grows backwards with the Studio, and nothing is in the way", func
 	local atFirst = #back:GetChildren()
 	equal(wall.CanCollide, true)
 	local wallZ = -room.halfDepth
+	local thick = load("src/server/HouseBuilder").WALL + 0.1
 	-- The eight corners of a part, from the middle of the floor.
 	local function corners(part: any, origin: any): { any }
 		local list = {}
@@ -2377,10 +2379,16 @@ test("the shop grows backwards with the Studio, and nothing is in the way", func
 				equal(part.CanQuery, false) -- never in the way of a click
 				for _, corner in corners(part, studio.origin) do
 					assert(corner.Z > wallZ - depth - 6, `{part.Name} sticks out at the back`)
-					assert(math.abs(corner.X) < 37, `{part.Name} sticks out at the side`)
+					assert(
+						math.abs(corner.X) < room.halfWidth + 6.4,
+						`{part.Name} sticks out at the side`
+					)
 					lowest = math.min(lowest, corner.Z)
-					local isUnderEave = corner.Z > -29 and corner.Z < wallZ - 1.8
-					assert(not isUnderEave or corner.Y < 23, `{part.Name} is in the big roof`)
+					local isUnderEave = corner.Z > wallZ * 1.21 and corner.Z < wallZ - thick
+					assert(
+						not isUnderEave or corner.Y < room.height - 0.9,
+						`{part.Name} is in the big roof`
+					)
 				end
 			end
 		end
@@ -2408,7 +2416,11 @@ test("the shop grows backwards with the Studio, and nothing is in the way", func
 	-- Two neighbours of the largest size, and the trees between them.
 	local function near(part: any, other: any): boolean
 		for _, corner in corners(part, other.origin) do
-			if math.abs(corner.X) < 36 and corner.Z < wallZ and corner.Z > wallZ - before - 5 then
+			if
+				math.abs(corner.X) < room.halfWidth + 5.4
+				and corner.Z < wallZ
+				and corner.Z > wallZ - before - 5
+			then
 				return true
 			end
 		end
