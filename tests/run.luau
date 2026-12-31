@@ -1979,13 +1979,15 @@ test("the desk, the pet tower and the working corner stand apart, clear of the d
 	add("Worker", studio.helperPlace:FindFirstChild("Blocker"))
 	add("Tower", studio.model:FindFirstChild("Perch"):FindFirstChild("Blocker"))
 	assert(#places >= 14, "something is missing")
-	local isLeft = { Desk = true, Tower = true }
+	local isLeft = { Desk = true, Tower = true, PackingTable = true, Parcel = true }
+	local isAtTheBack = { PackingTable = true, Parcel = true }
 	for index, place in places do
 		local low, high = place.low, place.high
 		assert(low.X > 9 or high.X < -9, `{place.name} stands in the way of the door`)
 		if place.name ~= "Furniture" and place.name ~= "Worker" then
 			equal(high.X < 0, isLeft[place.name] == true)
-			assert(low.Z > -6, `{place.name} is too far from the door`)
+			equal(high.Z < -8, isAtTheBack[place.name] == true)
+			assert(low.Z > -6 or isAtTheBack[place.name], `{place.name} is too far from the door`)
 		end
 		assert(high.X < room.halfWidth + 0.1, `{place.name} is in the right wall`)
 		assert(low.X > -room.halfWidth - 0.1, `{place.name} is in the left wall`)

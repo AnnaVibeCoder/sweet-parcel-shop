@@ -227,8 +227,9 @@ local function buildHangingPlant(kit: Kit, x: number)
 end
 
 local function buildPictures(kit: Kit)
+	-- Above the name on the packing table.
 	for index, z in { 5.6 - WALL_Z, 9.6 - WALL_Z } do
-		local picture = onWall(-1, 10, z)
+		local picture = onWall(-1, 10.9, z)
 		kit.add("PictureFrame", Vector3.new(3, 3.4, 0.3), picture, GOLD)
 		kit.add("Picture", Vector3.new(2.5, 2.9, 0.36), picture, if index == 1 then MINT else WHITE)
 		if index == 1 then
@@ -462,7 +463,7 @@ function InteriorBuilder.build(
 	buildPictures(room)
 	buildWallShelf(room)
 	InteriorBuilder.buildTable(room, CFrame.new(4.9 - WALL_X, 0, WALL_Z - 30.5)) -- clear of the way behind
-	-- In the corner beside the packing table.
+	-- In the corner on the right of the door.
 	buildParcels(room, CFrame.new(WALL_X - 3.7, 0, WALL_Z - 1.8))
 end
 

@@ -74,12 +74,12 @@ local CLICK_DISTANCE = 40
 local SHELVES_BACK = 14 -- how far the back of the shelves is behind the middle of the stations
 local SIGN_COIN = 43 -- pixels, on signs 45 pixels high
 local GRID_COLUMNS = 3 -- treats in the box
--- The working corner, on the right when you come in, from the middle of the floor. The packing
--- table stands along the front wall, beside the door, and the beads are on the side wall.
+-- From the middle of the floor. The packing table stands against the left wall near the back,
+-- under the pictures, and the beads are on the right wall.
 local ROOM = HouseBuilder.Room
 local TO_LEFT = CFrame.Angles(0, math.rad(-90), 0) -- with the back against the right wall
 local TO_RIGHT = CFrame.Angles(0, math.rad(90), 0) -- with the back against the left wall
-local TABLE = CFrame.new(16.3, 0, ROOM.halfDepth - 3.9) * CFrame.Angles(0, math.rad(180), 0)
+local TABLE = CFrame.new(3.9 - ROOM.halfWidth, 0, 7.6 - ROOM.halfDepth) * TO_RIGHT
 local SCOOP = CFrame.new(ROOM.halfWidth - 3, 0, 0.9) * TO_LEFT
 -- On the left when you come in: the pet tower beside the door, in front of the window, and the
 -- desk with the computer on the side wall under the first window.
